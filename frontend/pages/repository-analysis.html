@@ -351,11 +351,15 @@ select.repository-input option {
 <main class="flex-1 overflow-y-auto p-margin">
 <div class="glass-panel rounded-xl p-6">
 <h2 class="font-headline-md text-[20px] font-bold text-on-surface mb-1">Repository Analysis</h2>
-<p class="font-body-md text-[13px] text-on-surface-variant mb-4">Repository-wide scanning is not implemented.</p>
+<p class="font-body-md text-[13px] text-on-surface-variant mb-4">Upload a ZIP of a source tree (max 20 MB, 500 files). The archive is analyzed in memory and never executed.</p>
+<form id="cs-repo-form" class="flex flex-wrap items-center gap-3 mb-4">
+<input id="cs-repo-file" type="file" accept=".zip,application/zip" class="font-body-md text-[13px] text-on-surface-variant file:mr-3 file:px-3 file:py-1.5 file:rounded file:border file:border-white/15 file:bg-white/5 file:text-on-surface">
+<button id="cs-repo-submit" type="submit" class="px-4 py-2 rounded-lg bg-primary-container/20 border border-primary-container/40 text-primary-container font-bold text-[13px] hover:bg-primary-container/30 disabled:opacity-50">Analyze repository</button>
+</form>
 <div id="cs-results"></div>
 </div>
 </main>
-<script type="module" src="../assets/js/notimpl-repository.js"></script>
+<script type="module" src="../assets/js/repository-page.js"></script>
 </div>
 
 <!-- Simple JS for UI Interaction and Particle Background -->

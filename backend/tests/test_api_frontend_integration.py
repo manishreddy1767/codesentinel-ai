@@ -284,7 +284,7 @@ def test_result_pages_load_their_controllers():
         "vulnerability-details.html": "details-page.js",
         "history.html": "history-page.js",
         "reports.html": "reports-page.js",
-        "repository-analysis.html": "notimpl-repository.js",
+        "repository-analysis.html": "repository-page.js",
     }
 
     for page, script in expected.items():
