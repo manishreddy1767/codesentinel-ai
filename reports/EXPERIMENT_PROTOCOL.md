@@ -1,10 +1,24 @@
 # Experiment Protocol — CodeSentinel-AI
 
-**Last updated:** 19 Sep 2026
-**Status:** final training in progress; Phases 4–9 not yet executed.
+**Last updated:** 29 Nov 2026
+**Status:** EXECUTED (29 Nov 2026). Results: `reports/FINAL_EVALUATION.md`.
+Three deviations from the plan below were made **before the test split was
+read**, on validation evidence only; they are listed in §0.
 
 This document fixes the protocol **before** results exist, so that the
 evaluation cannot be reshaped after seeing the numbers.
+
+---
+
+## 0. Deviations from this protocol (recorded, not hidden)
+
+| Planned | Executed | When and why |
+|---|---|---|
+| `epochs 3` | `epochs 6` | Validation PR-AUC was still rising at epoch 3 of the September run while the 3-epoch schedule had annealed the LR to ~1e-7 (underfitting). Decided on validation only. |
+| `patience 2` | `patience 6` | So all 6 epochs run; changed at batch 3,750 of epoch 1 of the final run, resumed from a verified checkpoint. The selection metric (validation PR-AUC) was not changed. |
+| Calibration: 3 adoption conditions | 4 conditions | Added: PR-AUC may not fall more than 2% relative. Added before the final policy was fitted, after isotonic was seen to tie scores. It rejected isotonic on the final model. |
+
+The test split was scored once, after all three; the ledger has one entry.
 
 ---
 
