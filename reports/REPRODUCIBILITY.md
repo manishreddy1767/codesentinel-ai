@@ -51,16 +51,20 @@ each epoch's permutation from `(seed, epoch)`, and RNG state is checkpointed.
 ```bash
 git clone <repo> && cd codesentinel-ai
 python -m venv .venv
-.venv/Scripts/python -m pip install -r backend/requirements.txt
 
-# CUDA build matching this driver (do NOT use cu121 — no Python 3.14 wheel):
+# PyTorch first. CUDA build matching this driver (do NOT use cu121 — no
+# Python 3.14 wheel). It is not in the requirements files because the right
+# wheel depends on the GPU, and CUDA wheels are only on the PyTorch index.
 .venv/Scripts/python -m pip install "torch==2.14.0+cu130" \
     --index-url https://download.pytorch.org/whl/cu130
 
-# Added during this project:
-.venv/Scripts/python -m pip install optuna gdown uvicorn python-multipart \
-    fastapi pydantic-settings httpx tree_sitter tree_sitter_c tree_sitter_cpp \
-    tree_sitter_python tree_sitter_java tree_sitter_javascript
+# Everything else: API + ML pipeline + tests (see backend/requirements-*.txt).
+# Verified installable in a clean venv on 29 Nov 2026; the earlier frozen
+# requirements.txt was not (dependency conflict, missing packages).
+.venv/Scripts/python -m pip install -r backend/requirements.txt
+
+# Dataset download tool (CLI only, used in section 3):
+.venv/Scripts/python -m pip install gdown
 
 # Verify CUDA with a real operation, not just the availability flag:
 .venv/Scripts/python -c "import torch; a=torch.randn(1024,1024,device='cuda'); \

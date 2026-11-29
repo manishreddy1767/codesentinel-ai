@@ -1,0 +1,17 @@
+# ML pipeline (backend/ml, scripts/). Includes the API requirements.
+-r requirements-app.txt
+
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+transformers==5.24.1
+optuna==5.1.0
+tqdm==4.70.1
+psutil==7.2.2
+
+# PyTorch is NOT pinned here: the right wheel depends on the GPU / CUDA
+# version, and CUDA builds are only on the PyTorch index. Install it first:
+#   GPU (as used for training, CUDA 13.0):
+#     pip install torch --index-url https://download.pytorch.org/whl/cu130
+#   CPU only (enough for the test suite):
+#     pip install torch --index-url https://download.pytorch.org/whl/cpu

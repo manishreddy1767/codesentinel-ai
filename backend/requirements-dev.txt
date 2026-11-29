@@ -1,0 +1,6 @@
+# Test suite. Includes the ML and API requirements (install torch first,
+# see requirements-ml.txt).
+-r requirements-ml.txt
+
+pytest==9.2.0
+httpx==0.29.0

@@ -1,0 +1,15 @@
+# Runtime dependencies of the FastAPI service (backend/app).
+# Versions verified together on Python 3.14 (Windows 11), 29 Nov 2026.
+fastapi==0.165.0
+uvicorn==0.55.0
+pydantic==2.14.4
+pydantic-settings==2.16.3
+# Required by FastAPI for multipart uploads (/analyze/file, /analyze/repository).
+python-multipart==0.0.34
+
+tree-sitter==0.26.0
+tree-sitter-c==0.24.2
+tree-sitter-cpp==0.23.4
+tree-sitter-java==0.23.5
+tree-sitter-javascript==0.25.0
+tree-sitter-python==0.25.0
