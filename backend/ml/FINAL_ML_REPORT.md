@@ -5,6 +5,11 @@
 **Dataset:** PrimeVul, official release (SHA-256 in `data/raw_checksums.json`)
 **Status legend:** VERIFIED · PARTIAL · RUNNING · NOT RUN · FAILED · NOT IMPLEMENTED
 
+> **Historical (18 Sep 2026).** This report stops before final training.
+> Final results — 6-epoch training, frozen policy and the single test
+> evaluation (F1 0.2332, PR-AUC 0.1632) — are in
+> [`reports/FINAL_EVALUATION.md`](../../reports/FINAL_EVALUATION.md).
+
 > Supersedes `VERIFICATION_STAGE1/2/3.md`, which describe rounds where the
 > dataset was unavailable and **every number was synthetic**. This is the first
 > report containing real PrimeVul results.
