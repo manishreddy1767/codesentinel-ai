@@ -50,3 +50,8 @@ class AnalyzeResponse(BaseModel):
     vulnerabilities: list[Vulnerability]
 
     cpg_metadata: dict
+
+    # Set when the result has been persisted. `stored` is False if the
+    # analysis succeeded but could not be saved; the findings are still valid.
+    created_at: str | None = None
+    stored: bool | None = None

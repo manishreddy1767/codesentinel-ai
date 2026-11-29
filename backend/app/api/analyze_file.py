@@ -20,7 +20,6 @@ Safety rules enforced here
 """
 
 from pathlib import PurePosixPath
-from uuid import uuid4
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
@@ -29,6 +28,7 @@ from app.config import settings
 from app.schemas.request import SUPPORTED_LANGUAGES
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
+from app.services.result_service import build_response, persist
 
 router = APIRouter(tags=["Analysis"])
 
@@ -128,12 +128,4 @@ async def analyze_file(
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
-    return {
-        "analysis_id": str(uuid4()),
-        "filename": filename,
-        "language": result["language"],
-        "security_risk": result["security_risk"],
-        "vulnerability_summary": result["vulnerability_summary"],
-        "vulnerabilities": result["vulnerabilities"],
-        "cpg_metadata": result["cpg"]["metadata"],
-    }
+    return persist(build_response(result, filename), kind="file", code=code)

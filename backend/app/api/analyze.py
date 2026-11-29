@@ -1,13 +1,12 @@
-from uuid import uuid4
-
 from fastapi import APIRouter, HTTPException
 
 from app.schemas.request import AnalyzeRequest
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
+from app.services.result_service import build_response, persist
 
 
-router = APIRouter()
+router = APIRouter(tags=["Analysis"])
 
 
 @router.post(
@@ -18,46 +17,20 @@ def analyze(request: AnalyzeRequest):
     """
     Analyze source code for vulnerabilities.
 
-    Returns a compact analysis response suitable
-    for frontend consumption.
+    The result is stored, and can be fetched again with
+    `GET /analysis/{analysis_id}`.
     """
 
     try:
-
         result = analyze_code(
             code=request.code,
             language=request.language,
         )
-
-        return {
-            "analysis_id": str(uuid4()),
-
-            "filename": request.filename,
-
-            "language": result["language"],
-
-            "security_risk": result["security_risk"],
-
-            "vulnerability_summary":
-                result["vulnerability_summary"],
-
-            "vulnerabilities":
-                result["vulnerabilities"],
-
-            "cpg_metadata":
-                result["cpg"]["metadata"],
-        }
-
     except ValueError as error:
-
-        raise HTTPException(
-            status_code=400,
-            detail=str(error),
-        )
-
+        raise HTTPException(status_code=400, detail=str(error)) from error
     except Exception as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
 
-        raise HTTPException(
-            status_code=500,
-            detail=str(error),
-        )
+    response = build_response(result, request.filename)
+
+    return persist(response, kind="snippet", code=request.code)
