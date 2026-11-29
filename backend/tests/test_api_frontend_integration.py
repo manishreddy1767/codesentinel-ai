@@ -285,6 +285,7 @@ def test_result_pages_load_their_controllers():
         "history.html": "history-page.js",
         "reports.html": "reports-page.js",
         "repository-analysis.html": "repository-page.js",
+        "dashboard.html": "dashboard-page.js",
     }
 
     for page, script in expected.items():
@@ -293,3 +294,81 @@ def test_result_pages_load_their_controllers():
         )
         assert script in text, f"{page} does not load {script}"
         assert 'id="cs-results"' in text, f"{page} has no results container"
+
+
+def test_every_local_page_link_resolves():
+    """Navigation used to be all href="#"; links must reach real pages."""
+
+    import re
+
+    frontend = REPO_ROOT / "frontend"
+    broken = []
+
+    for page in [frontend / "index.html", *(frontend / "pages").glob("*.html")]:
+        text = page.read_text(encoding="utf-8", errors="replace")
+        for target in re.findall(r'href="([^"#?:]+\.html)', text):
+            if not (page.parent / target).resolve().exists():
+                broken.append(f"{page.name} -> {target}")
+
+    assert not broken, f"links to missing pages: {broken}"
+
+
+def test_sidebar_has_no_dead_navigation_links():
+    import re
+
+    labels = ("Dashboard", "Analyze Code", "Repository Analysis", "History",
+              "Vulnerabilities", "Reports", "Settings")
+    dead = []
+
+    for page in (REPO_ROOT / "frontend" / "pages").glob("*.html"):
+        text = page.read_text(encoding="utf-8", errors="replace")
+        for match in re.finditer(r'<a\b[^>]*href="#"[^>]*>(.*?)</a>', text, re.S):
+            inner = " ".join(re.sub(r"<[^>]+>", " ", match.group(1)).split())
+            if any(inner.endswith(label) for label in labels):
+                dead.append(f"{page.name}: {inner}")
+
+    assert not dead, f"dead sidebar links: {dead}"
+
+
+def test_es_module_named_imports_are_exported():
+    """
+    There is no JS test runner, so a renamed or unexported helper would only
+    fail in the browser. Check every `import { a, b } from "./x.js"` against
+    the exports of x.js.
+    """
+
+    import re
+
+    exports = {}
+    for path in FRONTEND_JS.glob("*.js"):
+        code = path.read_text(encoding="utf-8")
+        names = set(re.findall(r"export\s+(?:async\s+)?(?:function|class|const|let)\s+(\w+)", code))
+        exports[path.name] = names
+
+    problems = []
+    for path in FRONTEND_JS.glob("*.js"):
+        code = path.read_text(encoding="utf-8")
+        for names, target in re.findall(r"import\s*\{([^}]*)\}\s*from\s*\"\./([\w.-]+)\"", code):
+            if target not in exports:
+                problems.append(f"{path.name}: missing module {target}")
+                continue
+            for name in (n.strip() for n in names.split(",") if n.strip()):
+                if name not in exports[target]:
+                    problems.append(f"{path.name}: {name} not exported by {target}")
+
+    assert not problems, problems
+
+
+def test_page_controllers_do_not_import_other_page_controllers():
+    """Page modules run init() on import; importing one runs it on the wrong page."""
+
+    import re
+
+    controllers = {p.name for p in FRONTEND_JS.glob("*-page.js")}
+    offenders = []
+    for path in FRONTEND_JS.glob("*.js"):
+        for target in re.findall(r"from\s*\"\./([\w.-]+)\"", path.read_text(encoding="utf-8")):
+            if target in controllers:
+                offenders.append(f"{path.name} imports {target}")
+
+    assert not offenders, offenders
