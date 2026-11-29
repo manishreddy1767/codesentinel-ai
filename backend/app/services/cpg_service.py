@@ -178,6 +178,25 @@ def build_cpg(root_node):
 
     ast_cfg_edges = []
 
+    # Span indexes. Linking used to scan every AST node for every CFG and
+    # DFG node, which made analysis quadratic: a 109 KB C file took ~140 s.
+    # setdefault keeps the first node in pre-order, i.e. the outermost node
+    # with that exact span, which is what the linear scan's `break` chose.
+    ast_by_span = {}
+    identifier_by_span = {}
+
+    for ast_node in ast_nodes:
+
+        span = (
+            ast_node.get("start_byte"),
+            ast_node.get("end_byte"),
+        )
+
+        ast_by_span.setdefault(span, ast_node)
+
+        if ast_node.get("type") == "identifier":
+            identifier_by_span.setdefault(span, ast_node)
+
     for cfg_node in cfg_nodes:
 
         cfg_start = cfg_node.get(
@@ -208,22 +227,9 @@ def build_cpg(root_node):
         # Find exact source span match
         # ------------------------------------------
 
-        for ast_node in ast_nodes:
-
-            if (
-                ast_node.get(
-                    "start_byte"
-                )
-                == cfg_start
-                and ast_node.get(
-                    "end_byte"
-                )
-                == cfg_end
-            ):
-
-                best_ast_node = ast_node
-
-                break
+        best_ast_node = ast_by_span.get(
+            (cfg_start, cfg_end)
+        )
 
         # ------------------------------------------
         # If no exact match, find smallest AST node
@@ -328,36 +334,15 @@ def build_cpg(root_node):
         # Exact identifier span match
         # ------------------------------------------
 
-        for ast_node in ast_nodes:
+        candidate = identifier_by_span.get(
+            (dfg_start, dfg_end)
+        )
 
-            if (
-                ast_node.get("type")
-                != "identifier"
-            ):
-
-                continue
-
-            if (
-                ast_node.get("text")
-                != variable
-            ):
-
-                continue
-
-            if (
-                ast_node.get(
-                    "start_byte"
-                )
-                == dfg_start
-                and ast_node.get(
-                    "end_byte"
-                )
-                == dfg_end
-            ):
-
-                best_ast_node = ast_node
-
-                break
+        if (
+            candidate is not None
+            and candidate.get("text") == variable
+        ):
+            best_ast_node = candidate
 
         # ------------------------------------------
         # Create exactly ONE AST_DFG edge
