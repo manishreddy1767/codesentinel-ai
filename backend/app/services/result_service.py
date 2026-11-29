@@ -16,7 +16,11 @@ from app.services.storage_service import get_store
 logger = logging.getLogger("codesentinel.results")
 
 
-def build_response(result: dict[str, Any], filename: str | None) -> dict[str, Any]:
+def build_response(
+    result: dict[str, Any],
+    filename: str | None,
+    ml_prediction: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Convert `analyze_code()` output into the public response document.
 
     The document is passed through the response schema *here*, not only by
@@ -34,6 +38,7 @@ def build_response(result: dict[str, Any], filename: str | None) -> dict[str, An
         "vulnerability_summary": result["vulnerability_summary"],
         "vulnerabilities": result["vulnerabilities"],
         "cpg_metadata": result["cpg"]["metadata"],
+        "ml_prediction": ml_prediction,
     }
 
     return AnalyzeResponse.model_validate(document).model_dump(

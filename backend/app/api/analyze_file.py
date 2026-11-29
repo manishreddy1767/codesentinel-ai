@@ -28,6 +28,7 @@ from app.config import settings
 from app.schemas.request import SUPPORTED_LANGUAGES
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
+from app.services.ml_service import score_code
 from app.services.result_service import build_response, persist
 
 router = APIRouter(tags=["Analysis"])
@@ -128,4 +129,8 @@ async def analyze_file(
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
-    return persist(build_response(result, filename), kind="file", code=code)
+    response = build_response(
+        result, filename, ml_prediction=score_code(code, result["language"])
+    )
+
+    return persist(response, kind="file", code=code)

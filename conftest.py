@@ -49,4 +49,15 @@ def _isolated_analysis_store(tmp_path, monkeypatch):
         return
 
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "test.db"))
+
+    # Never let a test load the real CodeBERT checkpoint from data/: it is
+    # slow, needs ~0.5 GB, and could compete with a training run. Point the
+    # scorer at paths that do not exist and give each test a fresh one; ML
+    # tests install a fake model with ml_service.set_scorer().
+    from app.services import ml_service
+
+    monkeypatch.setattr(settings, "ml_checkpoint_path", str(tmp_path / "no_model.pt"))
+    monkeypatch.setattr(settings, "ml_policy_path", str(tmp_path / "no_policy.json"))
+    previous = ml_service.set_scorer(ml_service.MLScorer())
     yield
+    ml_service.set_scorer(previous)

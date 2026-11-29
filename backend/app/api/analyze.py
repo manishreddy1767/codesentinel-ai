@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException
 from app.schemas.request import AnalyzeRequest
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
+from app.services.ml_service import score_code
 from app.services.result_service import build_response, persist
 
 
@@ -31,6 +32,10 @@ def analyze(request: AnalyzeRequest):
     except Exception as error:
         raise HTTPException(status_code=500, detail=str(error)) from error
 
-    response = build_response(result, request.filename)
+    response = build_response(
+        result,
+        request.filename,
+        ml_prediction=score_code(request.code, result["language"]),
+    )
 
     return persist(response, kind="snippet", code=request.code)

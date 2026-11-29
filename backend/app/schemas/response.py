@@ -38,6 +38,30 @@ class SecurityRisk(BaseModel):
     severity_counts: dict[str, int]
 
 
+class MLFunctionScore(BaseModel):
+    name: str | None = None
+    start_line: int
+    end_line: int
+    score: float = Field(..., ge=0.0, le=1.0)
+    flagged: bool
+
+
+class MLPrediction(BaseModel):
+    """CodeBERT per-function scores. Additive: never changes `security_risk`."""
+
+    available: bool
+    reason: str | None = None
+    language: str | None = None
+    threshold: float | None = None
+    max_score: float | None = None
+    flagged: bool | None = None
+    flagged_count: int | None = None
+    functions: list[MLFunctionScore] = []
+    functions_skipped: int = 0
+    model: dict | None = None
+    note: str | None = None
+
+
 class AnalyzeResponse(BaseModel):
     analysis_id: str
     filename: str | None = None
@@ -50,6 +74,10 @@ class AnalyzeResponse(BaseModel):
     vulnerabilities: list[Vulnerability]
 
     cpg_metadata: dict
+
+    # None for analyses that did not request ML scoring (repository uploads,
+    # and results stored before the model was wired in).
+    ml_prediction: MLPrediction | None = None
 
     # Set when the result has been persisted. `stored` is False if the
     # analysis succeeded but could not be saved; the findings are still valid.

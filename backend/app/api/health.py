@@ -13,6 +13,7 @@ from fastapi import APIRouter
 from app.api.languages import _parser_available
 from app.config import settings
 from app.schemas.request import SUPPORTED_LANGUAGES
+from app.services.ml_service import ml_status
 from app.services.storage_service import get_store
 
 router = APIRouter(tags=["Health"])
@@ -39,5 +40,8 @@ def health_check():
         "checks": {
             "storage": "ok" if storage else "unavailable",
             "parsers": parsers,
+            # Informational only: the model is optional, so its absence
+            # never makes the service "degraded".
+            "ml_model": ml_status(),
         },
     }
