@@ -1,7 +1,7 @@
 # CodeSentinel-AI — Research Contribution Assessment
 
-**Last updated:** 19 Sep 2026
-**Status:** interim — final training in progress, test split not yet evaluated
+**Last updated:** 29 Nov 2026
+**Status:** final — model trained, test split evaluated once (`reports/FINAL_EVALUATION.md`)
 
 This document separates what was *proposed* from what was *built*, and what is
 *evidenced* from what is *asserted*. Where the implemented system departs from
@@ -205,13 +205,15 @@ improvement interpretable rather than free-floating.
 
 ---
 
-## 6. Claims that remain unverified
+## 6. Claims now measured, and claims that remain unverified
 
-| Claim | Why unverified |
+| Claim | Status |
 |---|---|
-| The ML model outperforms `rules_only` | Final training in progress; test split not evaluated |
-| Any calibration or threshold result on real data | Stages 15–16 not yet run against a trained model |
-| Hybrid ML+rules fusion improves over either alone | Requires the trained model |
+| The ML model outperforms `rules_only` | **MEASURED, holds** — test F1 0.2332 vs 0.1065; PR-AUC 0.1632 vs 0.0378 |
+| Threshold and calibration chosen on validation transfer to test | **MEASURED, holds** — val F1 0.2603 → test 0.2332; test ECE 0.0092 |
+| Hybrid ML+rules fusion improves over either alone | **MEASURED, does not hold for F1** — OR 0.2166, AND 0.0955; agreement is the most precise alert class (0.2797) |
+| The model is at the published level on PrimeVul | **MEASURED** — F1 0.2332 vs CodeBERT 0.2086 (Ding et al.); protocols differ |
+| The model detects vulnerabilities independent of function size | **MEASURED, does not hold** — recall 0 below 360 chars, 0.57 in the longest decile |
 | Any GATv2 or graph-model result | Not implemented |
 | Any GraphCodeBERT result | Not implemented |
 
