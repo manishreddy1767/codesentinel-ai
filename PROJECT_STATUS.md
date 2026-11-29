@@ -1,41 +1,34 @@
 # CodeSentinel-AI — Project Status
 
-**Last updated:** 26 Sep 2026
-**Git commit:** `b681ff3` (working tree clean, pushed)
+**Last updated:** 29 Nov 2026
 
-> ## TRAINING EXTENDED TO 6 EPOCHS — 26 Sep 2026, 15:05
+> ## 29 NOV 2026 — APPLICATION COMPLETE; ML EVALUATION BLOCKED ON THIS CHECKOUT
 >
-> The 3-epoch run **completed cleanly**: 1 attempt, 0 crashes, `NEW BEST` at every
-> epoch. Validation PR-AUC climbed 0.1114 → 0.1308 → **0.1450** (+30.2%), F1
-> 0.2093 → **0.2354**. `best_codebert.pt` holds the epoch-3 weights, 16/16
-> integrity checks, `best_epoch=3`.
+> **Application side: complete and tested.** Persistence (SQLite), all six
+> planned endpoints plus stats/report/delete, repository (ZIP) analysis, and
+> every frontend page wired to real data. CFG and DFG now work for all five
+> languages (Java/JS had empty CFGs; Python's DFG was a single node), analysis
+> is ~80x faster on large files (was quadratic), and per-language detector
+> gaps and false positives found by a corpus probe are fixed.
+> **452 tests pass** (was 205 at the start of the session).
 >
-> **Why it was extended rather than evaluated.** The trend had not flattened, and
-> epoch 3 produced its gain while the linear schedule annealed the learning rate
-> to **1.15e-07** — the model kept improving while it had almost stopped learning.
-> That is underfitting, not convergence. This was the branch committed to in
-> advance of seeing the number.
+> **ML side: blocked here, not abandoned.** This checkout
+> (`Downloads/codesentinel-ai`) has no `data/`, no `artifacts/` and no
+> `best_codebert.pt`; a search of the whole C: drive found no checkpoint or
+> decision policy. The 6-epoch run described in the previous status (val
+> PR-AUC 0.1450 at epoch 3) therefore cannot be continued or evaluated from
+> this directory. Finishing Phases 15-17 needs either the original working
+> directory, or a rebuild: PrimeVul download -> preprocessing -> training
+> (~10 h on the 4 GB GPU, AC power) -> threshold/calibration -> one test
+> evaluation. Commands: `reports/REPRODUCIBILITY.md`.
 >
-> Resume verified: `starting step 22896`, "Skipping the first 0 batches of epoch
-> 4", banner `EPOCH 4/6`, so epoch 3 is not repeated. Raising `--epochs` also
-> re-plots the schedule, restoring the LR to **1.00e-05** — an 87x increase, and
-> the value the 6-epoch curve predicts at step 22,896.
+> **Test split: still never evaluated.** No test-set model metric exists.
 >
-> **Expected:** 3 more epochs, roughly 100 minutes each, so about 5 hours. Needs
-> AC power throughout — on battery the GPU is clamped to 30 W, the condition
-> behind every earlier crash. **Interruptible at any time**: checkpoints are
-> written every 250 batches, and early stopping (patience 2) halts the run if two
-> consecutive epochs fail to improve.
->
-> **Test split: untouched** — `artifacts/test_evaluations.jsonl` absent.
->
-> **`decision_policy.json` is stale** — fitted to the epoch-1 model. It must be
-> re-derived on whatever checkpoint this run leaves in `best_codebert.pt` before
-> any test evaluation. A stale policy is structurally valid, so nothing downstream
-> detects it.
->
-> Logs: `/tmp/final_train6.log`, `/tmp/supervisor6.log`. Earlier runs preserved in
-> `artifacts/logs/` (gitignored).
+> **Baselines need re-measuring before they are quoted against current
+> code.** Rules F1 0.1065 / taint 4 flags were measured at `4038aea`. This
+> session changed the taint engine (string-literal masking, argument
+> splitting) and added rules; C/C++ rule behaviour is unchanged apart from
+> name-selected crypto patterns, but taint results on PrimeVul may differ.
 
 ---
 
@@ -48,7 +41,7 @@
 | RAM | 15.3 GB |
 | Disk free (C:) | 250.6 GB |
 | GPU | NVIDIA RTX 3050 Laptop — **4.0 GiB VRAM**, capability 8.6, bf16 supported |
-| Python | 3.14.3 (`.venv`) |
+| Python | 3.14.3 (`.venv`) — 29 Nov checkout: torch 2.15.0+cpu, used for the test suite only |
 | PyTorch | 2.14.0+**cu130** — `cuda.is_available()` True, **verified by a real matmul** |
 | Node / npm | v24.19.0 / 11.17.0 (present, unused by the current frontend) |
 | transformers / sklearn / numpy / scipy | 5.17.0 / 1.9.1 / 2.5.3 / 1.18.1 |
@@ -70,28 +63,28 @@ checkpointing with verified resume is the mitigation.
 | Phase | Area | Status | Evidence / blocker |
 |---|---|---|---|
 | 1 | Project inspection | **VERIFIED** | This document, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md` |
-| 2 | Architecture | **IMPLEMENTED BUT NOT VERIFIED** | Structure differs from the brief; deviations documented in ARCHITECTURE.md |
-| 3 | Backend API | **PARTIAL** | `/`, `/health`, `/analyze`, **`/supported-languages`**, **`/analyze/file`** VERIFIED. Still missing: `/analyze/repository`, `/analysis/{id}` (need persistence) |
-| 4 | AST / CFG / DFG / CPG | **IMPLEMENTED BUT NOT VERIFIED** | 4,091 lines across 13 services; tests exist but per-language coverage unconfirmed |
-| 5 | Rules engine | **IMPLEMENTED BUT NOT VERIFIED** | `vulnerability_service.py` (724 lines) + `test_vulnerability_service.py` |
-| 6 | Taint analysis | **IMPLEMENTED BUT NOT VERIFIED** | `taint_service.py` (1,001 lines) + `test_taint_service.py` |
+| 2 | Architecture | **VERIFIED** | Structure documented in ARCHITECTURE.md; end-to-end API + frontend run live on 29 Nov |
+| 3 | Backend API | **VERIFIED** | All endpoints incl. `/analyze/repository` (ZIP, zip-bomb/traversal safe), `/analysis/{id}`, `/analyses`, stats, report, delete; SQLite store; 59 API tests + live HTTP run |
+| 4 | AST / CFG / DFG / CPG | **VERIFIED** | CFG+DFG rewritten language-aware after measurement showed Java/JS CFG empty and Python DFG ~empty; 154 per-construct tests across 5 languages; linking made linear (109 KB: 140 s -> 1.6 s) |
+| 5 | Rules engine | **VERIFIED** | Per-language corpus (35 vulnerable / 19 safe samples, all 5 languages); gaps closed (CWE-502, CWE-79, named weak crypto); PrimeVul baseline needs re-measuring |
+| 6 | Taint analysis | **VERIFIED** | Unit tests + corpus; parameterized-SQL false positive fixed (string masking, argument-aware sinks) |
 | 7 | Dataset + leakage control | **VERIFIED** | PrimeVul downloaded, checksummed, read-only; 7-dimension audit; leakage found and removed |
 | 8 | ML preprocessing | **VERIFIED** | 174,432 train / 25,430 valid / 25,911 test chunked; truncation quantified |
-| 9 | ML baseline | **PARTIAL** | CodeBERT (**not** GraphCodeBERT); smoke + tuning runs only; **no final model trained** |
+| 9 | ML baseline | **BLOCKED** | CodeBERT (**not** GraphCodeBERT). Final run reached epoch 3 (val PR-AUC 0.1450) in the original working dir; checkpoint not present in this checkout |
 | 10 | GATv2 | **NOT IMPLEMENTED** | `backend/ml/graphs/` and `backend/ml/embeddings/` contain only empty `__init__.py` |
 | 11 | Security-aware graph | **PARTIAL** | `cpg_vulnerability_service.py` (124 lines) links findings to CPG nodes; no ablation |
-| 12 | Hybrid detection | **PARTIAL** | `compare_baselines.py` built; cannot run until a model exists |
+| 12 | Hybrid detection | **BLOCKED** | `compare_baselines.py` built; needs the test predictions (Phase 17) |
 | 13 | Training + memory tooling | **VERIFIED** | Overfit test, memory probe, checkpoint/resume all verified on real data |
 | 14 | Hyperparameter tuning | **VERIFIED** | 4 Optuna trials on real data; best config selected |
-| 15 | Threshold + calibration | **SYNTHETIC ONLY** | Tools built and unit-tested; not yet run on a real trained model |
+| 15 | Threshold + calibration | **BLOCKED** | Run on the epoch-1 model (stale); must be re-derived on the final checkpoint, which is not in this checkout |
 | 16 | Experimental design | **PARTIAL** | Baselines done; ablations not run |
-| 17 | Test evaluation | **NOT RUN** | **Test split has never been evaluated — guarantee intact** |
+| 17 | Test evaluation | **NOT RUN** | **Test split has never been evaluated — guarantee intact.** Blocked on Phase 15 |
 | 18 | Explainability | **PARTIAL** | Findings carry severity, confidence, location, remediation; no model-side attribution |
-| 19 | Frontend | **VERIFIED (integrated)** | 8 ES modules wired to the live API; ~1,150 lines of fabricated findings removed; states + safe rendering enforced by tests |
-| 20 | Documentation | **PARTIAL** | 6 ML docs exist; `DATASET_CARD.md`, `EXPERIMENT_PROTOCOL.md`, `REPRODUCIBILITY.md`, `RESEARCH_CONTRIBUTION.md` missing |
-| 21 | Testing | **PARTIAL** | **154 tests passing** (+20 frontend/API integration); no graph tests |
+| 19 | Frontend | **VERIFIED** | Every page backed by the API: dashboard, analyze, results/details (`?id=`), history (filters, pagination, delete), reports (Markdown/JSON), repository upload. Navigation fixed (all links were `#`); fake sign-in form removed; import/link guards in tests |
+| 20 | Documentation | **VERIFIED** | `reports/` holds the dataset card, experiment protocol, reproducibility, research contribution and audit; README documents setup, API and coverage |
+| 21 | Testing | **VERIFIED** | **452 passing, 1 skipped**, CPU-only, from a clean venv built from `requirements.txt` |
 | 22 | Git + security | **VERIFIED** | No datasets, checkpoints or secrets tracked; `.gitignore` covers `data/`, `artifacts/`, `*.pt` |
-| 23 | Completion audit | **NOT RUN** | Requires Phases 10, 17, 19 |
+| 23 | Completion audit | **PARTIAL** | `reports/COMPLETION_AUDIT.md` updated 29 Nov; final once Phase 17 runs |
 
 ---
 
@@ -118,45 +111,47 @@ Real PrimeVul results obtained so far (no synthetic numbers in this section):
 
 ## 4. Critical gaps
 
-### 4.1 Frontend — **RESOLVED 19 Sep 2026**
+### 4.1 No final model in this checkout
 
-Previously 8 pages with zero application JavaScript, displaying invented
-findings (a CWE-120 buffer overflow, a "78% security score", a nonexistent
-"CodeSentinel R-GCN" model).
-
-Now: 8 ES modules in `frontend/assets/js/` wired to the live API.
-~1,150 lines of fabricated markup deleted. Pages backing unimplemented
-features (history, reports, repository) state that plainly instead of showing
-sample data. Two tests enforce it — one bans `innerHTML`/`document.write` in
-application code, one bans hardcoded finding strings in the pages.
-
-Remaining: history/reports/repository stay unimplemented until there is a
-persistence layer.
+Phases 9, 12, 15 and 17 depend on the final checkpoint. It exists only in the
+original working directory (not found on this machine). Until it is restored
+or retrained, no threshold, calibration or test metric can be produced, and
+none is claimed.
 
 ### 4.2 GATv2 does not exist
 
-Phase 10 is a headline requirement and there is no code for it.
-`torch_geometric` is not installed. Nothing in the repository produces graph
-tensors for a GNN.
+Phase 10 is descoped and documented as NOT IMPLEMENTED
+(`reports/RESEARCH_CONTRIBUTION.md` §4). The language-aware CFG/DFG built this
+session is a prerequisite such a model would need, but no graph model, graph
+tensors or `torch_geometric` code exists.
 
-### 4.3 No trained model
+### 4.3 GraphCodeBERT vs CodeBERT
 
-Phases 9, 12, 15, 17 all depend on a completed training run. Tuning selected a
-configuration; final training has not been executed (~6 h estimated).
+The brief specifies GraphCodeBERT; the implementation uses
+`microsoft/codebert-base`. Deviation justified in
+`reports/RESEARCH_CONTRIBUTION.md` §3.
 
-### 4.4 GraphCodeBERT vs CodeBERT
+### 4.4 Resolved this session (29 Nov 2026)
 
-The brief specifies GraphCodeBERT; the implementation uses `microsoft/codebert-base`.
-This is a real deviation and must either be changed or justified in writing.
+| Gap | Resolution |
+|---|---|
+| No persistence; `/analysis/{id}`, `/analyze/repository` missing | SQLite store, retrieval/list/stats/report/delete endpoints, ZIP repository analysis |
+| History / reports / repository pages unimplemented | All wired to the API; dashboard was a copy of the sign-in page, now real |
+| All sidebar links were `href="#"`; sign-in form posted nowhere | Navigation wired; form replaced by an honest entry panel |
+| CFG empty for Java/JS, partial for Python | Language-aware CFG, 70 tests |
+| DFG missed call arguments, Python, parameters; shared scope | Language-aware DFG, 57 tests |
+| Analysis quadratic in file size | Span indexes: 109 KB 140 s -> 1.6 s, output verified identical |
+| Detector gaps / false positives per language | Rules + taint fixes, 54-sample corpus |
+| `requirements.txt` not installable; missing tree-sitter-java, python-multipart | Split app / ml / dev requirements, verified in a clean venv |
 
 ---
 
 ## 5. Immediate next actions
 
-1. **Phase 14** — final training, IN PROGRESS (resumed after a CUBLAS crash at batch 2,500)
-2. **Phases 15–17** — freeze threshold + calibration on validation, then one test evaluation
-3. **Phase 10** — GATv2 **descoped and documented** as NOT IMPLEMENTED (`reports/RESEARCH_CONTRIBUTION.md` §4)
-4. **Phase 20** — `DATASET_CARD.md`, `EXPERIMENT_PROTOCOL.md`, `REPRODUCIBILITY.md` still missing
-5. **Phase 23** — `reports/COMPLETION_AUDIT.md` written, interim until Phase 17 lands
-
-See `docs/IMPLEMENTATION_PLAN.md` for sequencing and effort.
+1. **Restore or rebuild the final checkpoint** — copy the original
+   `artifacts/` and `data/` into this checkout, or rerun the pipeline
+   (`reports/REPRODUCIBILITY.md`).
+2. **Re-derive the decision policy** on that checkpoint (validation only).
+3. **One test evaluation**, then the hybrid comparison and baselines.
+4. **Re-measure the rules/taint PrimeVul baselines** at the current commit.
+5. Finalise `reports/COMPLETION_AUDIT.md`.

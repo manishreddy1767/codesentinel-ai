@@ -1,54 +1,100 @@
 # codesentinel-ai
 
-AI-powered software vulnerability detection and intelligent code review platform
-using Graph Neural Networks, LLMs, and DevSecOps.
+Source-code vulnerability detection: a FastAPI service that parses C, C++,
+Java, JavaScript and Python with tree-sitter, builds a code property graph
+(AST + CFG + DFG), runs rule-based and taint analysis, stores results, and
+serves a static web frontend. A separate CodeBERT classifier pipeline is
+trained and evaluated on PrimeVul.
 
 ## Layout
 
 ```
 backend/
-├── app/        FastAPI service: AST / CFG / DFG / CPG analysis, taint and
-│               rule-based vulnerability detection, risk scoring
+├── app/        FastAPI service: AST / CFG / DFG / CPG, rule + taint
+│               detection, risk scoring, SQLite result store, reports
 ├── ml/         CodeBERT vulnerability classifier  -> backend/ml/README.md
-└── tests/
-frontend/       static dashboard and analysis pages
-data/           datasets, chunked data and checkpoints -> data/README.md
+└── tests/      pytest suite (API, graphs, detectors, ML pipeline)
+frontend/       static pages + ES modules talking to the API
+data/           datasets, checkpoints, the analysis DB (gitignored) -> data/README.md
+reports/        dataset card, protocol, reproducibility, completion audit
+scripts/        training supervisor, checkpoint verification, analysis tools
 ```
+
+## Setup
+
+```bash
+python -m venv .venv
+# PyTorch first: CUDA wheels are only on the PyTorch index (see requirements-ml.txt)
+.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/Scripts/python -m pip install -r backend/requirements.txt
+```
+
+| File | Installs |
+|---|---|
+| `backend/requirements-app.txt` | API only — enough to run the analyzer and frontend (no torch) |
+| `backend/requirements-ml.txt` | + ML pipeline |
+| `backend/requirements-dev.txt` / `requirements.txt` | + test suite |
+
+## Run
+
+```bash
+# API on :8000 (from backend/)
+cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
+
+# Frontend on :5500 (from frontend/), then open http://localhost:5500
+cd frontend && ../.venv/Scripts/python -m http.server 5500
+```
+
+Interactive API docs: <http://127.0.0.1:8000/docs>. Analyses are stored in
+`data/codesentinel.db`; set `DATABASE_PATH` to move it. Source code is never
+stored — only findings and a SHA-256 of the input.
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | status, version, storage and per-language parser checks |
+| GET | `/supported-languages` | languages, extensions, parser availability |
+| POST | `/analyze` | analyze a code snippet (JSON) |
+| POST | `/analyze/file` | analyze one uploaded source file (≤ 1 MB) |
+| POST | `/analyze/repository` | analyze every source file in a ZIP (≤ 20 MB, 500 files); never extracted or executed |
+| GET | `/analyses` | stored analyses, newest first; `limit`, `offset`, `language`, `risk_level` |
+| GET | `/analyses/stats` | totals across stored analyses |
+| GET | `/analysis/{id}` | one stored analysis, exactly as first returned |
+| GET | `/analysis/{id}/report` | download as Markdown (`format=markdown`) or JSON |
+| DELETE | `/analysis/{id}` | delete a stored analysis |
+
+## Static analysis coverage
+
+CFG and DFG construction covers all five languages: if/else/elif, while,
+do-while, C-style and range for loops, break/continue, return, throw/raise,
+try/catch/finally, parameters, declarations, plain/compound/destructuring
+assignment, and module-level script code. Known limits — `switch` as one
+node, flow-insensitive DFG across branches — are documented at the top of
+`backend/app/services/cfg_service.py` and `dfg_service.py`.
+
+Detectors cover, per language, the classes listed in
+`backend/tests/test_language_corpus.py` (command injection, SQL injection,
+code eval, unsafe deserialization, DOM XSS, buffer overflow, format string,
+weak crypto, hardcoded secrets). That file is a regression corpus, not a
+benchmark; measured real-data results are in `reports/FINAL_EVALUATION.md`.
 
 ## ML module
 
 A hierarchical [`microsoft/codebert-base`](https://huggingface.co/microsoft/codebert-base)
 classifier that predicts whether a function is vulnerable (`1`) or benign (`0`),
-trained on PrimeVul.
-
-Full documentation — data pipeline, class-imbalance strategy, chunking, model
-architecture, training, checkpoint/resume, threshold selection and evaluation —
-is in **[backend/ml/README.md](backend/ml/README.md)**.
-
-```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install -r backend/requirements.txt
-
-# place primevul_{train,valid,test}.jsonl in data/raw/ first
-python -m backend.ml.preprocessing.inspect_dataset
-python -m backend.ml.preprocessing.validate_dataset
-python -m backend.ml.preprocessing.preprocess_primevul
-python -m backend.ml.preprocessing.balance_dataset
-python -m backend.ml.preprocessing.chunk_dataset
-python -m backend.ml.training.train
-python -m backend.ml.evaluation.test_model
-```
+trained on PrimeVul. Full documentation — data pipeline, class imbalance,
+chunking, architecture, training, checkpoint/resume, threshold selection and
+evaluation — is in **[backend/ml/README.md](backend/ml/README.md)**; the exact
+command sequence is in [reports/REPRODUCIBILITY.md](reports/REPRODUCIBILITY.md).
 
 ## Tests
 
-ML module (self-contained, no dataset or GPU required):
+From the repository root (the root `conftest.py` sets up both import roots
+and gives every test its own throwaway analysis database):
 
 ```bash
-python -m pytest backend/tests/test_ml_pipeline.py -v
+.venv/Scripts/python -m pytest backend/tests -q
 ```
 
-The older service tests import `app.*` and must be run from `backend/`:
-
-```bash
-cd backend && python -m pytest tests -v
-```
+No dataset or GPU is required. 452 tests pass on a CPU-only install.
