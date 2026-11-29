@@ -23,6 +23,30 @@ def test_health_endpoint():
 
     assert response.status_code == 200
 
+    data = response.json()
+
+    assert data["status"] == "ok"
+    assert data["version"]
+    assert data["checks"]["storage"] == "ok"
+    assert all(data["checks"]["parsers"].values())
+
+
+def test_health_reports_degraded_when_storage_fails(monkeypatch):
+
+    from app.api import health
+
+    class Broken:
+        def stats(self):
+            raise OSError("locked")
+
+    monkeypatch.setattr(health, "get_store", lambda: Broken())
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "degraded"
+    assert response.json()["checks"]["storage"] == "unavailable"
+
 
 def test_analyze_python_code():
 
