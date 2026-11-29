@@ -139,3 +139,55 @@ export function analyzeFile({ file, language = null }) {
   // No Content-Type header: the browser must set the multipart boundary.
   return request("/analyze/file", { method: "POST", body: form });
 }
+
+/** Upload a ZIP archive; every supported source file in it is analyzed. */
+export function analyzeRepository({ file }) {
+  const form = new FormData();
+  form.append("file", file);
+  return request("/analyze/repository", {
+    method: "POST",
+    body: form,
+    timeoutMs: 300000,
+  });
+}
+
+/** One page of stored analyses, newest first. */
+export function listAnalyses({ limit = 20, offset = 0, language = "", riskLevel = "" } = {}) {
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  if (language) params.set("language", language);
+  if (riskLevel) params.set("risk_level", riskLevel);
+  return request(`/analyses?${params}`, { timeoutMs: 10000 });
+}
+
+export function getAnalysisStats() {
+  return request("/analyses/stats", { timeoutMs: 10000 });
+}
+
+export function getAnalysis(id) {
+  return request(`/analysis/${encodeURIComponent(id)}`, { timeoutMs: 10000 });
+}
+
+/**
+ * DELETE returns 204 with no body, which `request()` would treat as a
+ * malformed response, so it is handled here.
+ */
+export async function deleteAnalysis(id) {
+  let response;
+  try {
+    response = await fetch(`${getBaseUrl()}/analysis/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  } catch {
+    throw new ApiError("offline", `Cannot reach the backend at ${getBaseUrl()}.`);
+  }
+  if (!response.ok) {
+    throw new ApiError("http", `Delete failed with HTTP ${response.status}.`, {
+      status: response.status,
+    });
+  }
+}
+
+/** Absolute URL of a downloadable report; used as a link href. */
+export function reportUrl(id, format = "markdown") {
+  return `${getBaseUrl()}/analysis/${encodeURIComponent(id)}/report?format=${encodeURIComponent(format)}`;
+}

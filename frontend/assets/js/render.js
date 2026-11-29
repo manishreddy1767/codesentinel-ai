@@ -21,7 +21,7 @@ function styleFor(severity) {
 }
 
 /** Create an element with classes and text. Text is always set safely. */
-function el(tag, className, text) {
+export function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = String(text);
@@ -127,6 +127,9 @@ function renderFinding(vulnerability, index) {
   // Location / CWE / detector chips
   const chips = el("div", "flex flex-wrap gap-2 mb-2");
 
+  if (vulnerability.file) {
+    chips.appendChild(el("span", "font-code-md text-[11px] text-on-surface", vulnerability.file));
+  }
   if (vulnerability.line !== null && vulnerability.line !== undefined) {
     chips.appendChild(el("span", "font-code-md text-[11px] text-on-surface-variant", `line ${vulnerability.line}`));
   }
@@ -185,6 +188,25 @@ export function renderResult(container, result) {
   clear(container);
   container.appendChild(renderSummary(result));
 
+  // Repository analyses carry a per-file breakdown and an account of what
+  // was skipped; show both so a partial scan never looks complete.
+  if (Array.isArray(result.files)) {
+    if (result.truncated) {
+      container.appendChild(
+        el("p", "font-body-md text-[12px] text-error mb-3",
+          "The archive exceeded the scan limits; not every file was analyzed."),
+      );
+    }
+    const skipped = Object.entries(result.skipped || {});
+    if (skipped.length) {
+      container.appendChild(
+        el("p", "font-code-md text-[11px] text-on-surface-variant mb-3",
+          `skipped: ${skipped.map(([reason, n]) => `${reason} ${n}`).join(" · ")}`),
+      );
+    }
+    renderFileTable(container, result.files);
+  }
+
   const findings = (result.vulnerabilities || [])
     .slice()
     .sort((a, b) => styleFor(a.severity).order - styleFor(b.severity).order);
@@ -204,4 +226,111 @@ export function renderResult(container, result) {
   }
 
   findings.forEach((v, i) => container.appendChild(renderFinding(v, i)));
+}
+
+/** Local, human-readable timestamp; falls back to the raw value. */
+export function formatDate(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? String(iso || "—") : date.toLocaleString();
+}
+
+export function severityBadge(level) {
+  const text = String(level || "UNKNOWN").toUpperCase();
+  return el("span", `px-2 py-0.5 rounded border text-[11px] font-bold ${styleFor(text).badge}`, text);
+}
+
+/**
+ * Table of stored analyses.
+ *
+ * `actions(item)` returns the nodes for the last column, so each page decides
+ * what a row can do (open, download, delete) without duplicating the table.
+ */
+export function renderAnalysisTable(container, items, { actions } = {}) {
+  clear(container);
+
+  const wrap = el("div", "overflow-x-auto rounded-xl border border-white/10");
+  const table = el("table", "w-full text-left font-body-md text-[13px]");
+  const head = el("tr", "bg-white/5 text-on-surface-variant text-[11px] uppercase tracking-wider");
+  ["Date", "Target", "Kind", "Language", "Score", "Risk", "Findings", ""].forEach((h) =>
+    head.appendChild(el("th", "px-3 py-2 font-medium", h)),
+  );
+  const thead = el("thead");
+  thead.appendChild(head);
+  table.appendChild(thead);
+
+  const body = el("tbody");
+  items.forEach((item) => {
+    const row = el("tr", "border-t border-white/5 hover:bg-white/5");
+    row.dataset.analysisId = item.analysis_id;
+    row.appendChild(el("td", "px-3 py-2 text-on-surface-variant whitespace-nowrap", formatDate(item.created_at)));
+    row.appendChild(el("td", "px-3 py-2 font-code-md text-on-surface", item.filename || "(snippet)"));
+    row.appendChild(el("td", "px-3 py-2 text-on-surface-variant", item.kind));
+    row.appendChild(el("td", "px-3 py-2 text-on-surface-variant", item.language));
+    row.appendChild(el("td", "px-3 py-2 text-on-surface font-bold", item.security_score));
+    const risk = el("td", "px-3 py-2");
+    risk.appendChild(severityBadge(item.risk_level));
+    row.appendChild(risk);
+    row.appendChild(el("td", "px-3 py-2 text-on-surface", item.total_findings));
+    const cell = el("td", "px-3 py-2 whitespace-nowrap text-right");
+    if (actions) actions(item).forEach((node) => cell.appendChild(node));
+    row.appendChild(cell);
+    body.appendChild(row);
+  });
+  table.appendChild(body);
+  wrap.appendChild(table);
+  container.appendChild(wrap);
+}
+
+/** Small text button or link used in table action cells. */
+export function actionButton(label, icon, { href, onClick, tone = "neutral" } = {}) {
+  const node = el(href ? "a" : "button",
+    `inline-flex items-center gap-1 px-2 py-1 ml-1 rounded border text-[11px] transition-colors ${
+      tone === "danger"
+        ? "border-error/30 text-error hover:bg-error/10"
+        : "border-white/15 text-on-surface-variant hover:text-primary-container hover:border-primary-container/40"
+    }`);
+  if (href) {
+    node.href = href;
+  } else {
+    node.type = "button";
+  }
+  if (onClick) node.addEventListener("click", onClick);
+  node.appendChild(el("span", "material-symbols-outlined text-[14px]", icon));
+  node.appendChild(el("span", "", label));
+  return node;
+}
+
+/** Per-file breakdown for a repository analysis. */
+export function renderFileTable(container, files) {
+  const wrap = el("div", "overflow-x-auto rounded-xl border border-white/10 mb-4");
+  const table = el("table", "w-full text-left font-body-md text-[13px]");
+  const head = el("tr", "bg-white/5 text-on-surface-variant text-[11px] uppercase tracking-wider");
+  ["File", "Language", "Score", "Risk", "Findings"].forEach((h) =>
+    head.appendChild(el("th", "px-3 py-2 font-medium", h)),
+  );
+  const thead = el("thead");
+  thead.appendChild(head);
+  table.appendChild(thead);
+
+  const body = el("tbody");
+  files.forEach((file) => {
+    const row = el("tr", "border-t border-white/5");
+    row.appendChild(el("td", "px-3 py-2 font-code-md text-on-surface", file.path));
+    row.appendChild(el("td", "px-3 py-2 text-on-surface-variant", file.language));
+    if (file.error) {
+      const failed = el("td", "px-3 py-2 text-error", `analysis failed: ${file.error}`);
+      failed.colSpan = 3;
+      row.appendChild(failed);
+    } else {
+      row.appendChild(el("td", "px-3 py-2 text-on-surface font-bold", file.security_risk.security_score));
+      const risk = el("td", "px-3 py-2");
+      risk.appendChild(severityBadge(file.security_risk.risk_level));
+      row.appendChild(risk);
+      row.appendChild(el("td", "px-3 py-2 text-on-surface", file.total_findings));
+    }
+    body.appendChild(row);
+  });
+  table.appendChild(body);
+  wrap.appendChild(table);
+  container.appendChild(wrap);
 }
