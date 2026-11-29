@@ -486,6 +486,121 @@ JAVA_TAINT_SINKS = {
 # HELPER FUNCTIONS
 # =========================================================
 
+def _is_interpolating(line: str, quote_index: int) -> bool:
+    """True for a JS template literal or a Python f-string (f"", rf"", fr"")."""
+
+    if line[quote_index] == "`":
+        return True
+    prefix = ""
+    index = quote_index - 1
+    while index >= 0 and line[index].isalpha() and len(prefix) < 3:
+        prefix = line[index] + prefix
+        index -= 1
+    return "f" in prefix.lower() and set(prefix.lower()) <= {"f", "r", "b"}
+
+
+def mask_string_literals(line: str) -> str:
+    """
+    Replace the contents of string literals with spaces, keeping the quotes
+    and the line length, so regexes over code never match inside strings.
+
+    Interpolated code is kept: Python f-string `{expr}` and JavaScript
+    template `${expr}` are real expressions, and `f"... {user}"` must still
+    propagate taint from `user`.
+    """
+
+    out = []
+    quote = None
+    interpolating = False
+    brace_depth = 0
+    index = 0
+
+    while index < len(line):
+        char = line[index]
+
+        if quote is None:
+            if char in "\"'`":
+                quote = char
+                interpolating = _is_interpolating(line, index)
+            out.append(char)
+        elif brace_depth:
+            out.append(char)
+            if char == "{":
+                brace_depth += 1
+            elif char == "}":
+                brace_depth -= 1
+        elif char == "\\" and index + 1 < len(line):
+            out.append("  ")
+            index += 1
+        elif char == quote:
+            quote = None
+            out.append(char)
+        elif (
+            interpolating
+            and char == "{"
+            and (quote != "`" or (index > 0 and line[index - 1] == "$"))
+        ):
+            brace_depth = 1
+            out.append(char)
+        else:
+            out.append(" ")
+
+        index += 1
+
+    return "".join(out)
+
+
+def split_call_arguments(line: str, open_paren: int) -> list[str]:
+    """
+    Top-level arguments of the call whose `(` is at `open_paren`.
+
+    Respects nested brackets and string literals, so
+    `execute("a, b", (x, y))` yields `['"a, b"', '(x, y)']`. The previous
+    lazy regex `\\((.*?)\\)` stopped at the first `)` and could not tell
+    one argument from the next. If the call is not closed on this line,
+    the rest of the line is treated as the arguments.
+    """
+
+    arguments, current = [], []
+    depth = 0
+    quote = None
+    index = open_paren + 1
+
+    while index < len(line):
+        char = line[index]
+
+        if quote:
+            current.append(char)
+            if char == "\\" and index + 1 < len(line):
+                current.append(line[index + 1])
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "\"'`":
+            quote = char
+            current.append(char)
+        elif char in "([{":
+            depth += 1
+            current.append(char)
+        elif char in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+            current.append(char)
+        elif char == "," and depth == 0:
+            arguments.append("".join(current).strip())
+            current = []
+        else:
+            current.append(char)
+
+        index += 1
+
+    tail = "".join(current).strip()
+    if tail:
+        arguments.append(tail)
+    return arguments
+
+
 def extract_identifiers(text: str) -> set:
     """Extract identifier-like tokens."""
 
@@ -721,6 +836,11 @@ def detect_taint_flows(
 
         stripped_line = line.strip()
 
+        # String-literal contents blanked out, for propagation and sink
+        # matching: an `=` or a variable name inside SQL text such as
+        # "... WHERE id = %s" is not code. Interpolations stay visible.
+        code_line = mask_string_literals(stripped_line)
+
         if not stripped_line:
             continue
 
@@ -867,23 +987,24 @@ def detect_taint_flows(
 
             assignment = re.search(
                 r'\b(?:const|let|var)?\s*'
-                r'([A-Za-z_$]\w*)\s*=\s*(.+)',
-                stripped_line,
+                r'([A-Za-z_$]\w*)\s*=(?!=)\s*(.+)',
+                code_line,
             )
 
         elif language == "java":
 
             assignment = re.search(
                 r'\b(?:String|Object|var|int|long|double|float|boolean)?\s*'
-                r'([A-Za-z_]\w*)\s*=\s*(.+)',
-                stripped_line,
+                r'([A-Za-z_]\w*)\s*=(?!=)\s*(.+)',
+                code_line,
             )
 
         else:
 
+            # `=(?!=)` so a comparison `a == b` is not an assignment to a.
             assignment = re.search(
-                r'\b([A-Za-z_]\w*)\s*=\s*(.+)',
-                stripped_line,
+                r'\b([A-Za-z_]\w*)\s*=(?!=)\s*(.+)',
+                code_line,
             )
 
         if assignment:
@@ -957,18 +1078,31 @@ def detect_taint_flows(
         for sink, details in sinks.items():
 
             sink_match = re.search(
-                rf'\b{re.escape(sink)}\s*\((.*?)\)',
-                stripped_line,
+                rf'\b{re.escape(sink)}\s*\(',
+                code_line,
             )
 
             if not sink_match:
                 continue
 
-            arguments = sink_match.group(1)
+            call_arguments = split_call_arguments(
+                code_line,
+                sink_match.end() - 1,
+            )
+
+            # For SQL sinks only the query text can inject. Later arguments
+            # are bound parameters - execute("... = %s", (user,)) is the
+            # *safe* form and must not be reported.
+            if details["cwe"] == "CWE-89":
+                call_arguments = call_arguments[:1]
+
+            arguments = ", ".join(call_arguments)
 
             tainted_variable = None
 
-            for variable in active_tainted:
+            # Sorted so the reported source is deterministic when several
+            # tainted variables reach the same sink.
+            for variable in sorted(active_tainted):
 
                 if re.search(
                     rf'\b{re.escape(variable)}\b',
