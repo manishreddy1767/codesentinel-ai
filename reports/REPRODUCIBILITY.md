@@ -1,6 +1,6 @@
 # Reproducibility — CodeSentinel-AI
 
-**Last updated:** 19 Sep 2026
+**Last updated:** 29 Nov 2026
 
 Everything here was run on the machine described in §1. Commands are the exact
 ones executed, not idealised versions.
@@ -135,16 +135,17 @@ python -m backend.ml.tuning.tune --name primevul_search --trials 4 --epochs 1 \
     --limit-train 9000 --limit-valid 4000 --backend optuna \
     --fix batch_size=8 grad_accum_steps=1 --monitor pr_auc
 
-# Final training, crash-resilient (see §6)
+# Final training, crash-resilient (see §6). This is the command that
+# produced the final model (29 Nov 2026: 6 epochs, ~12.5 h, 0 crashes).
 python scripts/train_supervised.py \
-    --checkpoint-dir data/checkpoints --log /tmp/final_train3.log \
+    --checkpoint-dir data/checkpoints --log artifacts/logs/final_train6_full.log \
     --max-attempts 20 --cooldown 45 -- \
     --train-file data/chunked/primevul_train_chunked_under10.jsonl \
     --chunked-dir data/chunked --checkpoint-dir data/checkpoints \
-    --epochs 3 --batch-size 8 --grad-accum 1 --chunk-micro-batch 16 \
+    --epochs 6 --batch-size 8 --grad-accum 1 --chunk-micro-batch 16 \
     --eval-batch-size 16 --lr 1.827e-05 --dropout 0.480 \
     --weight-decay 0.0732 --warmup-ratio 0.090 --monitor pr_auc \
-    --patience 2 --seed 42 --checkpoint-every 250 --high-loss-threshold 0
+    --patience 6 --seed 42 --checkpoint-every 250 --high-loss-threshold 0
 
 # Checkpoint integrity (fresh process, CPU-only — safe during training)
 python scripts/verify_checkpoint.py --checkpoint data/checkpoints/latest_checkpoint.pt
@@ -189,6 +190,20 @@ record of how many times it was actually scored.
 
 ---
 
+### Data rebuild in one command
+
+`bash scripts/rebuild_data.sh` runs §3 steps 2-9. On 29 Nov 2026 it
+reproduced the original counts exactly (2,324 train records removed, 298,192
+train chunks, 61,050 functions after undersampling).
+
+### Results of this sequence (29 Nov 2026)
+
+Best checkpoint epoch 5 (val PR-AUC 0.1801); frozen policy threshold 0.0600
+with Platt calibration; test, scored once: F1 0.2332, PR-AUC 0.1632. Details:
+`reports/FINAL_EVALUATION.md`.
+
+---
+
 ## 6. Reliability tooling
 
 ```bash
@@ -206,7 +221,8 @@ written to `data/checkpoints/supervisor_summary.json`.
 ## 7. Tests and services
 
 ```bash
-python -m pytest backend/tests/ -q          # 154 passing as of 19 Sep 2026
+python -m pytest backend/tests/ -q          # 489 passing, 1 skipped (29 Nov 2026)
+CODESENTINEL_ML_E2E=1 python -m pytest backend/tests/test_ml_service.py -k real_checkpoint
 
 cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 # serve frontend/ on port 5500 (CORS is configured for it) and open
