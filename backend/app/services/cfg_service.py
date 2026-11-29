@@ -1,915 +1,391 @@
+"""
+Statement-level Control Flow Graph (CFG) construction.
+
+Language-aware over the five tree-sitter grammars the analyzer supports:
+C, C++, Java, JavaScript and Python. The previous implementation was written
+against the C grammar only (`compound_statement`, `else_clause`,
+`function_definition`); Java and JavaScript functions were never recognised
+and produced an empty CFG, and Python bodies were emitted as opaque `block`
+nodes with their `else`/`elif` branches dropped.
+
+Output format (unchanged, consumed by `cpg_service`)
+---------------------------------------------------
+    {"nodes": [{id, type, start_line, end_line, start_byte, end_byte, text}],
+     "edges": [{source, target, type}]}
+
+Synthetic node types: FUNCTION_ENTRY, FUNCTION_EXIT, MODULE_ENTRY,
+MODULE_EXIT, IF_CONDITION, IF_MERGE, WHILE_CONDITION, WHILE_EXIT,
+DO_CONDITION, DO_EXIT, FOR_INITIALIZER, FOR_CONDITION, FOR_UPDATE, FOR_EXIT,
+BREAK, CONTINUE, TRY, TRY_MERGE. Any other statement keeps its tree-sitter
+type (e.g. `expression_statement`, `return_statement`).
+
+Edge types: CFG (sequential), CFG_TRUE, CFG_FALSE, CFG_LOOP_BACK,
+CFG_BREAK, CFG_CONTINUE, CFG_RETURN, CFG_THROW, CFG_EXCEPTION.
+
+Supported constructs: sequences; if / else if / elif / else; while; do-while;
+C-style for (including `for(;;)`); range-style for (Python `for`, Java
+enhanced for, JavaScript for-in/of); break; continue; return; throw/raise;
+try/catch/except/finally (handlers are modelled as alternative paths from the
+TRY node, not as edges from every statement that could raise).
+
+Known limitations: `switch` is a single opaque statement node; `goto`,
+labelled break/continue and Python loop `else` clauses are not modelled.
+"""
+
+from __future__ import annotations
+
+FUNCTION_TYPES = {
+    "function_definition",          # C, C++, Python
+    "method_declaration",           # Java
+    "constructor_declaration",      # Java
+    "function_declaration",         # JavaScript
+    "generator_function_declaration",
+    "function_expression",
+    "function",                     # older tree-sitter-javascript
+    "arrow_function",
+    "method_definition",
+    "lambda_expression",            # Java
+}
+
+# Roots whose top-level statements execute when the file runs. C, C++ and
+# Java have no top-level executable statements.
+SCRIPT_ROOTS = {"module", "program"}
+
+BLOCK_TYPES = {"compound_statement", "block", "statement_block"}
+
+NON_STATEMENTS = {
+    "comment", "line_comment", "block_comment", "{", "}", ":", ";",
+    # JavaScript reports empty for-clauses, e.g. `for(;;)`, as empty_statement.
+    "empty_statement",
+}
+
+RETURN_TYPES = {"return_statement"}
+THROW_TYPES = {"throw_statement", "raise_statement"}
+FOR_RANGE_TYPES = {"for_in_statement", "enhanced_for_statement"}
+
+
 def build_cfg(root_node):
-    """
-    Builds a statement-level Control Flow Graph (CFG)
-    from a Tree-sitter AST.
+    nodes: list[dict] = []
+    edges: list[dict] = []
 
-    Current support:
-    - Sequential statements
-    - Return statements
-    - if statements
-    - if/else statements
-    - while loops
-    - for loops
-    - break statements
-    - continue statements
-    - Function entry and exit nodes
-    """
-
-    nodes = []
-    edges = []
-
-    node_id = 0
-
-    def create_node(
-        ast_node=None,
-        node_type=None,
-        text="",
-    ):
-        """
-        Creates a CFG node and returns its ID.
-        """
-
-        nonlocal node_id
-
-        current_id = node_id
-        node_id += 1
-
-        if ast_node is not None:
-
-            start_line = ast_node.start_point[0] + 1
-            end_line = ast_node.end_point[0] + 1
-
-            start_byte = ast_node.start_byte
-            end_byte = ast_node.end_byte
-
-            node_text = ast_node.text.decode(
-                "utf-8",
-                errors="ignore",
-            )
-
-        else:
-
-            start_line = None
-            end_line = None
-
-            start_byte = None
-            end_byte = None
-
-            node_text = text
-
+    # ------------------------------------------------------------------ #
+    def create_node(ast_node=None, node_type=None, text=None):
+        node_id = len(nodes)
         nodes.append(
             {
-                "id": current_id,
-                "type": node_type or (
-                    ast_node.type
+                "id": node_id,
+                "type": node_type or (ast_node.type if ast_node is not None else "UNKNOWN"),
+                "start_line": ast_node.start_point[0] + 1 if ast_node is not None else None,
+                "end_line": ast_node.end_point[0] + 1 if ast_node is not None else None,
+                "start_byte": ast_node.start_byte if ast_node is not None else None,
+                "end_byte": ast_node.end_byte if ast_node is not None else None,
+                "text": (
+                    text
+                    if text is not None
+                    else ast_node.text.decode("utf-8", errors="ignore")
                     if ast_node is not None
-                    else None
+                    else ""
                 ),
-                "start_line": start_line,
-                "end_line": end_line,
-                "start_byte": start_byte,
-                "end_byte": end_byte,
-                "text": node_text,
             }
         )
-
-        return current_id
-
-    def add_edge(
-        source,
-        target,
-        edge_type="CFG",
-    ):
-        edges.append(
-            {
-                "source": source,
-                "target": target,
-                "type": edge_type,
-            }
-        )
-
-    def get_statements(block_node):
-        """
-        Returns statement-like children from
-        a compound block.
-        """
-
-        statement_types = {
-            "declaration",
-            "expression_statement",
-            "return_statement",
-            "if_statement",
-            "while_statement",
-            "for_statement",
-            "switch_statement",
-            "do_statement",
-            "break_statement",
-            "continue_statement",
-        }
-
-        return [
-            child
-            for child in block_node.named_children
-            if child.type in statement_types
-        ]
-
-    def process_statements(
-        statements,
-        previous_nodes,
-        function_exit,
-        loop_context=None,
-    ):
-        """
-        Processes statements and returns nodes where
-        normal control flow exits.
-
-        loop_context contains:
-
-        {
-            "continue_target": node_id,
-            "break_target": node_id,
-        }
-        """
-
-        current_exits = previous_nodes
-
-        for statement in statements:
-
-            if not current_exits:
-                break
-
-            if statement.type == "if_statement":
-
-                current_exits = process_if_statement(
-                    statement,
-                    current_exits,
-                    function_exit,
-                    loop_context,
-                )
-
-            elif statement.type == "while_statement":
-
-                current_exits = process_while_statement(
-                    statement,
-                    current_exits,
-                    function_exit,
-                )
-
-            elif statement.type == "for_statement":
-
-                current_exits = process_for_statement(
-                    statement,
-                    current_exits,
-                    function_exit,
-                )
-
-            else:
-
-                if statement.type == "break_statement":
-
-                    statement_id = create_node(
-                        ast_node=statement,
-                        node_type="BREAK",
-                    )
-
-                    for previous_id in current_exits:
-                        add_edge(
-                            previous_id,
-                            statement_id,
-                        )
-
-                    if (
-                        loop_context is not None
-                        and loop_context.get(
-                            "break_target"
-                        ) is not None
-                    ):
-
-                        add_edge(
-                            statement_id,
-                            loop_context[
-                                "break_target"
-                            ],
-                            "CFG_BREAK",
-                        )
-
-                    current_exits = []
-
-                    continue
-
-                if statement.type == "continue_statement":
-
-                    statement_id = create_node(
-                        ast_node=statement,
-                        node_type="CONTINUE",
-                    )
-
-                    for previous_id in current_exits:
-                        add_edge(
-                            previous_id,
-                            statement_id,
-                        )
-
-                    if (
-                        loop_context is not None
-                        and loop_context.get(
-                            "continue_target"
-                        ) is not None
-                    ):
-
-                        add_edge(
-                            statement_id,
-                            loop_context[
-                                "continue_target"
-                            ],
-                            "CFG_CONTINUE",
-                        )
-
-                    current_exits = []
-
-                    continue
-
-                statement_id = create_node(
-                    ast_node=statement
-                )
-
-                for previous_id in current_exits:
-
-                    add_edge(
-                        previous_id,
-                        statement_id,
-                    )
-
-                if statement.type == "return_statement":
-
-                    add_edge(
-                        statement_id,
-                        function_exit,
-                        "CFG_RETURN",
-                    )
-
-                    current_exits = []
-
-                else:
-
-                    current_exits = [
-                        statement_id
-                    ]
-
-        return current_exits
-
-    def process_if_statement(
-        if_node,
-        previous_nodes,
-        function_exit,
-        loop_context=None,
-    ):
-        """
-        Builds CFG branching for if and if/else.
-        """
-
-        condition = if_node.child_by_field_name(
-            "condition"
-        )
-
-        consequence = if_node.child_by_field_name(
-            "consequence"
-        )
-
-        alternative = if_node.child_by_field_name(
-            "alternative"
-        )
-
-        condition_id = create_node(
-            ast_node=condition,
-            node_type="IF_CONDITION",
-        )
-
-        for previous_id in previous_nodes:
-
-            add_edge(
-                previous_id,
-                condition_id,
-            )
-
-        merge_id = create_node(
-            node_type="IF_MERGE",
-            text="",
-        )
-
-        # ----------------------------------------
-        # TRUE BRANCH
-        # ----------------------------------------
-
-        true_exits = []
-
-        if consequence is not None:
-
-            if (
-                consequence.type
-                == "compound_statement"
-            ):
-
-                consequence_statements = (
-                    get_statements(
-                        consequence
-                    )
-                )
-
-                if consequence_statements:
-
-                    first_statement = (
-                        consequence_statements[0]
-                    )
-
-                    first_node_id = None
-
-                    # Process statements
-                    true_exits = (
-                        process_statements(
-                            consequence_statements,
-                            [condition_id],
-                            function_exit,
-                            loop_context,
-                        )
-                    )
-
-                    # Change the first outgoing edge
-                    # from condition to CFG_TRUE
-                    for edge in edges:
-
-                        if (
-                            edge["source"]
-                            == condition_id
-                            and edge["type"]
-                            == "CFG"
-                        ):
-
-                            edge["type"] = (
-                                "CFG_TRUE"
-                            )
-
-                            break
-
-                else:
-
-                    true_exits = [
-                        condition_id
-                    ]
-
-            else:
-
-                consequence_id = create_node(
-                    ast_node=consequence
-                )
-
-                add_edge(
-                    condition_id,
-                    consequence_id,
-                    "CFG_TRUE",
-                )
-
-                true_exits = [
-                    consequence_id
-                ]
-
-        else:
-
-            true_exits = [
-                condition_id
-            ]
-
-        # ----------------------------------------
-        # TRUE -> MERGE
-        # ----------------------------------------
-
-        for node in true_exits:
-
-            add_edge(
-                node,
-                merge_id,
-                "CFG",
-            )
-
-        # ----------------------------------------
-        # FALSE BRANCH
-        # ----------------------------------------
-
-        false_exits = []
-
-        if alternative is not None:
-
-            if (
-                alternative.type
-                == "else_clause"
-            ):
-
-                alternative_body = None
-
-                for child in (
-                    alternative.named_children
-                ):
-
-                    if (
-                        child.type
-                        == "compound_statement"
-                    ):
-
-                        alternative_body = child
-                        break
-
-                    if (
-                        child.type
-                        == "if_statement"
-                    ):
-
-                        alternative_body = child
-                        break
-
-                if (
-                    alternative_body is not None
-                    and alternative_body.type
-                    == "compound_statement"
-                ):
-
-                    alternative_statements = (
-                        get_statements(
-                            alternative_body
-                        )
-                    )
-
-                    if alternative_statements:
-
-                        false_exits = (
-                            process_statements(
-                                alternative_statements,
-                                [condition_id],
-                                function_exit,
-                                loop_context,
-                            )
-                        )
-
-                        for edge in edges:
-
-                            if (
-                                edge["source"]
-                                == condition_id
-                                and edge["type"]
-                                == "CFG"
-                            ):
-
-                                edge["type"] = (
-                                    "CFG_FALSE"
-                                )
-
-                                break
-
-                    else:
-
-                        false_exits = [
-                            condition_id
-                        ]
-
-                elif (
-                    alternative_body is not None
-                    and alternative_body.type
-                    == "if_statement"
-                ):
-
-                    false_exits = (
-                        process_if_statement(
-                            alternative_body,
-                            [condition_id],
-                            function_exit,
-                            loop_context,
-                        )
-                    )
-
-                    for edge in edges:
-
-                        if (
-                            edge["source"]
-                            == condition_id
-                            and edge["type"]
-                            == "CFG"
-                        ):
-
-                            edge["type"] = (
-                                "CFG_FALSE"
-                            )
-
-                            break
-
-            else:
-
-                alternative_id = create_node(
-                    ast_node=alternative
-                )
-
-                add_edge(
-                    condition_id,
-                    alternative_id,
-                    "CFG_FALSE",
-                )
-
-                false_exits = [
-                    alternative_id
-                ]
-
-        else:
-
-            add_edge(
-                condition_id,
-                merge_id,
-                "CFG_FALSE",
-            )
-
-        # ----------------------------------------
-        # FALSE -> MERGE
-        # ----------------------------------------
-
-        for node in false_exits:
-
-            add_edge(
-                node,
-                merge_id,
-                "CFG",
-            )
-
-        return [
-            merge_id
-        ]
-
-    def process_while_statement(
-        while_node,
-        previous_nodes,
-        function_exit,
-    ):
-        """
-        Builds CFG for while loops.
-        """
-
-        condition = while_node.child_by_field_name(
-            "condition"
-        )
-
-        body = while_node.child_by_field_name(
-            "body"
-        )
-
-        condition_id = create_node(
-            ast_node=condition,
-            node_type="WHILE_CONDITION",
-        )
-
-        loop_exit_id = create_node(
-            node_type="WHILE_EXIT",
-            text="",
-        )
-
-        for previous_id in previous_nodes:
-
-            add_edge(
-                previous_id,
-                condition_id,
-            )
-
-        loop_context = {
-            "continue_target": condition_id,
-            "break_target": loop_exit_id,
-        }
-
-        body_exits = []
-
+        return node_id
+
+    def add_edge(source, target, edge_type="CFG"):
+        edges.append({"source": source, "target": target, "type": edge_type})
+
+    def connect(preds, target):
+        """`preds` is a list of (node_id, edge_type) pending exits."""
+        for source, edge_type in preds:
+            add_edge(source, target, edge_type)
+
+    # ------------------------------------------------------------------ #
+    def statements_of(node):
+        """The statement list for a body, whatever shape it has."""
+
+        if node is None:
+            return []
+        if node.type in BLOCK_TYPES:
+            return [c for c in node.named_children if c.type not in NON_STATEMENTS]
+        if node.type in NON_STATEMENTS:
+            return []
+        return [node]
+
+    def clause_body(clause):
+        """Body of an else/elif/except/catch/finally clause."""
+
+        body = clause.child_by_field_name("body") or clause.child_by_field_name("consequence")
         if body is not None:
+            return body
+        named = [c for c in clause.named_children if c.type not in NON_STATEMENTS]
+        # Python except_clause: `except E as e:` -> last named child is the block.
+        blocks = [c for c in named if c.type in BLOCK_TYPES]
+        if blocks:
+            return blocks[-1]
+        return named[-1] if named else None
 
-            if (
-                body.type
-                == "compound_statement"
-            ):
+    def field(node, *names):
+        for name in names:
+            child = node.child_by_field_name(name)
+            # JavaScript reports an empty for-condition as a ';' node.
+            if child is not None and child.type not in NON_STATEMENTS:
+                return child
+        return None
 
-                body_exits = process_statements(
-                    get_statements(body),
-                    [condition_id],
-                    function_exit,
-                    loop_context,
+    # ------------------------------------------------------------------ #
+    def process_statements(statements, preds, ctx):
+        for statement in statements:
+            if not preds:
+                break  # unreachable code after return/break/throw
+            preds = process_statement(statement, preds, ctx)
+        return preds
+
+    def process_statement(stmt, preds, ctx):
+        kind = stmt.type
+
+        if kind in BLOCK_TYPES:
+            return process_statements(statements_of(stmt), preds, ctx)
+        if kind == "if_statement":
+            return process_if(stmt, preds, ctx)
+        if kind == "while_statement":
+            return process_while(stmt, preds, ctx)
+        if kind == "do_statement":
+            return process_do(stmt, preds, ctx)
+        if kind == "for_statement" and stmt.child_by_field_name("right") is not None:
+            return process_for_range(stmt, preds, ctx)   # Python for
+        if kind == "for_statement":
+            return process_for(stmt, preds, ctx)
+        if kind in FOR_RANGE_TYPES:
+            return process_for_range(stmt, preds, ctx)
+        if kind == "try_statement":
+            return process_try(stmt, preds, ctx)
+
+        if kind == "break_statement":
+            node = create_node(stmt, "BREAK")
+            connect(preds, node)
+            if ctx.get("break") is not None:
+                ctx["break_sources"].append(node)
+            return []
+        if kind == "continue_statement":
+            node = create_node(stmt, "CONTINUE")
+            connect(preds, node)
+            if ctx.get("continue") is not None:
+                add_edge(node, ctx["continue"], "CFG_CONTINUE")
+            return []
+
+        node = create_node(stmt)
+        connect(preds, node)
+
+        if kind in RETURN_TYPES:
+            add_edge(node, ctx["exit"], "CFG_RETURN")
+            return []
+        if kind in THROW_TYPES:
+            target = ctx.get("handler", ctx["exit"])
+            add_edge(node, target, "CFG_THROW")
+            return []
+        return [(node, "CFG")]
+
+    # ------------------------------------------------------------------ #
+    def process_if(stmt, preds, ctx):
+        condition = create_node(field(stmt, "condition") or stmt, "IF_CONDITION")
+        connect(preds, condition)
+
+        exits = process_branch(field(stmt, "consequence"), condition, "CFG_TRUE", ctx)
+
+        alternatives = stmt.children_by_field_name("alternative")
+        false_from = condition
+
+        if not alternatives:
+            exits.append((condition, "CFG_FALSE"))
+
+        for index, alternative in enumerate(alternatives):
+            if alternative.type == "elif_clause":
+                elif_condition = create_node(
+                    alternative.child_by_field_name("condition") or alternative,
+                    "IF_CONDITION",
                 )
-
-                # Mark first body edge TRUE
-                for edge in edges:
-
-                    if (
-                        edge["source"]
-                        == condition_id
-                        and edge["type"]
-                        == "CFG"
-                    ):
-
-                        edge["type"] = (
-                            "CFG_TRUE"
-                        )
-
-                        break
-
-            else:
-
-                body_id = create_node(
-                    ast_node=body
+                add_edge(false_from, elif_condition, "CFG_FALSE")
+                exits += process_branch(
+                    alternative.child_by_field_name("consequence"),
+                    elif_condition, "CFG_TRUE", ctx,
                 )
+                false_from = elif_condition
+                if index == len(alternatives) - 1:
+                    exits.append((elif_condition, "CFG_FALSE"))
+                continue
 
-                add_edge(
-                    condition_id,
-                    body_id,
-                    "CFG_TRUE",
-                )
+            body = clause_body(alternative) if alternative.type == "else_clause" else alternative
+            exits += process_branch(body, false_from, "CFG_FALSE", ctx)
 
-                body_exits = [
-                    body_id
-                ]
+        if not exits:
+            return []
+        merge = create_node(None, "IF_MERGE", "")
+        connect(exits, merge)
+        return [(merge, "CFG")]
 
-        for node in body_exits:
+    def process_branch(body, source, edge_type, ctx):
+        statements = statements_of(body)
+        if not statements:
+            return [(source, edge_type)]
+        return process_statements(statements, [(source, edge_type)], ctx)
 
-            add_edge(
-                node,
-                condition_id,
-                "CFG_LOOP_BACK",
-            )
+    # ------------------------------------------------------------------ #
+    def loop_ctx(ctx, continue_target):
+        return {**ctx, "continue": continue_target, "break": True, "break_sources": []}
 
-        add_edge(
-            condition_id,
-            loop_exit_id,
-            "CFG_FALSE",
-        )
+    def finish_loop(inner, exit_type, exit_preds):
+        """Create the loop exit node and route break statements to it."""
+        if not exit_preds and not inner["break_sources"]:
+            return []  # infinite loop with no break: nothing falls through
+        exit_node = create_node(None, exit_type, "")
+        connect(exit_preds, exit_node)
+        for source in inner["break_sources"]:
+            add_edge(source, exit_node, "CFG_BREAK")
+        return [(exit_node, "CFG")]
 
-        return [
-            loop_exit_id
-        ]
+    def process_while(stmt, preds, ctx):
+        condition = create_node(field(stmt, "condition") or stmt, "WHILE_CONDITION")
+        connect(preds, condition)
 
-    def process_for_statement(
-        for_node,
-        previous_nodes,
-        function_exit,
-    ):
-        """
-        Builds CFG for for loops.
-        """
+        inner = loop_ctx(ctx, condition)
+        body_exits = process_branch(field(stmt, "body"), condition, "CFG_TRUE", inner)
+        for source, _ in body_exits:
+            add_edge(source, condition, "CFG_LOOP_BACK")
 
-        initializer = (
-            for_node.child_by_field_name(
-                "initializer"
-            )
-        )
+        return finish_loop(inner, "WHILE_EXIT", [(condition, "CFG_FALSE")])
 
-        condition = (
-            for_node.child_by_field_name(
-                "condition"
-            )
-        )
+    def process_do(stmt, preds, ctx):
+        condition_ast = field(stmt, "condition") or stmt
+        # The condition node is created first so `continue` can target it.
+        condition = create_node(condition_ast, "DO_CONDITION")
+        inner = loop_ctx(ctx, condition)
 
-        update = (
-            for_node.child_by_field_name(
-                "update"
-            )
-        )
+        statements = statements_of(field(stmt, "body"))
+        if statements:
+            first_id = len(nodes)
+            body_exits = process_statements(statements, preds, inner)
+            connect(body_exits, condition)
+            # Back edge to the first node the body created.
+            add_edge(condition, first_id, "CFG_LOOP_BACK")
+        else:
+            connect(preds, condition)
+            add_edge(condition, condition, "CFG_LOOP_BACK")
 
-        body = (
-            for_node.child_by_field_name(
-                "body"
-            )
-        )
+        return finish_loop(inner, "DO_EXIT", [(condition, "CFG_FALSE")])
 
-        loop_exit_id = create_node(
-            node_type="FOR_EXIT",
-            text="",
-        )
-
-        # ----------------------------------------
-        # INITIALIZER
-        # ----------------------------------------
+    def process_for(stmt, preds, ctx):
+        initializer = field(stmt, "initializer", "init")
+        condition_ast = field(stmt, "condition")
+        update_ast = field(stmt, "update", "increment")
 
         if initializer is not None:
+            init = create_node(initializer, "FOR_INITIALIZER")
+            connect(preds, init)
+            preds = [(init, "CFG")]
 
-            initializer_id = create_node(
-                ast_node=initializer,
-                node_type="FOR_INITIALIZER",
-            )
+        condition = create_node(condition_ast or stmt, "FOR_CONDITION",
+                                None if condition_ast is not None else "")
+        connect(preds, condition)
 
-            for previous_id in previous_nodes:
+        update = create_node(update_ast, "FOR_UPDATE") if update_ast is not None else None
+        inner = loop_ctx(ctx, update if update is not None else condition)
 
-                add_edge(
-                    previous_id,
-                    initializer_id,
-                )
-
-            current_previous = [
-                initializer_id
-            ]
-
-        else:
-
-            current_previous = previous_nodes
-
-        # ----------------------------------------
-        # CONDITION
-        # ----------------------------------------
-
-        if condition is not None:
-
-            condition_id = create_node(
-                ast_node=condition,
-                node_type="FOR_CONDITION",
-            )
-
-        else:
-
-            condition_id = create_node(
-                ast_node=for_node,
-                node_type="FOR_CONDITION",
-            )
-
-        for previous_id in current_previous:
-
-            add_edge(
-                previous_id,
-                condition_id,
-            )
-
-        # ----------------------------------------
-        # UPDATE
-        # ----------------------------------------
-
+        body_exits = process_branch(field(stmt, "body"), condition, "CFG_TRUE", inner)
         if update is not None:
-
-            update_id = create_node(
-                ast_node=update,
-                node_type="FOR_UPDATE",
-            )
-
-            continue_target = update_id
-
+            connect(body_exits, update)
+            add_edge(update, condition, "CFG_LOOP_BACK")
         else:
+            for source, _ in body_exits:
+                add_edge(source, condition, "CFG_LOOP_BACK")
 
-            update_id = None
+        # `for(;;)` has no condition: the only way out is break.
+        exit_preds = [(condition, "CFG_FALSE")] if condition_ast is not None else []
+        return finish_loop(inner, "FOR_EXIT", exit_preds)
 
-            continue_target = condition_id
+    def process_for_range(stmt, preds, ctx):
+        iterable = field(stmt, "right", "value") or stmt
+        condition = create_node(iterable, "FOR_CONDITION")
+        connect(preds, condition)
 
-        loop_context = {
-            "continue_target": continue_target,
-            "break_target": loop_exit_id,
-        }
+        inner = loop_ctx(ctx, condition)
+        body_exits = process_branch(field(stmt, "body"), condition, "CFG_TRUE", inner)
+        for source, _ in body_exits:
+            add_edge(source, condition, "CFG_LOOP_BACK")
 
-        # ----------------------------------------
-        # BODY
-        # ----------------------------------------
+        return finish_loop(inner, "FOR_EXIT", [(condition, "CFG_FALSE")])
 
-        body_exits = []
+    # ------------------------------------------------------------------ #
+    def process_try(stmt, preds, ctx):
+        try_node = create_node(stmt, "TRY", "try")
+        connect(preds, try_node)
 
-        if body is not None:
+        handlers, finalizer = [], None
+        for child in stmt.named_children:
+            if child.type in {"catch_clause", "except_clause"}:
+                handlers.append(child)
+            elif child.type == "finally_clause":
+                finalizer = child
 
-            if (
-                body.type
-                == "compound_statement"
-            ):
+        exits = process_branch(field(stmt, "body"), try_node, "CFG", ctx)
+        for handler in handlers:
+            exits += process_branch(clause_body(handler), try_node, "CFG_EXCEPTION", ctx)
 
-                body_exits = process_statements(
-                    get_statements(body),
-                    [condition_id],
-                    function_exit,
-                    loop_context,
-                )
+        if finalizer is not None:
+            # Every path, normal or exceptional, runs the finally block.
+            merge = create_node(None, "TRY_MERGE", "")
+            connect(exits or [(try_node, "CFG_EXCEPTION")], merge)
+            return process_branch(clause_body(finalizer), merge, "CFG", ctx)
 
-                for edge in edges:
+        if not exits:
+            return []
+        merge = create_node(None, "TRY_MERGE", "")
+        connect(exits, merge)
+        return [(merge, "CFG")]
 
-                    if (
-                        edge["source"]
-                        == condition_id
-                        and edge["type"]
-                        == "CFG"
-                    ):
-
-                        edge["type"] = (
-                            "CFG_TRUE"
-                        )
-
-                        break
-
-            else:
-
-                body_id = create_node(
-                    ast_node=body
-                )
-
-                add_edge(
-                    condition_id,
-                    body_id,
-                    "CFG_TRUE",
-                )
-
-                body_exits = [
-                    body_id
-                ]
-
-        # ----------------------------------------
-        # BODY -> UPDATE
-        # ----------------------------------------
-
-        if update_id is not None:
-
-            for node in body_exits:
-
-                add_edge(
-                    node,
-                    update_id,
-                    "CFG",
-                )
-
-            add_edge(
-                update_id,
-                condition_id,
-                "CFG_LOOP_BACK",
-            )
-
-        else:
-
-            for node in body_exits:
-
-                add_edge(
-                    node,
-                    condition_id,
-                    "CFG_LOOP_BACK",
-                )
-
-        # ----------------------------------------
-        # FALSE -> EXIT
-        # ----------------------------------------
-
-        add_edge(
-            condition_id,
-            loop_exit_id,
-            "CFG_FALSE",
-        )
-
-        return [
-            loop_exit_id
-        ]
-
+    # ------------------------------------------------------------------ #
     def process_function(function_node):
-        """
-        Builds CFG for one function.
-        """
-
-        entry_id = create_node(
-            ast_node=function_node,
-            node_type="FUNCTION_ENTRY",
-        )
-
-        exit_id = create_node(
-            node_type="FUNCTION_EXIT",
-            text="",
-        )
-
-        body = function_node.child_by_field_name(
-            "body"
-        )
-
+        body = function_node.child_by_field_name("body")
         if body is None:
+            return  # declaration without a body (C prototype, abstract method)
 
-            add_edge(
-                entry_id,
-                exit_id,
-            )
+        entry = create_node(function_node, "FUNCTION_ENTRY")
+        exit_node = create_node(None, "FUNCTION_EXIT", "")
+        ctx = {"exit": exit_node}
 
+        if body.type in BLOCK_TYPES:
+            exits = process_statements(statements_of(body), [(entry, "CFG")], ctx)
+        else:
+            # Expression-bodied arrow function / lambda: the body is the result.
+            node = create_node(body)
+            add_edge(entry, node)
+            exits = [(node, "CFG")]
+
+        connect(exits, exit_node)
+
+    def process_module(root):
+        statements = [
+            c for c in root.named_children
+            if c.type not in NON_STATEMENTS
+            and c.type not in FUNCTION_TYPES
+            and c.type not in {"class_definition", "class_declaration",
+                               "decorated_definition", "import_statement",
+                               "import_from_statement", "future_import_statement"}
+        ]
+        if not statements:
             return
 
-        final_exits = process_statements(
-            get_statements(body),
-            [entry_id],
-            exit_id,
-        )
-
-        for node in final_exits:
-
-            add_edge(
-                node,
-                exit_id,
-            )
+        entry = create_node(root, "MODULE_ENTRY", "<module>")
+        exit_node = create_node(None, "MODULE_EXIT", "")
+        exits = process_statements(statements, [(entry, "CFG")], {"exit": exit_node})
+        connect(exits, exit_node)
 
     def traverse(node):
-        """
-        Finds and processes functions.
-        """
-
-        if node.type == "function_definition":
-
+        if node.type in FUNCTION_TYPES:
             process_function(node)
-
-        for child in node.named_children:
-
+        for child in node.children:
             traverse(child)
 
+    if root_node.type in SCRIPT_ROOTS:
+        process_module(root_node)
     traverse(root_node)
 
-    return {
-        "nodes": nodes,
-        "edges": edges,
-    }
+    return {"nodes": nodes, "edges": edges}
