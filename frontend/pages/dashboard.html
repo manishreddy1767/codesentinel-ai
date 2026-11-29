@@ -1,893 +1,363 @@
-<!DOCTYPE html><html class="dark" lang="en" style=""><head>
-<meta charset="utf-8">
-<meta content="width=device-width, initial-scale=1.0" name="viewport">
-<title>CodeSentinel-AI | Sign In</title>
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dashboard - CodeSentinel-AI</title>
 <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Geist:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
 <script id="tailwind-config">
-  tailwind.config = {
-    darkMode: "class",
-    theme: {
-      extend: {
-        "colors": {
-                "surface-container-low": "#1c1b1b",
-                "secondary-fixed-dim": "#dcb8ff",
-                "surface-bright": "#393939",
-                "outline-variant": "#3b494b",
-                "outline": "#849495",
-                "on-surface": "#e5e2e1",
-                "on-primary-container": "#006970",
-                "primary-fixed-dim": "#00dbe9",
-                "tertiary-fixed-dim": "#ffb59a",
-                "on-secondary": "#480081",
-                "on-tertiary-fixed-variant": "#802a00",
-                "primary-fixed": "#7df4ff",
-                "on-tertiary-fixed": "#370e00",
-                "surface": "#131313",
-                "surface-dim": "#131313",
-                "on-primary-fixed-variant": "#004f54",
-                "secondary-container": "#7701d0",
-                "error": "#ffb4ab",
-                "error-container": "#93000a",
-                "on-error-container": "#ffdad6",
-                "secondary-fixed": "#efdbff",
-                "primary-container": "#00f0ff",
-                "on-background": "#e5e2e1",
-                "tertiary-fixed": "#ffdbce",
-                "surface-container": "#201f1f",
-                "on-tertiary": "#5a1b00",
-                "on-secondary-fixed": "#2c0051",
-                "tertiary-container": "#ffcfbe",
-                "on-secondary-container": "#dcb7ff",
-                "on-surface-variant": "#b9cacb",
-                "surface-tint": "#00dbe9",
-                "inverse-surface": "#e5e2e1",
-                "on-primary": "#00363a",
-                "primary": "#dbfcff",
-                "on-error": "#690005",
-                "inverse-on-surface": "#313030",
-                "inverse-primary": "#006970",
-                "on-secondary-fixed-variant": "#6700b5",
-                "on-tertiary-container": "#a83a00",
-                "tertiary": "#fff3f0",
-                "surface-container-highest": "#353534",
-                "on-primary-fixed": "#002022",
-                "surface-container-high": "#2a2a2a",
-                "background": "#131313",
-                "surface-variant": "#353534",
-                "surface-container-lowest": "#0e0e0e",
-                "secondary": "#dcb8ff"
-        },
-        "borderRadius": {
-                "DEFAULT": "0.125rem",
-                "lg": "0.25rem",
-                "xl": "0.5rem",
-                "full": "0.75rem"
-        },
-        "spacing": {
-                "container-max": "1440px",
-                "unit": "4px",
-                "gutter": "16px",
-                "margin": "24px"
-        },
-        "fontFamily": {
-                "headline-lg-mobile": [
-                        "Geist"
-                ],
-                "headline-md": [
-                        "Geist"
-                ],
-                "label-sm": [
-                        "JetBrains Mono"
-                ],
-                "headline-lg": [
-                        "Geist"
-                ],
-                "body-lg": [
-                        "Geist"
-                ],
-                "body-md": [
-                        "Geist"
-                ],
-                "code-md": [
-                        "JetBrains Mono"
-                ]
-        },
-        "fontSize": {
-                "headline-lg-mobile": [
-                        "28px",
-                        {
-                                "lineHeight": "34px",
-                                "fontWeight": "700"
-                        }
-                ],
-                "headline-md": [
-                        "24px",
-                        {
-                                "lineHeight": "32px",
-                                "letterSpacing": "-0.01em",
-                                "fontWeight": "600"
-                        }
-                ],
-                "label-sm": [
-                        "11px",
-                        {
-                                "lineHeight": "16px",
-                                "letterSpacing": "0.05em",
-                                "fontWeight": "600"
-                        }
-                ],
-                "headline-lg": [
-                        "40px",
-                        {
-                                "lineHeight": "48px",
-                                "letterSpacing": "-0.02em",
-                                "fontWeight": "700"
-                        }
-                ],
-                "body-lg": [
-                        "16px",
-                        {
-                                "lineHeight": "24px",
-                                "fontWeight": "400"
-                        }
-                ],
-                "body-md": [
-                        "14px",
-                        {
-                                "lineHeight": "20px",
-                                "fontWeight": "400"
-                        }
-                ],
-                "code-md": [
-                        "14px",
-                        {
-                                "lineHeight": "20px",
-                                "fontWeight": "500"
-                        }
-                ]
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "on-secondary-container": "#dcb7ff",
+                      "on-secondary-fixed": "#2c0051",
+                      "surface-container-highest": "#353534",
+                      "surface-bright": "#393939",
+                      "on-error-container": "#ffdad6",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "surface": "#131313",
+                      "inverse-primary": "#006970",
+                      "on-error": "#690005",
+                      "on-tertiary": "#5a1b00",
+                      "on-primary-fixed": "#002022",
+                      "secondary-container": "#7701d0",
+                      "primary": "#dbfcff",
+                      "outline-variant": "#3b494b",
+                      "surface-container": "#201f1f",
+                      "on-primary": "#00363a",
+                      "surface-container-high": "#2a2a2a",
+                      "outline": "#849495",
+                      "surface-dim": "#131313",
+                      "on-primary-fixed-variant": "#004f54",
+                      "on-surface-variant": "#b9cacb",
+                      "secondary-fixed": "#efdbff",
+                      "on-primary-container": "#006970",
+                      "error": "#ffb4ab",
+                      "surface-tint": "#00dbe9",
+                      "surface-variant": "#353534",
+                      "secondary": "#dcb8ff",
+                      "primary-fixed-dim": "#00dbe9",
+                      "tertiary-container": "#ffcfbe",
+                      "tertiary": "#fff3f0",
+                      "background": "#131313",
+                      "primary-fixed": "#7df4ff",
+                      "on-surface": "#e5e2e1",
+                      "inverse-surface": "#e5e2e1",
+                      "tertiary-fixed": "#ffdbce",
+                      "on-secondary-fixed-variant": "#6700b5",
+                      "on-tertiary-fixed-variant": "#802a00",
+                      "on-background": "#e5e2e1",
+                      "error-container": "#93000a",
+                      "on-tertiary-container": "#a83a00",
+                      "surface-container-lowest": "#0e0e0e",
+                      "primary-container": "#00f0ff",
+                      "surface-container-low": "#1c1b1b",
+                      "inverse-on-surface": "#313030",
+                      "on-tertiary-fixed": "#370e00",
+                      "secondary-fixed-dim": "#dcb8ff",
+                      "on-secondary": "#480081"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "gutter": "16px",
+                      "unit": "4px",
+                      "margin": "24px",
+                      "container-max": "1440px"
+              },
+              "fontFamily": {
+                      "code-md": [
+                              "JetBrains Mono"
+                      ],
+                      "headline-lg": [
+                              "Geist"
+                      ],
+                      "headline-md": [
+                              "Geist"
+                      ],
+                      "label-sm": [
+                              "JetBrains Mono"
+                      ],
+                      "body-lg": [
+                              "Geist"
+                      ],
+                      "headline-lg-mobile": [
+                              "Geist"
+                      ],
+                      "body-md": [
+                              "Geist"
+                      ]
+              },
+              "fontSize": {
+                      "code-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "500"
+                              }
+                      ],
+                      "headline-lg": [
+                              "40px",
+                              {
+                                      "lineHeight": "48px",
+                                      "letterSpacing": "-0.02em",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "headline-md": [
+                              "24px",
+                              {
+                                      "lineHeight": "32px",
+                                      "letterSpacing": "-0.01em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "label-sm": [
+                              "11px",
+                              {
+                                      "lineHeight": "16px",
+                                      "letterSpacing": "0.05em",
+                                      "fontWeight": "600"
+                              }
+                      ],
+                      "body-lg": [
+                              "16px",
+                              {
+                                      "lineHeight": "24px",
+                                      "fontWeight": "400"
+                              }
+                      ],
+                      "headline-lg-mobile": [
+                              "28px",
+                              {
+                                      "lineHeight": "34px",
+                                      "fontWeight": "700"
+                              }
+                      ],
+                      "body-md": [
+                              "14px",
+                              {
+                                      "lineHeight": "20px",
+                                      "fontWeight": "400"
+                              }
+                      ]
+              }
+      },
+          },
         }
-},
-    },
-  }
-</script>
+      </script>
 <style>
         body {
-            background-color: #131313;
-            color: #e5e2e1;
-            margin: 0;
-            overflow: hidden; 
+            background-color: #0e0e0e; /* surface-container-lowest */
+            color: #e5e2e1; /* on-surface */
+            overflow-x: hidden;
         }
         
-        /* Right Side Atmospheric Background */
-        .right-bg {
-            background: radial-gradient(circle at 70% 30%, rgba(0, 240, 255, 0.03) 0%, transparent 50%),
-                        radial-gradient(circle at 30% 70%, rgba(20, 20, 25, 0.8) 0%, #0e0e0e 100%);
-        }
-        
-        /* Right side code traces and particles animation */
-        .code-traces {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-            background-size: 100% 40px;
-            opacity: 0.3;
-            pointer-events: none;
-            z-index: 1;
-        }
-        
-        .particles {
-            position: absolute;
-            width: 100%; height: 100%;
-            background-image: radial-gradient(rgba(255,255,255,0.1) 1px, transparent 1px);
-            background-size: 50px 50px;
-            opacity: 0.15;
-            animation: drift 60s linear infinite;
-            z-index: 1;
-        }
-        
-        @keyframes drift {
-            0% { transform: translateY(0) }
-            100% { transform: translateY(-50px) }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
         }
 
-        /* Glass Panel */
-        .glass-panel {
-            background: rgba(20, 20, 25, 0.4);
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.8),
-                        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        .glass-table-row {
+            background: rgba(255, 255, 255, 0.01);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.2s ease-in-out;
+        }
+
+        .glass-table-row:hover {
+            background: rgba(255, 255, 255, 0.04);
+            border-bottom-color: rgba(0, 240, 255, 0.2);
+            box-shadow: 0 4px 20px -2px rgba(0,0,0,0.5);
+            transform: translateY(-1px);
+        }
+
+        .glass-input {
+            background: #0A0A0A;
+            border: 1px solid #222;
+            color: #e5e2e1;
+            transition: all 0.2s ease;
+        }
+
+        .glass-input:focus {
+            outline: none;
+            border-color: #00f0ff;
+            box-shadow: inset 0 0 4px rgba(0, 240, 255, 0.3);
+        }
+
+        .ambient-glow {
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 800px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(0, 240, 255, 0.03) 0%, transparent 60%);
+            pointer-events: none;
+            z-index: -1;
         }
         
-        .glass-mode .glass-panel {
-             background: rgba(20, 20, 25, 0.2);
-             backdrop-filter: blur(32px);
-             -webkit-backdrop-filter: blur(32px);
+        .ambient-glow-secondary {
+            position: fixed;
+            bottom: -10%;
+            right: -10%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, rgba(119, 1, 208, 0.04) 0%, transparent 60%); /* secondary-container */
+            pointer-events: none;
+            z-index: -1;
         }
 
         .btn-primary {
             background-color: #00f0ff;
-            color: #050505;
-            transition: all 0.3s ease;
+            color: #002022;
+            transition: all 0.2s ease;
         }
         .btn-primary:hover {
-            box-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
-            transform: translateY(-2px);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
         }
-        .btn-secondary {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255,255,255,0.08);
-            color: #e5e2e1;
-            transition: all 0.3s ease;
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid #00f0ff;
+            color: #00f0ff;
+            transition: all 0.2s ease;
         }
-        .btn-secondary:hover {
-            background: rgba(255, 255, 255, 0.06);
-            border-color: rgba(255,255,255,0.15);
+        .btn-ghost:hover {
+            background: rgba(0, 240, 255, 0.1);
         }
-        .input-field {
-            background-color: rgba(10, 10, 12, 0.6);
-            border: 1px solid rgba(255,255,255,0.1);
-            color: #e5e2e1;
-            transition: all 0.3s ease;
-            border-radius: 12px;
-        }
-        .input-field:focus {
-            border-color: #00f0ff;
-            box-shadow: 0 0 12px rgba(0, 240, 255, 0.15), inset 0 0 0 1px rgba(0, 240, 255, 0.2);
-            outline: none;
-            background-color: rgba(15, 15, 20, 0.8);
+
+        /* Staggered Fade In Animation */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
         }
         
-        /* Animations */
-        .fade-in {
-            animation: fadeIn 1s ease-out forwards;
+        .animate-fade-up {
+            animation: fadeUp 0.5s ease-out forwards;
             opacity: 0;
-        }
-        .slide-up {
-            animation: slideUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            opacity: 0;
-            transform: translateY(20px);
         }
         
         .delay-100 { animation-delay: 100ms; }
         .delay-200 { animation-delay: 200ms; }
         .delay-300 { animation-delay: 300ms; }
-        
-        @keyframes fadeIn {
-            to { opacity: 1; }
+        .delay-400 { animation-delay: 400ms; }
+        .delay-500 { animation-delay: 500ms; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
         }
-        @keyframes slideUp {
-            to { opacity: 1; transform: translateY(0); }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.2); 
         }
-        
-        #glcanvas {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.1); 
+            border-radius: 4px;
         }
-        #threejs-container {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 1;
-            pointer-events: none;
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.2); 
         }
     </style>
-
-<style id="codesentinel-three-fix">
-  #threejs-container {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    z-index: 1 !important;
-    pointer-events: none !important;
-    overflow: hidden !important;
-  }
-
-  #threejs-container canvas {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    display: block !important;
-  }
-
-  #glcanvas {
-    z-index: 0 !important;
-  }
-</style>
-
-
-<style id="codesentinel-final-glass-fix">
-  /* --- CodeSentinel-AI glass authentication refinement --- */
-  .social-logo {
-    width: 20px !important;
-    height: 20px !important;
-    flex: 0 0 20px;
-    display: block;
-    opacity: 1 !important;
-  }
-
-  .github-logo {
-    color: #f2f2f2;
-  }
-
-  /* Give the whole right authentication zone a blurred atmospheric layer. */
-  .right-bg {
-    position: relative !important;
-    overflow: hidden !important;
-    background:
-      radial-gradient(circle at 78% 20%, rgba(0,240,255,.10), transparent 34%),
-      radial-gradient(circle at 15% 82%, rgba(95,70,150,.09), transparent 38%),
-      linear-gradient(135deg, rgba(18,20,23,.72), rgba(7,8,10,.88)) !important;
-    isolation: isolate;
-  }
-
-  .right-bg::before {
-    content: "";
-    position: absolute;
-    width: 360px;
-    height: 360px;
-    top: 5%;
-    right: -100px;
-    border-radius: 50%;
-    background: rgba(0,240,255,.055);
-    filter: blur(85px);
-    pointer-events: none;
-    z-index: 0;
-    animation: rightAmbientA 12s ease-in-out infinite alternate;
-  }
-
-  .right-bg::after {
-    content: "";
-    position: absolute;
-    width: 300px;
-    height: 300px;
-    bottom: -70px;
-    left: -100px;
-    border-radius: 50%;
-    background: rgba(105,70,170,.055);
-    filter: blur(80px);
-    pointer-events: none;
-    z-index: 0;
-    animation: rightAmbientB 15s ease-in-out infinite alternate;
-  }
-
-  @keyframes rightAmbientA {
-    from { transform: translate3d(0,0,0) scale(1); }
-    to   { transform: translate3d(-25px,20px,0) scale(1.08); }
-  }
-
-  @keyframes rightAmbientB {
-    from { transform: translate3d(0,0,0) scale(1); }
-    to   { transform: translate3d(22px,-18px,0) scale(1.1); }
-  }
-
-  /* The actual login card becomes a premium translucent/frosted surface. */
-  .glass-panel {
-    position: relative !important;
-    background: rgba(18, 21, 24, 0.30) !important;
-    backdrop-filter: blur(42px) saturate(135%) !important;
-    -webkit-backdrop-filter: blur(42px) saturate(135%) !important;
-    border: 1px solid rgba(255,255,255,.12) !important;
-    box-shadow:
-      0 30px 80px rgba(0,0,0,.58),
-      inset 0 1px 0 rgba(255,255,255,.075),
-      inset 0 0 45px rgba(255,255,255,.018) !important;
-    overflow: hidden;
-    z-index: 10 !important;
-  }
-
-  .glass-panel::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      linear-gradient(135deg, rgba(255,255,255,.045), transparent 30%),
-      linear-gradient(315deg, rgba(0,240,255,.018), transparent 35%);
-    z-index: 0;
-  }
-
-  /* Keep every card child above the glass highlight. */
-  .glass-panel > * {
-    position: relative;
-    z-index: 1;
-  }
-
-  .input-field {
-    min-height: 52px !important;
-    border-radius: 12px !important;
-    background: rgba(5,8,11,.38) !important;
-    border: 1px solid rgba(255,255,255,.14) !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.025) !important;
-    transition: border-color .28s ease, box-shadow .28s ease, background .28s ease !important;
-  }
-
-  .input-field:focus {
-    background: rgba(7,12,15,.52) !important;
-    border-color: rgba(0,240,255,.72) !important;
-    box-shadow:
-      0 0 20px rgba(0,240,255,.10),
-      inset 0 0 0 1px rgba(0,240,255,.18) !important;
-  }
-
-  /* Social buttons also receive a subtle glass treatment. */
-  .btn-secondary {
-    background: rgba(255,255,255,.035) !important;
-    border: 1px solid rgba(255,255,255,.09) !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-radius: 12px !important;
-  }
-
-  .btn-secondary:hover {
-    background: rgba(255,255,255,.065) !important;
-    border-color: rgba(0,240,255,.20) !important;
-  }
-
-  /* Ensure the right-side atmospheric decorations remain behind the card. */
-  .right-bg .code-traces,
-  .right-bg .particles {
-    z-index: 1 !important;
-  }
-</style>
-
-
-<style id="codesentinel-logo-fix">
-  .codesentinel-brand-mark {
-    width: 64px;
-    height: 64px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 64px;
-  }
-
-  .codesentinel-brand-mark img {
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: contain;
-  }
-
-  @media (max-width: 1023px) {
-    .codesentinel-brand-mark {
-      width: 48px;
-      height: 48px;
-      flex-basis: 48px;
-    }
-  }
-</style>
-
-
 </head>
-<body class="font-body-md text-body-md h-screen w-screen flex flex-col lg:flex-row antialiased">
-<!-- Left Side: Immersive Visual (60%) -->
-<div class="hidden lg:flex lg:w-[60%] relative bg-[#050505] overflow-hidden items-center justify-start p-16 xl:p-24">
-<!-- Atmospheric Shader Background -->
-<canvas id="glcanvas" width="768" height="1024"></canvas>
-<!-- Interactive 3D Core -->
-<div id="threejs-container"><canvas width="960" height="1280" style="display: block; width: 768px; height: 1024px;"></canvas></div>
-<!-- Content Overlay -->
-<div class="relative z-20 flex flex-col items-start max-w-xl w-full h-full justify-between slide-up">
+<body class="antialiased min-h-screen flex relative overflow-x-hidden">
+<div class="ambient-glow"></div>
+<div class="ambient-glow-secondary"></div>
+<!-- SideNavBar -->
+<nav class="fixed left-0 top-0 h-screen w-[260px] bg-white/5 dark:bg-white/5 backdrop-blur-xl border-r border-white/10 shadow-none z-50 flex flex-col py-margin">
+<div class="px-gutter mb-8 flex items-center gap-3">
+<div class="w-8 h-8 rounded bg-primary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-primary-container" data-icon="shield">shield</span>
+</div>
 <div>
-<div class="mb-12 flex items-center gap-2">
-<span class="codesentinel-brand-mark" aria-label="CodeSentinel-AI">
-  <img src="assets/d55becab-09a6-4542-b950-713783e72430.png" alt="CodeSentinel-AI Logo">
-</span>
-<h1 class="font-headline-lg text-headline-lg text-primary tracking-tighter">CodeSentinel-AI</h1>
+<h1 class="font-headline-md text-headline-md font-bold text-primary dark:text-primary leading-tight">CodeSentinel-AI</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">AI-Driven Security</p>
 </div>
 </div>
-<div class="space-y-6 pb-12">
-<h2 class="font-headline-lg text-[64px] leading-[1.1] text-on-background font-bold tracking-tight">
-            Secure.<br>
-            Analyze.<br>
-            Defend.
-        </h2>
-<p class="font-body-lg text-xl text-on-surface-variant max-w-lg opacity-90 leading-relaxed">
-            AI-powered source-code security for the modern developer ecosystem.
-        </p>
+<div class="flex-1 px-4 space-y-2">
+<!-- Dashboard -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-primary-container dark:text-primary-container font-bold border-r-2 border-primary-container bg-primary-container/10 shadow-[0_0_15px_rgba(0,240,255,0.2)] scale-95 transition-transform duration-200" href="dashboard.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+<span class="font-body-md text-body-md font-medium">Dashboard</span>
+</a>
+<!-- Analyze Code -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="analyze-code.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">code</span>
+<span class="font-body-md text-body-md font-medium">Analyze Code</span>
+</a>
+<!-- Repository Analysis -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="repository-analysis.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">account_tree</span>
+<span class="font-body-md text-body-md font-medium">Repository Analysis</span>
+</a>
+<!-- History -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="history.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">history</span>
+<span class="font-body-md text-body-md font-medium">History</span>
+</a>
+<!-- Vulnerabilities -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="vulnerability-details.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">security</span>
+<span class="font-body-md text-body-md font-medium">Vulnerabilities</span>
+</a>
+<!-- Reports -->
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="reports.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">description</span>
+<span class="font-body-md text-body-md font-medium">Reports</span>
+</a>
 </div>
+<div class="px-4 mt-auto space-y-2 border-t border-white/10 pt-4">
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="settings.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">settings</span>
+<span class="font-body-md text-body-md font-medium">Settings</span>
+</a>
+<a class="flex items-center gap-3 px-4 py-3 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-white/10 hover:text-primary-container transition-all duration-300" href="settings.html">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">account_circle</span>
+<span class="font-body-md text-body-md font-medium">Profile</span>
+</a>
 </div>
-</div>
-<!-- Right Side: Login Panel (40%) -->
-<div class="flex-1 lg:w-[40%] right-bg relative flex flex-col justify-center items-center p-6 md:p-12 z-20 overflow-hidden glass-mode">
-<!-- Atmospheric Background Elements -->
-<div class="code-traces"></div>
-<div class="particles"></div>
-<!-- Theme Toggle -->
-<button class="absolute top-8 right-8 text-on-surface-variant hover:text-primary transition-colors z-50">
-<span class="material-symbols-outlined text-2xl">light_mode</span>
+</nav>
+<!-- TopAppBar -->
+<header class="fixed top-0 right-0 w-[calc(100%-260px)] h-16 bg-surface/80 dark:bg-surface/80 backdrop-blur-xl border-b border-outline-variant/30 z-40 flex justify-end items-center px-4 ml-[260px]">
+<button class="text-primary dark:text-primary-fixed-dim hover:opacity-80 transition-opacity p-2">
+<span class="material-symbols-outlined" data-icon="dark_mode">dark_mode</span>
 </button>
-<div class="w-full max-w-[480px] relative z-10 fade-in delay-200">
-<!-- Mobile Brand Header (Visible only on mobile/tablet) -->
-<div class="lg:hidden flex items-center gap-2 mb-10 justify-center">
-<span class="codesentinel-brand-mark" aria-label="CodeSentinel-AI">
-  <img src="assets/d55becab-09a6-4542-b950-713783e72430.png" alt="CodeSentinel-AI Logo">
-</span>
-<h1 class="font-headline-md text-headline-md text-primary tracking-tight">CodeSentinel-AI</h1>
+</header>
+<!-- Main Content Canvas -->
+<div class="flex-1 w-full ml-[260px] flex justify-center">
+<main class="w-full max-w-[1440px] pt-[96px] pb-24 md:pb-8 px-4 md:px-[24px] lg:px-8">
+<div class="glass-panel rounded-xl p-6 mb-6">
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+<div>
+<h2 class="font-headline-md text-[20px] font-bold text-on-surface mb-1">Dashboard</h2>
+<p class="font-body-md text-[13px] text-on-surface-variant">Totals across every stored analysis, computed by the backend.</p>
 </div>
-<!-- Login Glass Panel -->
-<div class="glass-panel rounded-2xl p-8 md:p-12 w-full relative" style="backdrop-filter: blur(48px);">
-<div class="mb-10 text-center">
-<h2 class="font-headline-md text-3xl text-on-background mb-3 tracking-tight">Welcome back</h2>
-<p class="font-body-md text-body-md text-on-surface-variant">Sign in to continue your secure code analysis.</p>
-</div>
-<form class="space-y-6">
-<div class="space-y-2">
-<label class="block font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider" for="email">Email address</label>
-<div class="relative">
-<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline text-[20px]">mail</span>
-<input class="input-field w-full pl-12 pr-4 py-4 font-body-md text-body-md placeholder:text-surface-variant focus:ring-0 bg-black/40" id="email" placeholder="name@company.com" required="" type="email">
+<div class="flex gap-2">
+<a href="analyze-code.html" class="px-4 py-2 rounded-lg bg-primary-container/20 border border-primary-container/40 text-primary-container font-bold text-[13px] hover:bg-primary-container/30">Analyze code</a>
+<a href="repository-analysis.html" class="px-4 py-2 rounded-lg border border-white/15 text-on-surface-variant text-[13px] hover:text-primary-container">Analyze repository</a>
 </div>
 </div>
-<div class="space-y-2">
-<div class="flex justify-between items-center">
-<label class="block font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider" for="password">Password</label>
-<a class="font-label-sm text-label-sm text-primary hover:text-primary-fixed transition-colors" href="#">Forgot password?</a>
+<div id="cs-health" class="font-code-md text-[11px] text-on-surface-variant mb-4"></div>
+<div id="cs-stats"></div>
 </div>
-<div class="relative">
-<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline text-[20px]">lock</span>
-<input class="input-field w-full pl-12 pr-12 py-4 font-body-md text-body-md placeholder:text-surface-variant focus:ring-0 bg-black/40" id="password" placeholder="••••••••••••" required="" type="password">
-<button class="absolute right-4 top-1/2 -translate-y-1/2 text-outline hover:text-primary transition-colors" type="button">
-<span class="material-symbols-outlined text-[20px]">visibility_off</span>
-</button>
+<div class="glass-panel rounded-xl p-6">
+<div class="flex items-center justify-between mb-4">
+<h3 class="font-headline-md text-[16px] font-bold text-on-surface">Recent analyses</h3>
+<a href="history.html" class="font-body-md text-[12px] text-primary-container hover:underline">View all</a>
 </div>
+<div id="cs-results"></div>
 </div>
-<div class="pt-4 flex flex-col gap-5">
-<button class="btn-primary w-full rounded-xl py-4 font-label-sm text-label-sm font-bold uppercase tracking-widest flex items-center justify-center gap-2" type="submit">
-<span class="">Initialize Session</span>
-<span class="material-symbols-outlined text-[18px]">login</span>
-</button>
-<div class="relative flex items-center py-2">
-<div class="flex-grow border-t border-white/10"></div>
-<span class="flex-shrink-0 mx-4 font-label-sm text-label-sm text-on-surface-variant uppercase tracking-widest">or</span>
-<div class="flex-grow border-t border-white/10"></div>
+</main>
+<script type="module" src="../assets/js/dashboard-page.js"></script>
 </div>
-<button class="btn-secondary w-full rounded-xl py-3.5 font-label-sm text-label-sm uppercase tracking-wider flex items-center justify-center gap-3" type="button">
-<svg class="social-logo" viewBox="0 0 24 24" aria-hidden="true">
-<path fill="#4285F4" d="M21.35 12.27c0-.73-.07-1.43-.2-2.1H12v3.98h5.24a4.48 4.48 0 0 1-1.94 2.94v2.45h3.14c1.84-1.69 2.91-4.18 2.91-7.27z"/>
-<path fill="#34A853" d="M12 21.5c2.63 0 4.84-.87 6.45-2.36l-3.14-2.45c-.87.58-1.98.92-3.31.92-2.54 0-4.69-1.72-5.46-4.03H3.29v2.53A9.74 9.74 0 0 0 12 21.5z"/>
-<path fill="#FBBC05" d="M6.54 13.58A5.86 5.86 0 0 1 6.23 12c0-.55.11-1.09.31-1.58V7.89H3.29A9.5 9.5 0 0 0 2.25 12c0 1.53.37 2.97 1.04 4.11l3.25-2.53z"/>
-<path fill="#EA4335" d="M12 6.39c1.43 0 2.71.49 3.72 1.45l2.79-2.79C16.84 3.49 14.63 2.5 12 2.5a9.74 9.74 0 0 0-8.71 5.39l3.25 2.53C7.31 8.11 9.46 6.39 12 6.39z"/>
-</svg>
-<span class="">Continue with Google</span>
-</button>
-<button class="btn-secondary w-full rounded-xl py-3.5 font-label-sm text-label-sm uppercase tracking-wider flex items-center justify-center gap-3" type="button">
-<svg class="social-logo github-logo" viewBox="0 0 24 24" aria-hidden="true">
-<path fill="currentColor" d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.38 7.86 10.9.58.1.79-.25.79-.56v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.53-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.67 1.25 3.32.96.1-.74.4-1.25.72-1.54-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.73.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.77 1.07.77 2.16v3.2c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
-</svg>
-<span class="">Continue with GitHub</span>
-</button>
-</div>
-</form>
-</div>
-<!-- Footer Link -->
-<div class="mt-8 text-center fade-in delay-300">
-<p class="font-body-md text-on-surface-variant relative z-10">
-            New to CodeSentinel-AI? 
-            <a class="text-primary hover:text-primary-fixed font-medium ml-1 transition-colors" href="#">Create Account</a>
-</p>
-</div>
-</div>
-</div>
-<!-- Shader Script -->
-<script>
-    const canvas = document.getElementById('glcanvas');
-    if (canvas) {
-        const gl = canvas.getContext('webgl');
-        
-        if (gl) {
-            const vsSource = `
-                attribute vec4 aVertexPosition;
-                attribute vec2 aTextureCoord;
-                varying highp vec2 v_texCoord;
-                void main(void) {
-                    gl_Position = aVertexPosition;
-                    v_texCoord = aTextureCoord;
-                }
-            `;
-            
-            const fsSource = `
-                precision highp float;
-                varying vec2 v_texCoord;
-                uniform float u_time;
-                uniform vec2 u_resolution;
-
-                float hash(vec2 p) {
-                    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-                }
-
-                void main() {
-                    vec2 uv = v_texCoord;
-                    vec2 st = uv * vec2(u_resolution.x/u_resolution.y, 1.0);
-                    
-                    vec3 color = vec3(0.015, 0.015, 0.02); // Deep obsidian base
-                    
-                    // Subtle scanning line
-                    float scan = smoothstep(0.4, 0.5, sin(uv.y * 2.0 - u_time * 0.5)) * 
-                                 smoothstep(0.6, 0.5, sin(uv.y * 2.0 - u_time * 0.5));
-                    color += vec3(0.0, 0.1, 0.15) * scan * 0.2;
-                    
-                    // Faint grid
-                    vec2 grid = fract(st * 40.0);
-                    float lines = step(0.98, grid.x) + step(0.98, grid.y);
-                    color += vec3(0.0, 0.94, 1.0) * lines * 0.03;
-                    
-                    gl_FragColor = vec4(color, 1.0);
-                }
-            `;
-            
-            function initShaderProgram(gl, vsSource, fsSource) {
-                const vertexShader = loadShader(gl, gl.VERTEX_SHADER, vsSource);
-                const fragmentShader = loadShader(gl, gl.FRAGMENT_SHADER, fsSource);
-                const shaderProgram = gl.createProgram();
-                gl.attachShader(shaderProgram, vertexShader);
-                gl.attachShader(shaderProgram, fragmentShader);
-                gl.linkProgram(shaderProgram);
-                return shaderProgram;
-            }
-            
-            function loadShader(gl, type, source) {
-                const shader = gl.createShader(type);
-                gl.shaderSource(shader, source);
-                gl.compileShader(shader);
-                return shader;
-            }
-            
-            const shaderProgram = initShaderProgram(gl, vsSource, fsSource);
-            const programInfo = {
-                program: shaderProgram,
-                attribLocations: {
-                    vertexPosition: gl.getAttribLocation(shaderProgram, 'aVertexPosition'),
-                    textureCoord: gl.getAttribLocation(shaderProgram, 'aTextureCoord'),
-                },
-                uniformLocations: {
-                    time: gl.getUniformLocation(shaderProgram, 'u_time'),
-                    resolution: gl.getUniformLocation(shaderProgram, 'u_resolution'),
-                },
-            };
-            
-            const positions = [
-                -1.0,  1.0,
-                 1.0,  1.0,
-                -1.0, -1.0,
-                 1.0, -1.0,
-            ];
-            
-            const texCoords = [
-                0.0, 0.0,
-                1.0, 0.0,
-                0.0, 1.0,
-                1.0, 1.0,
-            ];
-            
-            const positionBuffer = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
-            
-            const texCoordBuffer = gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER, texCoordBuffer);
-            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(texCoords), gl.STATIC_DRAW);
-            
-            function resize() {
-                canvas.width = canvas.parentElement.clientWidth;
-                canvas.height = canvas.parentElement.clientHeight;
-                gl.viewport(0, 0, canvas.width, canvas.height);
-            }
-            window.addEventListener('resize', resize);
-            resize();
-            
-            let startTime = Date.now();
-            
-            function render() {
-                gl.clearColor(0.0, 0.0, 0.0, 1.0);
-                gl.clear(gl.COLOR_BUFFER_BIT);
-                
-                gl.useProgram(programInfo.program);
-                
-                gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
-                gl.vertexAttribPointer(programInfo.attribLocations.vertexPosition, 2, gl.FLOAT, false, 0, 0);
-                gl.enableVertexAttribArray(programInfo.attribLocations.vertexPosition);
-                
-                gl.bindBuffer(gl.ARRAY_BUFFER, texCoordBuffer);
-                gl.vertexAttribPointer(programInfo.attribLocations.textureCoord, 2, gl.FLOAT, false, 0, 0);
-                gl.enableVertexAttribArray(programInfo.attribLocations.textureCoord);
-                
-                gl.uniform1f(programInfo.uniformLocations.time, (Date.now() - startTime) * 0.001);
-                gl.uniform2f(programInfo.uniformLocations.resolution, canvas.width, canvas.height);
-                
-                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-                
-                requestAnimationFrame(render);
-            }
-            render();
-        }
-    }
-</script>
-<!-- Three.js Script -->
-<script>
-(function () {
-  "use strict";
-
-  const container = document.getElementById("threejs-container");
-
-  if (!container || typeof THREE === "undefined") {
-    console.error("CodeSentinel-AI: Three.js failed to initialize.");
-    return;
-  }
-
-  // Avoid duplicate animation instances during hot reloads.
-  if (container.dataset.threeInitialized === "true") return;
-  container.dataset.threeInitialized = "true";
-
-  // Scene
-  const scene = new THREE.Scene();
-
-  // Camera
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 100);
-  camera.position.set(0, 0, 6);
-  camera.lookAt(0, 0, 0);
-
-  // Renderer
-  const renderer = new THREE.WebGLRenderer({
-    alpha: true,
-    antialias: true,
-    powerPreference: "high-performance"
-  });
-
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x000000, 0);
-
-  renderer.domElement.style.position = "absolute";
-  renderer.domElement.style.inset = "0";
-  renderer.domElement.style.width = "100%";
-  renderer.domElement.style.height = "100%";
-  renderer.domElement.style.display = "block";
-  renderer.domElement.style.pointerEvents = "none";
-
-  container.appendChild(renderer.domElement);
-
-  // Sentinel Core
-  const coreGroup = new THREE.Group();
-  coreGroup.position.set(0.15, -0.05, 0);
-  scene.add(coreGroup);
-
-  const innerGeometry = new THREE.IcosahedronGeometry(1.15, 1);
-
-  const innerMaterial = new THREE.MeshPhongMaterial({
-    color: 0x00f0ff,
-    emissive: 0x004b5a,
-    emissiveIntensity: 1.15,
-    shininess: 100,
-    flatShading: true,
-    transparent: true,
-    opacity: 0.94
-  });
-
-  const innerMesh = new THREE.Mesh(innerGeometry, innerMaterial);
-  coreGroup.add(innerMesh);
-
-  // Outer wireframe shell
-  const outerGeometry = new THREE.IcosahedronGeometry(1.78, 1);
-
-  const outerMaterial = new THREE.MeshBasicMaterial({
-    color: 0x00f0ff,
-    wireframe: true,
-    transparent: true,
-    opacity: 0.30,
-    depthWrite: false
-  });
-
-  const outerMesh = new THREE.Mesh(outerGeometry, outerMaterial);
-  coreGroup.add(outerMesh);
-
-  // Particle field
-  const particleCount = 800;
-  const positions = new Float32Array(particleCount * 3);
-
-  for (let i = 0; i < particleCount; i++) {
-    const i3 = i * 3;
-
-    positions[i3] = (Math.random() - 0.5) * 12;
-    positions[i3 + 1] = (Math.random() - 0.5) * 8;
-    positions[i3 + 2] = (Math.random() - 0.5) * 8;
-  }
-
-  const particlesGeometry = new THREE.BufferGeometry();
-
-  particlesGeometry.setAttribute(
-    "position",
-    new THREE.BufferAttribute(positions, 3)
-  );
-
-  const particlesMaterial = new THREE.PointsMaterial({
-    color: 0x00f0ff,
-    size: 0.025,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false
-  });
-
-  const particles = new THREE.Points(
-    particlesGeometry,
-    particlesMaterial
-  );
-
-  scene.add(particles);
-
-  // Lighting
-  scene.add(new THREE.AmbientLight(0xffffff, 0.62));
-
-  const cyanLight = new THREE.PointLight(0x00f0ff, 2.5, 40);
-  cyanLight.position.set(4, 4, 6);
-  scene.add(cyanLight);
-
-  const secondaryLight = new THREE.PointLight(0x00aabb, 1.25, 30);
-  secondaryLight.position.set(-4, -3, 4);
-  scene.add(secondaryLight);
-
-  // Resize using the actual left visual panel.
-  function resize() {
-    const width = Math.max(container.clientWidth, 1);
-    const height = Math.max(container.clientHeight, 1);
-
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height, false);
-  }
-
-  // Smooth animation
-  const clock = new THREE.Clock();
-
-  function animate() {
-    requestAnimationFrame(animate);
-
-    const time = clock.getElapsedTime();
-
-    coreGroup.rotation.y = time * 0.42;
-    coreGroup.rotation.x = Math.sin(time * 0.22) * 0.10;
-
-    outerMesh.rotation.y = -time * 0.20;
-    outerMesh.rotation.z = time * 0.10;
-
-    const pulse = 1 + Math.sin(time * 1.5) * 0.035;
-    innerMesh.scale.setScalar(pulse);
-
-    particles.rotation.y = time * 0.025;
-    particles.rotation.x = Math.sin(time * 0.12) * 0.025;
-
-    cyanLight.position.x = Math.sin(time * 0.35) * 4;
-    cyanLight.position.y = 2 + Math.cos(time * 0.28) * 3;
-
-    renderer.render(scene, camera);
-  }
-
-  window.addEventListener("resize", resize, { passive: true });
-
-  if ("ResizeObserver" in window) {
-    const observer = new ResizeObserver(resize);
-    observer.observe(container);
-  }
-
-  resize();
-  animate();
-})();
-</script>
-
-
 </body></html>

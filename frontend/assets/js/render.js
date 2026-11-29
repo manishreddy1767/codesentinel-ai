@@ -334,3 +334,32 @@ export function renderFileTable(container, files) {
   wrap.appendChild(table);
   container.appendChild(wrap);
 }
+
+/** Aggregate tiles for GET /analyses/stats (dashboard and reports). */
+function statTile(label, value) {
+  const tile = el("div", "rounded-xl bg-white/5 border border-white/10 p-4");
+  tile.appendChild(el("p", "font-body-md text-[11px] uppercase tracking-wider text-on-surface-variant mb-1", label));
+  tile.appendChild(el("p", "font-headline-md text-[24px] font-bold text-on-surface", value ?? "—"));
+  return tile;
+}
+
+export function renderStats(container, stats) {
+  clear(container);
+  const grid = el("div", "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4");
+  grid.appendChild(statTile("Analyses", stats.total_analyses));
+  grid.appendChild(statTile("Findings", stats.total_findings));
+  grid.appendChild(statTile("Avg. score", stats.average_security_score));
+  grid.appendChild(statTile("Languages", Object.keys(stats.by_language || {}).length));
+  container.appendChild(grid);
+
+  const risks = Object.entries(stats.by_risk_level || {});
+  if (risks.length) {
+    const row = el("div", "flex flex-wrap items-center gap-2 mb-4 font-body-md text-[12px] text-on-surface-variant");
+    row.appendChild(el("span", "", "By risk level:"));
+    risks.forEach(([level, count]) => {
+      row.appendChild(severityBadge(level));
+      row.appendChild(el("span", "mr-2", String(count)));
+    });
+    container.appendChild(row);
+  }
+}
