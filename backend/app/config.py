@@ -43,6 +43,18 @@ class Settings(BaseSettings):
         Path(__file__).resolve().parents[2] / "data" / "codesentinel.db"
     )
 
+    # CodeBERT scoring (app/services/ml_service.py). Relative paths are
+    # resolved against the repository root. The model is loaded lazily on the
+    # first C/C++ analysis; if anything is missing the API reports the ML
+    # section as unavailable and every other part of the analysis still runs.
+    # CPU by default so the API never competes with a training run for the GPU.
+    ml_enabled: bool = True
+    ml_checkpoint_path: str = "data/checkpoints/best_codebert.pt"
+    ml_policy_path: str = "data/checkpoints/decision_policy.json"
+    ml_device: str = "cpu"
+    ml_max_functions: int = 50
+    ml_batch_size: int = 4
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

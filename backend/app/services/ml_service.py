@@ -1,0 +1,464 @@
+"""
+CodeBERT vulnerability scores for the analysis API.
+
+The trained classifier (backend/ml) predicts, per *function*, whether that
+function is vulnerable. This module makes that prediction available to the
+API without letting it change anything else:
+
+* It is **additive**. The result is returned as a separate `ml_prediction`
+  section. It does not create findings and does not move the rule-based
+  security score: at the validation-selected threshold the model is right
+  about one alert in six, which is useful as a ranking signal for review
+  but not as a verdict.
+* It is **optional**. If torch/transformers are not installed, the
+  checkpoint or decision policy is missing, or loading fails, the section
+  says so (`available: false` with a reason) and the analysis still
+  succeeds.
+* It is **in-distribution only**. The model was trained on PrimeVul, which
+  is C and C++. Other languages are reported as not applicable instead of
+  being scored by a model that never saw them.
+* It uses the **frozen decision policy** (`decision_policy.json`) written by
+  `select_threshold.py` on the validation split: the same threshold and the
+  same optional calibration as the reported test evaluation.
+
+The model is loaded once, lazily, on the first request that needs it, on the
+device in `settings.ml_device` (CPU by default, so the API never competes
+with a training run for the GPU).
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from app.config import settings
+
+logger = logging.getLogger("codesentinel.ml")
+
+# Languages the model was trained on (PrimeVul is C/C++ only).
+ML_LANGUAGES = {"c", "cpp"}
+
+# tree-sitter node types that are function bodies in C and C++.
+_FUNCTION_NODES = {"function_definition"}
+
+
+# ----------------------------------------------------------------------
+# Function extraction
+# ----------------------------------------------------------------------
+
+
+@dataclass
+class CodeUnit:
+    """One scored unit: a function, or the whole snippet if it has none."""
+
+    name: str | None
+    start_line: int
+    end_line: int
+    code: str
+
+
+def _function_name(node, source: bytes) -> str | None:
+    """Walk declarator fields down to the identifier, as C/C++ nest them."""
+
+    declarator = node.child_by_field_name("declarator")
+
+    for _ in range(16):
+        if declarator is None:
+            return None
+
+        if declarator.type in (
+            "identifier",
+            "field_identifier",
+            "qualified_identifier",
+            "destructor_name",
+            "operator_name",
+        ):
+            return source[declarator.start_byte:declarator.end_byte].decode(
+                "utf-8", errors="replace"
+            )
+
+        inner = declarator.child_by_field_name("declarator")
+
+        if inner is None:
+            # reference_declarator / pointer forms without a `declarator`
+            # field: take the first named child instead.
+            inner = next(
+                (child for child in declarator.named_children), None
+            )
+
+        declarator = inner
+
+    return None
+
+
+def extract_functions(code: str, language: str) -> list[CodeUnit]:
+    """Return each function definition in `code`.
+
+    Nested definitions (C++ lambdas aside, which are not `function_definition`
+    nodes) are not descended into: a method inside a class body is found, a
+    function inside a function is scored as part of its parent. If the code
+    has no function at all - a bare statement pasted into the box - the whole
+    snippet is returned as a single unit so it can still be scored.
+    """
+
+    from app.services.parser_service import get_parser
+
+    parser = get_parser(language)
+    source = code.encode("utf-8")
+
+    units: list[CodeUnit] = []
+
+    if parser is not None:
+        tree = parser.parse(source)
+        stack = [tree.root_node]
+
+        while stack:
+            node = stack.pop()
+
+            if node.type in _FUNCTION_NODES:
+                units.append(
+                    CodeUnit(
+                        name=_function_name(node, source),
+                        start_line=node.start_point[0] + 1,
+                        end_line=node.end_point[0] + 1,
+                        code=source[node.start_byte:node.end_byte].decode(
+                            "utf-8", errors="replace"
+                        ),
+                    )
+                )
+                continue
+
+            stack.extend(reversed(node.children))
+
+    if not units:
+        lines = code.count("\n") + 1
+        units.append(CodeUnit(name=None, start_line=1, end_line=lines, code=code))
+
+    units.sort(key=lambda unit: unit.start_line)
+    return units
+
+
+# ----------------------------------------------------------------------
+# Model loading
+# ----------------------------------------------------------------------
+
+
+# predict(list_of_function_sources) -> list of raw probabilities in [0, 1].
+PredictFn = Callable[[list[str]], list[float]]
+
+
+@dataclass
+class LoadedModel:
+    predict: PredictFn
+    threshold: float
+    calibrate: Callable[[list[float]], list[float]] | None
+    info: dict[str, Any]
+
+
+class ModelUnavailable(Exception):
+    """The model cannot be used; the message is shown to the client."""
+
+
+def _resolve(path_text: str) -> Path:
+    path = Path(path_text)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[3] / path
+    return path
+
+
+def checkpoint_path() -> Path:
+    return _resolve(settings.ml_checkpoint_path)
+
+
+def policy_path() -> Path:
+    return _resolve(settings.ml_policy_path)
+
+
+def _load_policy(path: Path) -> dict:
+    if not path.exists():
+        raise ModelUnavailable(
+            f"decision policy not found ({path.name}); run select_threshold.py"
+        )
+
+    policy = json.loads(path.read_text(encoding="utf-8"))
+
+    # The same guard test_model.py applies: a policy fitted anywhere but the
+    # validation split is not a policy this service will apply.
+    if policy.get("selected_on") != "validation":
+        raise ModelUnavailable("decision policy was not selected on validation")
+
+    if "threshold" not in policy:
+        raise ModelUnavailable("decision policy has no threshold")
+
+    return policy
+
+
+def _build_torch_predictor(checkpoint: Path, device_name: str):
+    """Load the checkpoint and return (predict_fn, payload)."""
+
+    try:
+        import torch
+        from transformers import AutoTokenizer
+    except ImportError as error:
+        raise ModelUnavailable(
+            "torch/transformers are not installed (install requirements-ml.txt)"
+        ) from error
+
+    # backend.ml needs the repository root on sys.path. The API runs from
+    # backend/, so add it here rather than requiring a particular cwd.
+    import sys
+
+    root = str(Path(__file__).resolve().parents[3])
+    if root not in sys.path:
+        sys.path.append(root)
+
+    from backend.ml import config as ml_config
+    from backend.ml.evaluation.evaluator import load_model_from_checkpoint
+    from backend.ml.models.collate import make_collate_fn
+    from backend.ml.preprocessing.chunk_dataset import chunk_function
+
+    if device_name == "cuda" and not torch.cuda.is_available():
+        device_name = "cpu"
+    device = torch.device(device_name)
+
+    model, payload = load_model_from_checkpoint(checkpoint, device)
+    model.eval()
+
+    model_name = payload.get("config", {}).get("model_name", ml_config.MODEL_NAME)
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    collate = make_collate_fn(tokenizer.pad_token_id)
+    batch_size = max(1, settings.ml_batch_size)
+
+    @torch.no_grad()
+    def predict(sources: list[str]) -> list[float]:
+        scores: list[float] = []
+
+        for start in range(0, len(sources), batch_size):
+            items = [
+                {"chunks": chunk_function(source, tokenizer)[0], "target": 0}
+                for source in sources[start:start + batch_size]
+            ]
+            batch = collate(items)
+            logits = model(
+                input_ids=batch["input_ids"].to(device),
+                attention_mask=batch["attention_mask"].to(device),
+                function_index=batch["function_index"].to(device),
+                batch_size=len(items),
+            )
+            scores.extend(torch.sigmoid(logits.float()).cpu().tolist())
+
+        return scores
+
+    return predict, payload
+
+
+def _load() -> LoadedModel:
+    checkpoint = checkpoint_path()
+
+    if not checkpoint.exists():
+        raise ModelUnavailable(
+            f"model checkpoint not found ({checkpoint.name}); train the model first"
+        )
+
+    policy = _load_policy(policy_path())
+
+    # The threshold (and any calibrator) is fitted to one checkpoint's score
+    # distribution. A policy older than the checkpoint belongs to an earlier
+    # model, and applying it would put the operating point somewhere nobody
+    # chose - so refuse rather than score with it.
+    if policy_path().stat().st_mtime < checkpoint.stat().st_mtime:
+        raise ModelUnavailable(
+            "decision policy is older than the checkpoint; "
+            "re-run select_threshold.py on the current model"
+        )
+
+    predict, payload = _build_torch_predictor(checkpoint, settings.ml_device)
+
+    calibrate = None
+    calibration = policy.get("calibration") or {}
+
+    if calibration.get("adopt") and calibration.get("parameters"):
+        from backend.ml.evaluation.calibration import calibrator_from_dict
+
+        calibrator = calibrator_from_dict(calibration["parameters"])
+
+        def calibrate(values: list[float]) -> list[float]:
+            import numpy as np
+
+            return [float(v) for v in calibrator.predict(np.asarray(values))]
+
+    info = {
+        "model": payload.get("config", {}).get("model_name", "microsoft/codebert-base"),
+        "trained_epochs": payload.get("epoch"),
+        "calibrated": calibrate is not None,
+        "policy_objective": policy.get("objective"),
+    }
+
+    return LoadedModel(
+        predict=predict,
+        threshold=float(policy["threshold"]),
+        calibrate=calibrate,
+        info=info,
+    )
+
+
+class MLScorer:
+    """Lazily loaded, thread-safe holder for the classifier.
+
+    A load failure is remembered, so a missing checkpoint costs one file
+    check per process rather than one per request. `reset()` clears both
+    (tests, or after a new checkpoint is dropped in).
+    """
+
+    def __init__(self, loader: Callable[[], LoadedModel] = _load):
+        self._loader = loader
+        self._lock = threading.Lock()
+        self._model: LoadedModel | None = None
+        self._error: str | None = None
+
+    def reset(self) -> None:
+        with self._lock:
+            self._model = None
+            self._error = None
+
+    def get(self) -> LoadedModel:
+        with self._lock:
+            if self._model is not None:
+                return self._model
+
+            if self._error is not None:
+                raise ModelUnavailable(self._error)
+
+            try:
+                self._model = self._loader()
+            except ModelUnavailable as error:
+                self._error = str(error)
+                raise
+            except Exception as error:  # noqa: BLE001
+                logger.exception("failed to load the ML model")
+                self._error = f"model failed to load: {error}"
+                raise ModelUnavailable(self._error) from error
+
+            logger.info("ML model loaded: %s", self._model.info)
+            return self._model
+
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
+
+
+_scorer = MLScorer()
+
+
+def get_scorer() -> MLScorer:
+    return _scorer
+
+
+def set_scorer(scorer: MLScorer) -> MLScorer:
+    """Replace the process-wide scorer; returns the previous one."""
+
+    global _scorer
+    previous, _scorer = _scorer, scorer
+    return previous
+
+
+# ----------------------------------------------------------------------
+# Public entry point
+# ----------------------------------------------------------------------
+
+
+def _unavailable(reason: str, language: str) -> dict[str, Any]:
+    return {
+        "available": False,
+        "reason": reason,
+        "language": language,
+        "functions": [],
+    }
+
+
+def score_code(code: str, language: str) -> dict[str, Any]:
+    """Score every function in `code`. Never raises.
+
+    Returns the `ml_prediction` section of the analysis response.
+    """
+
+    if not settings.ml_enabled:
+        return _unavailable("ML scoring is disabled (ML_ENABLED=false)", language)
+
+    if language not in ML_LANGUAGES:
+        return _unavailable(
+            "the model was trained on C/C++ (PrimeVul) only; "
+            f"{language} is outside its training distribution",
+            language,
+        )
+
+    try:
+        model = get_scorer().get()
+    except ModelUnavailable as error:
+        return _unavailable(str(error), language)
+
+    try:
+        units = extract_functions(code, language)
+        limit = max(1, settings.ml_max_functions)
+        skipped = max(0, len(units) - limit)
+        units = units[:limit]
+
+        raw = [float(p) for p in model.predict([unit.code for unit in units])]
+        scores = model.calibrate(raw) if model.calibrate else raw
+    except Exception as error:  # noqa: BLE001
+        logger.exception("ML scoring failed")
+        return _unavailable(f"scoring failed: {error}", language)
+
+    functions = [
+        {
+            "name": unit.name,
+            "start_line": unit.start_line,
+            "end_line": unit.end_line,
+            "score": round(score, 6),
+            "flagged": score >= model.threshold,
+        }
+        for unit, score in zip(units, scores)
+    ]
+
+    top = max(functions, key=lambda item: item["score"])
+
+    return {
+        "available": True,
+        "reason": None,
+        "language": language,
+        "threshold": model.threshold,
+        "max_score": top["score"],
+        "flagged": any(item["flagged"] for item in functions),
+        "flagged_count": sum(item["flagged"] for item in functions),
+        "functions": functions,
+        "functions_skipped": skipped,
+        "model": model.info,
+        "note": (
+            "Ranking signal for review, not a verdict: scores are compared "
+            "with a threshold chosen on the validation split. The rule-based "
+            "security score is not affected."
+        ),
+    }
+
+
+def ml_status() -> dict[str, Any]:
+    """Cheap status for /health. Never loads the model."""
+
+    if not settings.ml_enabled:
+        return {"status": "disabled"}
+
+    scorer = get_scorer()
+    if scorer.loaded:
+        return {"status": "loaded"}
+
+    missing = [
+        path.name for path in (checkpoint_path(), policy_path()) if not path.exists()
+    ]
+    if missing:
+        return {"status": "unavailable", "missing": missing}
+
+    return {"status": "not_loaded"}
