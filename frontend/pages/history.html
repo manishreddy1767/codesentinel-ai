@@ -338,10 +338,11 @@
 <main class="w-full max-w-[1440px] pt-[96px] pb-24 md:pb-8 px-4 md:px-[24px] lg:px-8">
 <div class="glass-panel rounded-xl p-6">
 <h2 class="font-headline-md text-[20px] font-bold text-on-surface mb-1">Analysis History</h2>
-<p class="font-body-md text-[13px] text-on-surface-variant mb-4">Persistent analysis history requires a storage backend, which is not implemented.</p>
+<p class="font-body-md text-[13px] text-on-surface-variant mb-4">Every analysis stored by the backend, newest first. Source code is never stored, only the findings.</p>
+<div id="cs-filters" class="flex flex-wrap gap-4 mb-4"></div>
 <div id="cs-results"></div>
 </div>
 </main>
-<script type="module" src="../assets/js/notimpl-history.js"></script>
+<script type="module" src="../assets/js/history-page.js"></script>
 </div>
 </body></html>

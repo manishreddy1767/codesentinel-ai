@@ -282,7 +282,7 @@ def test_result_pages_load_their_controllers():
         "analyze-code.html": "analyze-page.js",
         "analysis-results.html": "results-page.js",
         "vulnerability-details.html": "details-page.js",
-        "history.html": "notimpl-history.js",
+        "history.html": "history-page.js",
         "reports.html": "notimpl-reports.js",
         "repository-analysis.html": "notimpl-repository.js",
     }
