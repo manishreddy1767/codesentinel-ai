@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +29,13 @@ class Settings(BaseSettings):
     # the analyzer. The request schema caps `code` at 1 MB; this keeps the file
     # endpoint consistent with it.
     max_upload_bytes: int = 1_000_000
+
+    # SQLite file holding stored analyses. Defaults to the gitignored
+    # repository-level `data/` directory so results never get committed.
+    # Override with DATABASE_PATH in .env.
+    database_path: str = str(
+        Path(__file__).resolve().parents[2] / "data" / "codesentinel.db"
+    )
 
     model_config = SettingsConfigDict(
         env_file=".env",

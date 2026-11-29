@@ -28,3 +28,25 @@ for path in (ROOT, BACKEND):
 # (see legacy/README.md). Its tests target an API that no longer exists, so
 # collecting them would report failures for code that is intentionally retired.
 collect_ignore_glob = ["legacy/*"]
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _isolated_analysis_store(tmp_path, monkeypatch):
+    """Point the analysis store at a per-test SQLite file.
+
+    Without this, every API test would write into the developer's real
+    `data/codesentinel.db`, and tests would see each other's analyses.
+    ML tests never import `app`, so the import is guarded.
+    """
+
+    try:
+        from app.config import settings
+    except ImportError:
+        yield
+        return
+
+    monkeypatch.setattr(settings, "database_path", str(tmp_path / "test.db"))
+    yield
