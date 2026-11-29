@@ -271,37 +271,37 @@ select.repository-input option {
 <div class="flex-1 flex flex-col space-y-2 w-full">
 
 <a class="flex items-center space-x-3 px-6 py-3 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-colors duration-200 active:translate-x-1 font-body-md text-body-md"
-   href="#">
+   href="dashboard.html">
     <span class="material-symbols-outlined">dashboard</span>
     <span>Dashboard</span>
 </a>
 
 <a class="flex items-center space-x-3 px-6 py-3 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-colors duration-200 active:translate-x-1 font-body-md text-body-md"
-   href="#">
+   href="analyze-code.html">
     <span class="material-symbols-outlined">code</span>
     <span>Analyze Code</span>
 </a>
 
 <a class="flex items-center space-x-3 px-6 py-3 text-primary-fixed-dim bg-white/10 border-r-2 border-primary-fixed-dim active:translate-x-1 transition-transform font-body-md text-body-md"
-   href="#">
+   href="repository-analysis.html">
     <span class="material-symbols-outlined">hub</span>
     <span class="font-bold">Repository Analysis</span>
 </a>
 
 <a class="flex items-center space-x-3 px-6 py-3 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-colors duration-200 active:translate-x-1 font-body-md text-body-md"
-   href="#">
+   href="history.html">
     <span class="material-symbols-outlined">history</span>
     <span>History</span>
 </a>
 
 <a class="flex items-center space-x-3 px-6 py-3 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-colors duration-200 active:translate-x-1 font-body-md text-body-md"
-   href="#">
+   href="vulnerability-details.html">
     <span class="material-symbols-outlined">security</span>
     <span>Vulnerabilities</span>
 </a>
 
 <a class="flex items-center space-x-3 px-6 py-3 text-on-surface-variant hover:bg-white/5 hover:text-on-surface transition-colors duration-200 active:translate-x-1 font-body-md text-body-md"
-   href="#">
+   href="reports.html">
     <span class="material-symbols-outlined">description</span>
     <span>Reports</span>
 </a>
@@ -360,27 +360,6 @@ select.repository-input option {
 
 <!-- Simple JS for UI Interaction and Particle Background -->
 <script>
-
-/* Start Analysis Button Simulation */
-
-const btn = document.getElementById('startAnalysisBtn');
-const progress = document.getElementById('analysisProgress');
-
-btn.addEventListener('click', () => {
-
-    btn.innerHTML =
-        '<span class="material-symbols-outlined font-bold animate-spin">autorenew</span>' +
-        '<span>Initializing...</span>';
-
-    btn.classList.add('opacity-80', 'cursor-not-allowed');
-
-    setTimeout(() => {
-        btn.style.display = 'none';
-        progress.classList.remove('hidden');
-    }, 800);
-
-});
-
 
 /* Lightweight Particle Background */
 
