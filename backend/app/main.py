@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.analyses import router as analyses_router
 from app.api.analyze import router as analyze_router
 from app.api.analyze_file import router as analyze_file_router
+from app.api.analyze_repository import router as analyze_repository_router
 from app.api.health import router as health_router
 from app.api.languages import router as languages_router
 from app.config import settings
@@ -26,6 +27,7 @@ app.include_router(health_router)
 app.include_router(languages_router)
 app.include_router(analyze_router)
 app.include_router(analyze_file_router)
+app.include_router(analyze_repository_router)
 app.include_router(analyses_router)
 
 @app.get("/")

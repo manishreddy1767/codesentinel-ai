@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # endpoint consistent with it.
     max_upload_bytes: int = 1_000_000
 
+    # Repository (ZIP) analysis limits. All are checked against decompressed
+    # bytes actually read, never against sizes declared in the archive.
+    max_archive_bytes: int = 20_000_000
+    max_repository_files: int = 500
+    max_repository_total_bytes: int = 50_000_000
+
     # SQLite file holding stored analyses. Defaults to the gitignored
     # repository-level `data/` directory so results never get committed.
     # Override with DATABASE_PATH in .env.
