@@ -106,6 +106,33 @@ def render_markdown(analysis: dict[str, Any]) -> str:
                 lines.append(f"**Recommendation:** {_cell(finding['recommendation'])}")
                 lines.append("")
 
+    ml = analysis.get("ml_prediction")
+    if ml:
+        lines += ["## CodeBERT model score", ""]
+        if not ml.get("available"):
+            lines += [f"Not scored: {_cell(ml.get('reason'))}.", ""]
+        else:
+            lines += [
+                f"Threshold {ml.get('threshold'):.4f} (selected on the validation split). "
+                f"{ml.get('flagged_count', 0)} of {len(ml.get('functions') or [])} "
+                "function(s) at or above it.",
+                "",
+                "| Function | Lines | Score | Above threshold |",
+                "|---|---|---|---|",
+            ]
+            for fn in ml.get("functions") or []:
+                lines.append(
+                    f"| {_cell(fn.get('name') or '(whole snippet)')} "
+                    f"| {fn.get('start_line')}–{fn.get('end_line')} "
+                    f"| {fn.get('score', 0):.3f} | {'yes' if fn.get('flagged') else 'no'} |"
+                )
+            lines += [
+                "",
+                "The model score is a ranking signal for review, not a verdict, "
+                "and does not affect the security score above.",
+                "",
+            ]
+
     if is_repo and analysis.get("skipped"):
         lines += ["## Skipped archive members", "", "| Reason | Count |", "|---|---|"]
         for reason, count in sorted(analysis["skipped"].items()):

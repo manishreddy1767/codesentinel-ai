@@ -183,10 +183,87 @@ function renderFinding(vulnerability, index) {
   return card;
 }
 
+/**
+ * CodeBERT per-function scores. Kept visually separate from the findings:
+ * the model is a ranking signal for review, not a detector, and it does not
+ * change the security score above it. Returns null when the analysis carries
+ * no ML section at all (repository uploads, older stored results).
+ */
+export function renderMLPanel(result) {
+  const ml = result.ml_prediction;
+  if (!ml) return null;
+
+  const panel = el("div", "rounded-xl bg-white/5 border border-white/10 p-4 mb-4");
+  panel.setAttribute("data-cs-ml", ml.available ? "available" : "unavailable");
+
+  const head = el("div", "flex flex-wrap items-center gap-2 mb-2");
+  head.appendChild(el("span", "material-symbols-outlined text-[18px] text-primary-container", "psychology"));
+  head.appendChild(el("span", "font-headline-md text-[14px] font-bold text-on-surface", "CodeBERT model score"));
+  panel.appendChild(head);
+
+  if (!ml.available) {
+    panel.appendChild(
+      el("p", "font-body-md text-[12px] text-on-surface-variant",
+        `Not scored: ${ml.reason || "model unavailable"}.`),
+    );
+    return panel;
+  }
+
+  const flagged = ml.flagged_count || 0;
+  head.appendChild(
+    el("span",
+      `px-2 py-0.5 rounded border text-[11px] font-bold ${styleFor(flagged ? "HIGH" : "INFO").badge}`,
+      flagged ? `${flagged} function${flagged === 1 ? "" : "s"} above threshold` : "below threshold"),
+  );
+  head.appendChild(
+    el("span", "ml-auto font-code-md text-[11px] text-on-surface-variant/70",
+      `threshold ${Number(ml.threshold).toFixed(3)}`),
+  );
+
+  const table = el("table", "w-full text-left font-code-md text-[12px]");
+  const headRow = el("tr", "text-on-surface-variant/70");
+  ["Function", "Lines", "Score", ""].forEach((label) => headRow.appendChild(el("th", "py-1 pr-3 font-medium", label)));
+  const thead = el("thead");
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+
+  const tbody = el("tbody");
+  (ml.functions || []).forEach((fn) => {
+    const row = el("tr", "border-t border-white/5");
+    row.appendChild(el("td", "py-1 pr-3 text-on-surface", fn.name || "(whole snippet)"));
+    row.appendChild(el("td", "py-1 pr-3 text-on-surface-variant", `${fn.start_line}–${fn.end_line}`));
+    row.appendChild(el("td", "py-1 pr-3 text-on-surface", Number(fn.score).toFixed(3)));
+    row.appendChild(
+      el("td", `py-1 ${fn.flagged ? "text-error font-bold" : "text-on-surface-variant/60"}`,
+        fn.flagged ? "review" : "—"),
+    );
+    tbody.appendChild(row);
+  });
+  table.appendChild(tbody);
+  panel.appendChild(table);
+
+  if (ml.functions_skipped) {
+    panel.appendChild(
+      el("p", "font-body-md text-[11px] text-on-surface-variant mt-2",
+        `${ml.functions_skipped} more function(s) not scored (per-request limit).`),
+    );
+  }
+
+  panel.appendChild(
+    el("p", "font-body-md text-[11px] text-on-surface-variant/80 mt-2 leading-relaxed",
+      ml.note || "Ranking signal for review, not a verdict. The security score is not affected."),
+  );
+
+  return panel;
+}
+
 /** Full result view, or an explicit "no findings" state. */
 export function renderResult(container, result) {
   clear(container);
   container.appendChild(renderSummary(result));
+
+  const mlPanel = renderMLPanel(result);
+  if (mlPanel) container.appendChild(mlPanel);
 
   // Repository analyses carry a per-file breakdown and an account of what
   // was skipped; show both so a partial scan never looks complete.
