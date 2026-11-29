@@ -79,6 +79,27 @@ code eval, unsafe deserialization, DOM XSS, buffer overflow, format string,
 weak crypto, hardcoded secrets). That file is a regression corpus, not a
 benchmark; measured real-data results are in `reports/FINAL_EVALUATION.md`.
 
+## Model scores in the API
+
+For C and C++ input, `/analyze` and `/analyze/file` also return an
+`ml_prediction` section: every function is scored by the trained CodeBERT
+classifier and compared with the threshold frozen on the validation split
+(`data/checkpoints/decision_policy.json`). The results page shows it as a
+separate panel and the Markdown report includes it.
+
+It is deliberately additive: it never creates findings and never changes the
+security score, because at its operating point the model is a ranking signal
+for review, not a verdict (see `reports/FINAL_EVALUATION.md`). Other languages
+are reported as not applicable — the model was trained on C/C++ only.
+
+The model loads lazily on CPU on the first C/C++ request (~0.5 GB RAM). If the
+checkpoint or policy is missing, the policy is older than the checkpoint, or
+torch is not installed, the section reports `available: false` with the
+reason and the rest of the analysis is unaffected. `GET /health` reports
+`checks.ml_model` without loading it. Settings (env vars): `ML_ENABLED`,
+`ML_CHECKPOINT_PATH`, `ML_POLICY_PATH`, `ML_DEVICE` (`cpu`/`cuda`),
+`ML_MAX_FUNCTIONS` (50).
+
 ## ML module
 
 A hierarchical [`microsoft/codebert-base`](https://huggingface.co/microsoft/codebert-base)
@@ -97,4 +118,6 @@ and gives every test its own throwaway analysis database):
 .venv/Scripts/python -m pytest backend/tests -q
 ```
 
-No dataset or GPU is required. 452 tests pass on a CPU-only install.
+No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
+one test that scores with the real checkpoint runs only with
+`CODESENTINEL_ML_E2E=1`. 489 tests pass on a CPU-only install.
