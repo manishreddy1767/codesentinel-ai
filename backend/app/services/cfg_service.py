@@ -347,7 +347,7 @@ def build_cfg(root_node):
             # Kotlin / Swift: then-block, then else-block or else-if, by position.
             positional = [
                 c for c in unnamed_field_children(stmt)
-                if c is not condition and c.type != "else"
+                if c != condition and c.type != "else"
                 and (c.type in BODY_LIKE or c.type in IF_TYPES)
             ]
             if positional:
@@ -356,7 +356,7 @@ def build_cfg(root_node):
                     alternatives = positional[1:]
         if condition is None:
             rest = [c for c in unnamed_field_children(stmt)
-                    if c is not consequence and c not in alternatives and c.type != "else"]
+                    if c != consequence and c not in alternatives and c.type != "else"]
             condition = rest[0] if rest else None
         return condition, consequence, alternatives
 

@@ -2,13 +2,10 @@
 Data Flow Graph (DFG) construction: variable definitions, uses, and the
 DEF -> USE edges between them.
 
-Language-aware over C, C++, Java, JavaScript and Python. The previous
-implementation recognised only C declarations and `assignment_expression`,
-and recorded uses only inside declarations, assignments, updates and
-returns. Variables passed to calls (`strcpy(buf, src)`, `eval(user)`) or
-tested in conditions produced no USE node at all, Python assignments were
-not recognised, parameters were never definitions, and one definition table
-was shared across every function in a file.
+Language-aware over C, C++, Java, JavaScript, TypeScript, Python, Go, Rust,
+C#, PHP, Ruby, Kotlin and Swift. Where a grammar gives no field name for an
+assignment target, a callee or a declared name (Kotlin, Swift, PHP foreach),
+the part is taken by position.
 
 Output format (unchanged, consumed by `cpg_service`)
 ---------------------------------------------------
@@ -31,6 +28,8 @@ Model and limitations
   scope's definitions (closures) but their own definitions do not leak out.
 * Callee names, member/attribute names, keyword-argument names, type names
   and declared function/class names are not variable uses.
+* Variables are `identifier` nodes, Swift `simple_identifier` and PHP
+  `variable_name` (`$x`).
 """
 
 from __future__ import annotations
@@ -39,34 +38,76 @@ FUNCTION_TYPES = {
     "function_definition", "method_declaration", "constructor_declaration",
     "function_declaration", "generator_function_declaration",
     "function_expression", "function", "arrow_function", "method_definition",
-    "lambda", "lambda_expression",
+    "lambda", "lambda_expression", "local_function_statement",
+    "func_literal", "function_item", "closure_expression",
+    "anonymous_function", "method", "singleton_method", "do_block",
+    "lambda_literal", "init_declaration",
 }
+
+IDENTIFIER_TYPES = {"identifier", "simple_identifier", "variable_name"}
+
+# The Kotlin grammar parses these keywords as plain identifiers.
+KEYWORD_IDENTIFIERS = {"true", "false", "null", "break", "continue", "this", "super"}
 
 # Nodes whose subtrees are never variable uses.
 OPAQUE_TYPES = {
     "string", "string_literal", "raw_string_literal", "char_literal",
     "character_literal", "template_string", "comment", "line_comment",
-    "block_comment", "import_statement", "import_from_statement",
+    "block_comment", "multiline_comment", "import_statement", "import_from_statement",
     "import_declaration", "package_declaration", "preproc_include",
     "type_identifier", "primitive_type", "sized_type_specifier",
-    "scoped_type_identifier", "generic_type",
+    "scoped_type_identifier", "generic_type", "predefined_type",
+    "type_annotation", "user_type", "type_arguments", "type_argument_list",
+    "interpreted_string_literal", "verbatim_string_literal",
+    "package_clause", "use_declaration", "scoped_identifier",
+    "using_directive", "namespace_use_declaration", "php_tag", "text",
+    "package_header", "import_header", "import_list", "label",
 }
+
+# Fields that hold type names, never variable reads.
+TYPE_FIELDS = {"type", "returns", "return_type"}
 
 ASSIGNMENT_TYPES = {
-    "assignment_expression",              # C, C++, Java, JavaScript
-    "assignment",                         # Python
+    "assignment_expression",              # C, C++, Java, JS, TS, C#, PHP
+    "assignment",                         # Python, Ruby, Kotlin, Swift
     "augmented_assignment",               # Python  x += 1
-    "augmented_assignment_expression",    # JavaScript  x += 1
+    "augmented_assignment_expression",    # JavaScript, PHP  x += 1
+    "assignment_statement",               # Go
+    "compound_assignment_expr",           # Rust
+    "operator_assignment",                # Ruby  x += 1
+}
+COMPOUND_ASSIGNMENT_TYPES = {
+    "augmented_assignment", "augmented_assignment_expression",
+    "compound_assignment_expr", "operator_assignment",
 }
 
-UPDATE_TYPES = {"update_expression"}
+UPDATE_TYPES = {
+    "update_expression", "inc_statement", "dec_statement",
+    "postfix_unary_expression", "prefix_unary_expression", "unary_expression",
+}
 
 DECLARATOR_TYPES = {
     "init_declarator",        # C/C++  int x = v
-    "variable_declarator",    # Java / JavaScript
+    "variable_declarator",    # Java / JavaScript / TypeScript / C#
+    "var_spec",               # Go  var x = v
+    "let_declaration",        # Rust
+    "property_declaration",   # Kotlin, Swift
 }
 
-CALL_TYPES = {"call_expression", "call", "method_invocation"}
+CALL_TYPES = {
+    "call_expression", "call", "method_invocation",
+    "invocation_expression",                                       # C#
+    "function_call_expression", "member_call_expression",          # PHP
+    "scoped_call_expression", "nullsafe_member_call_expression",
+}
+
+MEMBER_TYPES = {
+    "attribute", "member_expression", "field_expression", "field_access",
+    "selector_expression", "member_access_expression", "navigation_expression",
+}
+
+RANGE_FOR_TYPES = {"for_in_statement", "enhanced_for_statement", "foreach_statement",
+                   "for_expression", "for"}
 
 
 def build_dfg(root_node):
@@ -102,6 +143,9 @@ def build_dfg(root_node):
                 return scope[variable]
         return None
 
+    def is_variable(node) -> bool:
+        return node.type in IDENTIFIER_TYPES and text_of(node) not in KEYWORD_IDENTIFIERS
+
     def use(identifier):
         variable = text_of(identifier)
         use_id = create_node(variable, "USE", identifier)
@@ -122,6 +166,13 @@ def build_dfg(root_node):
         scopes[-1][variable] = def_id
         return def_id
 
+    def operator_text(node) -> str:
+        operator = node.child_by_field_name("operator")
+        if operator is not None:
+            return text_of(operator)
+        ops = [c for c in node.children if not c.is_named]
+        return text_of(ops[0]) if ops else ""
+
     # ------------------------------------------------------------------ #
     def target_identifiers(node):
         """Identifiers *bound* by an assignment/declaration target.
@@ -132,7 +183,7 @@ def build_dfg(root_node):
 
         if node is None:
             return []
-        if node.type in {"identifier", "shorthand_property_identifier_pattern"}:
+        if is_variable(node) or node.type == "shorthand_property_identifier_pattern":
             return [node]
         if node.type in {
             "pointer_declarator", "array_declarator", "reference_declarator",
@@ -147,6 +198,9 @@ def build_dfg(root_node):
             "pattern_list", "tuple_pattern", "list_pattern", "array_pattern",
             "object_pattern", "list_splat_pattern", "parenthesized_expression",
             "expression_list", "rest_pattern",
+            "pattern", "directly_assignable_expression", "variable_declaration",
+            "left_assignment_list", "destructured_left_assignment", "pair",
+            "multiple_variable_declaration", "mut_pattern",
         }:
             found = []
             for child in node.named_children:
@@ -160,6 +214,8 @@ def build_dfg(root_node):
         return bool(target_identifiers(node)) and node.type not in {
             "subscript", "subscript_expression", "member_expression",
             "attribute", "field_expression", "field_access", "array_access",
+            "selector_expression", "index_expression", "element_access_expression",
+            "member_access_expression", "navigation_expression", "element_reference",
         }
 
     def define_target(node):
@@ -172,36 +228,54 @@ def build_dfg(root_node):
 
     # ------------------------------------------------------------------ #
     def parameters_of(function_node):
+        """The function's parameter nodes, as a list."""
+
         params = (
             function_node.child_by_field_name("parameters")
             or function_node.child_by_field_name("parameter")
         )
-        if params is not None:
-            return params
-        # C/C++: function_definition -> declarator (possibly pointer_declarator,
-        # for `char *f(...)`) -> function_declarator -> parameters.
-        declarator = function_node.child_by_field_name("declarator")
-        while declarator is not None:
-            if declarator.type == "function_declarator":
-                return declarator.child_by_field_name("parameters")
-            declarator = declarator.child_by_field_name("declarator")
-        return None
+        if params is None:
+            # C/C++: function_definition -> declarator (possibly pointer_declarator,
+            # for `char *f(...)`) -> function_declarator -> parameters.
+            declarator = function_node.child_by_field_name("declarator")
+            while declarator is not None:
+                if declarator.type == "function_declarator":
+                    params = declarator.child_by_field_name("parameters")
+                    break
+                declarator = declarator.child_by_field_name("declarator")
+        if params is None:
+            # Kotlin / Swift / Ruby blocks: a parameter container by type, or
+            # Swift's parameters directly under the function.
+            container = next((c for c in function_node.named_children if c.type in {
+                "function_value_parameters", "lambda_parameters", "block_parameters",
+                "lambda_function_type",
+            }), None)
+            if container is not None and container.type == "lambda_function_type":
+                container = next((c for c in container.named_children
+                                  if c.type == "lambda_function_type_parameters"), None)
+            if container is not None:
+                return list(container.named_children)
+            return [c for c in function_node.named_children if c.type == "parameter"]
+        if is_variable(params) or params.type == "implicit_parameter":
+            return [params]  # JS `x => ...`, C# `z => ...`
+        # Go `func (s *S) M(...)`: the receiver is a parameter too.
+        receiver = function_node.child_by_field_name("receiver")
+        extra = list(receiver.named_children) if receiver is not None else []
+        return extra + list(params.named_children)
 
     def define_parameters(function_node):
-        params = parameters_of(function_node)
-        if params is None:
-            return
-        if params.type == "identifier":  # JS `x => ...`
-            define(params)
-            return
-
-        for param in params.named_children:
+        for param in parameters_of(function_node):
             kind = param.type
-            if kind == "identifier":
+            if is_variable(param) or kind == "implicit_parameter":
                 define(param)
-            elif kind in {"parameter_declaration", "optional_parameter_declaration"}:
-                for identifier in target_identifiers(param.child_by_field_name("declarator")):
-                    define(identifier)
+            elif kind in {"parameter_declaration", "optional_parameter_declaration",
+                          "variadic_parameter_declaration"}:
+                declarator = param.child_by_field_name("declarator")
+                if declarator is not None:  # C / C++
+                    for identifier in target_identifiers(declarator):
+                        define(identifier)
+                for name in param.children_by_field_name("name"):  # Go: a, b int
+                    define(name)
             elif kind in {"formal_parameter", "spread_parameter"}:  # Java
                 name = param.child_by_field_name("name")
                 if name is None:
@@ -209,19 +283,25 @@ def build_dfg(root_node):
                     name = declarator.child_by_field_name("name") if declarator else None
                 if name is not None:
                     define(name)
-            elif kind in {"default_parameter", "typed_default_parameter"}:  # Python
+            elif kind in {"default_parameter", "typed_default_parameter",
+                          "optional_parameter", "keyword_parameter"}:
+                # Python / Ruby `name = value`; TypeScript `x?: T = v`.
                 value = param.child_by_field_name("value")
                 if value is not None:
                     visit(value)
-                name = param.child_by_field_name("name")
-                if name is not None:
-                    define(name)
+                name = param.child_by_field_name("name") or param.child_by_field_name("pattern")
+                for identifier in target_identifiers(name):
+                    define(identifier)
             elif kind == "typed_parameter":  # Python  x: int
                 identifier = next((c for c in param.named_children if c.type == "identifier"), None)
                 if identifier is not None:
                     define(identifier)
-            elif kind in {"list_splat_pattern", "dictionary_splat_pattern"}:
-                for identifier in (c for c in param.named_children if c.type == "identifier"):
+            elif kind in {"list_splat_pattern", "dictionary_splat_pattern",
+                          "splat_parameter", "hash_splat_parameter", "block_parameter"}:
+                name = param.child_by_field_name("name")
+                identifiers = [name] if name is not None else [
+                    c for c in param.named_children if c.type == "identifier"]
+                for identifier in identifiers:
                     define(identifier)
             elif kind == "assignment_pattern":  # JS  (a = 1)
                 right = param.child_by_field_name("right")
@@ -232,38 +312,92 @@ def build_dfg(root_node):
             elif kind in {"object_pattern", "array_pattern", "rest_pattern"}:
                 for identifier in target_identifiers(param):
                     define(identifier)
+            elif kind == "required_parameter":  # TypeScript
+                value = param.child_by_field_name("value")
+                if value is not None:
+                    visit(value)
+                for identifier in target_identifiers(param.child_by_field_name("pattern")):
+                    define(identifier)
+            elif kind == "parameter":
+                # Rust (pattern), C# / Swift (name), Kotlin (first identifier).
+                target = param.child_by_field_name("pattern") or param.child_by_field_name("name")
+                if target is None:
+                    target = next((c for c in param.named_children if is_variable(c)), None)
+                for identifier in target_identifiers(target):
+                    define(identifier)
+                default = param.child_by_field_name("default_value")
+                if default is not None:
+                    visit(default)
+            elif kind in {"simple_parameter", "variadic_parameter",
+                          "property_promotion_parameter"}:  # PHP
+                default = param.child_by_field_name("default_value")
+                if default is not None:
+                    visit(default)
+                name = param.child_by_field_name("name")
+                if name is not None:
+                    define(name)
+            elif kind in {"lambda_parameter", "variable_declaration"}:  # Swift / Kotlin lambdas
+                target = param.child_by_field_name("name") or next(
+                    (c for c in param.named_children if is_variable(c)), None)
+                for identifier in target_identifiers(target):
+                    define(identifier)
 
     # ------------------------------------------------------------------ #
+    def function_body_nodes(node):
+        body = node.child_by_field_name("body")
+        if body is not None:
+            return [body]
+        if node.type in {"lambda_literal", "block", "do_block"}:
+            return [c for c in node.named_children if c.type not in {
+                "lambda_parameters", "lambda_function_type", "block_parameters"}]
+        return [c for c in node.named_children
+                if c.type in {"function_body", "block", "statements", "body_statement"}]
+
     def visit_function(node):
         scopes.append({})
         try:
             define_parameters(node)
-            body = node.child_by_field_name("body")
-            if body is not None:
+            for body in function_body_nodes(node):
                 visit(body)
         finally:
             scopes.pop()
 
     def visit_declarator(node):
         """`name = value` inside a declaration: value is used before name is bound."""
-        value = node.child_by_field_name("value")
-        if value is not None:
+        target = (node.child_by_field_name("declarator")
+                  or node.child_by_field_name("name")
+                  or node.child_by_field_name("pattern"))
+        if target is None:
+            # Kotlin property_declaration: variable_declaration, then the value.
+            target = next((c for c in node.named_children
+                           if c.type in {"variable_declaration", "multi_variable_declaration"}), None)
+
+        values = node.children_by_field_name("value")
+        if not values:
+            # C# / Kotlin: the initialiser has no field name.
+            values = [c for i, c in enumerate(node.children)
+                      if c.is_named and c != target
+                      and node.field_name_for_child(i) not in TYPE_FIELDS
+                      and c.type not in {"value_binding_pattern", "type_annotation",
+                                         "modifiers", "mutable_specifier"}]
+        for value in values:
             visit(value)
-        target = node.child_by_field_name("declarator") or node.child_by_field_name("name")
         for identifier in target_identifiers(target):
             define(identifier)
 
     def visit_assignment(node):
-        left = node.child_by_field_name("left")
-        right = node.child_by_field_name("right")
-        operator = node.child_by_field_name("operator")
-        compound = node.type in {"augmented_assignment", "augmented_assignment_expression"} or (
-            operator is not None and text_of(operator) not in {"=", ""}
+        left = node.child_by_field_name("left") or node.child_by_field_name("target")
+        right = node.child_by_field_name("right") or node.child_by_field_name("result")
+        if left is None or right is None:
+            # Kotlin assignment without fields: target, operator, value.
+            parts = [c for c in node.named_children]
+            if len(parts) >= 2:
+                left, right = left or parts[0], right or parts[-1]
+
+        operator = operator_text(node)
+        compound = node.type in COMPOUND_ASSIGNMENT_TYPES or (
+            operator not in {"=", ":=", ""} and operator.endswith("=")
         )
-        if operator is None and node.type == "assignment_expression":
-            # Older grammars expose the operator only as an anonymous child.
-            ops = [c for c in node.children if not c.is_named]
-            compound = bool(ops) and text_of(ops[0]) != "="
 
         if compound and left is not None:
             visit(left)  # x += v reads x first
@@ -273,47 +407,128 @@ def build_dfg(root_node):
             define_target(left)
 
     def visit_call(node):
-        callee = node.child_by_field_name("function")
         if node.type == "method_invocation":  # Java obj.name(args)
             obj = node.child_by_field_name("object")
             if obj is not None:
                 visit(obj)
-        elif callee is not None and callee.type != "identifier":
+            arguments = node.child_by_field_name("arguments")
+            if arguments is not None:
+                visit(arguments)
+            return
+
+        if node.child_by_field_name("method") is not None:
+            # Ruby call / PHP member call: receiver.method(args) { block }.
+            for name in ("receiver", "object", "arguments", "block"):
+                part = node.child_by_field_name(name)
+                if part is not None:
+                    visit(part)
+            return
+
+        callee = node.child_by_field_name("function") or node.child_by_field_name("name")
+        positional = callee is None
+        if positional:
+            # Kotlin / Swift: the callee is the first named child.
+            callee = node.named_children[0] if node.named_child_count else None
+
+        if callee is not None and not is_variable(callee) and callee.type != "name":
             visit(callee)  # obj.method(...) uses obj; a plain callee name is not a variable
-        arguments = node.child_by_field_name("arguments")
-        if arguments is not None:
-            visit(arguments)
+
+        if positional:
+            for child in node.named_children[1:]:
+                visit(child)
+            return
+        for name in ("arguments", "object", "scope"):
+            part = node.child_by_field_name(name)
+            if part is not None:
+                visit(part)
+
+    def visit_member(node):
+        """Only the object is a variable use; the member name is not."""
+        obj = None
+        for name in ("object", "argument", "value", "operand", "expression", "target"):
+            obj = node.child_by_field_name(name)
+            if obj is not None:
+                break
+        if obj is None and node.named_child_count:
+            obj = node.named_children[0]  # Kotlin navigation_expression
+        if obj is not None:
+            visit(obj)
 
     def visit_for_range(node):
-        # Python `for x in xs`, JS `for (const x of xs)`, Java `for (T x : xs)`.
-        iterable = node.child_by_field_name("right") or node.child_by_field_name("value")
+        # Python `for x in xs`, JS `for (const x of xs)`, Java `for (T x : xs)`,
+        # C# foreach, Rust/Ruby/Kotlin/Swift `for x in xs`, PHP foreach.
+        iterable = (node.child_by_field_name("right") or node.child_by_field_name("value")
+                    or node.child_by_field_name("collection"))
+        target = (node.child_by_field_name("left") or node.child_by_field_name("name")
+                  or node.child_by_field_name("pattern") or node.child_by_field_name("item"))
+        body = node.child_by_field_name("body")
+
+        if iterable is None or target is None:
+            positional = [c for i, c in enumerate(node.children)
+                          if c.is_named and node.field_name_for_child(i) is None
+                          and c.type not in {"block", "compound_statement", "statements", "do"}]
+            if node.type == "foreach_statement":   # PHP: iterable, then target
+                iterable = iterable or (positional[0] if positional else None)
+                target = target or (positional[1] if len(positional) > 1 else None)
+            else:                                   # Kotlin: target, then iterable
+                target = target or next((c for c in positional if c.type == "variable_declaration"), None)
+                iterable = iterable or next((c for c in positional if c != target), None)
+        if body is None:
+            body = next((c for c in node.named_children
+                         if c.type in {"block", "compound_statement", "statements", "do"}), None)
+
         if iterable is not None:
             visit(iterable)
-        target = node.child_by_field_name("left") or node.child_by_field_name("name")
         for identifier in target_identifiers(target):
             define(identifier)
-        body = node.child_by_field_name("body")
         if body is not None:
             visit(body)
+
+    def visit_update(node):
+        if not any(not c.is_named and text_of(c) in {"++", "--"} for c in node.children) \
+                and node.type not in {"inc_statement", "dec_statement"}:
+            visit_children(node)  # -x, !x: a plain read
+            return
+        argument = node.child_by_field_name("argument") or node.child_by_field_name("operand")
+        for identifier in target_identifiers(argument) or [
+            c for c in node.named_children if is_variable(c)
+        ]:
+            use(identifier)
+            define(identifier)
+
+    def visit_children(node):
+        for index, child in enumerate(node.children):
+            if child.is_named and node.field_name_for_child(index) not in TYPE_FIELDS:
+                visit(child)
 
     def visit(node):
         kind = node.type
 
         if kind in OPAQUE_TYPES:
             return
-        if kind == "identifier":
-            use(node)
+        if kind in IDENTIFIER_TYPES:
+            if is_variable(node):
+                use(node)
             return
-        if kind in FUNCTION_TYPES:
-            visit_function(node)
+        if kind in FUNCTION_TYPES or (
+            kind == "block" and any(c.type == "block_parameters" for c in node.named_children)
+        ):
+            visit_function(node)  # (a Ruby `{ |x| ... }` block is a closure)
             return
-        if kind in {"class_definition", "class_declaration", "class_specifier", "struct_specifier"}:
+        if kind in {"class_definition", "class_declaration", "class_specifier", "struct_specifier",
+                    "class", "impl_item", "object_declaration"}:
             body = node.child_by_field_name("body")
+            if body is None:
+                body = next((c for c in node.named_children
+                             if c.type in {"class_body", "body_statement", "declaration_list"}), None)
             if body is not None:
                 visit(body)
             return
         if kind in DECLARATOR_TYPES:
             visit_declarator(node)
+            return
+        if kind == "short_var_declaration":  # Go  x := v
+            visit_assignment(node)
             return
         if kind == "declaration":
             # C `int x;` has a bare identifier declarator with no value.
@@ -333,35 +548,47 @@ def build_dfg(root_node):
             visit_assignment(node)
             return
         if kind in UPDATE_TYPES:
-            for identifier in target_identifiers(node.child_by_field_name("argument")) or [
-                c for c in node.named_children if c.type == "identifier"
-            ]:
-                use(identifier)
-                define(identifier)
+            visit_update(node)
             return
         if kind in CALL_TYPES:
             visit_call(node)
             return
-        if kind == "for_statement" and node.child_by_field_name("right") is not None:
+        if kind == "macro_invocation":  # Rust println!(x): only the tokens
+            for child in node.named_children:
+                if child.type == "token_tree":
+                    visit(child)
+            return
+        if kind == "for_statement" and (
+            node.child_by_field_name("right") is not None
+            or node.child_by_field_name("collection") is not None
+            or any(c.type == "variable_declaration" for i, c in enumerate(node.children)
+                   if node.field_name_for_child(i) is None)
+        ):
+            visit_for_range(node)  # Python, Swift, Kotlin
+            return
+        if kind in RANGE_FOR_TYPES:
             visit_for_range(node)
             return
-        if kind in {"for_in_statement", "enhanced_for_statement"}:
-            visit_for_range(node)
+        if kind == "range_clause":  # Go  for k, v := range xs
+            right = node.child_by_field_name("right")
+            if right is not None:
+                visit(right)
+            for identifier in target_identifiers(node.child_by_field_name("left")):
+                define(identifier)
             return
-        if kind in {"attribute", "member_expression", "field_expression", "field_access"}:
-            # Only the object is a variable use; the attribute/field name is not.
-            obj = node.child_by_field_name("object") or node.child_by_field_name("argument")
-            if obj is not None:
-                visit(obj)
+        if kind in MEMBER_TYPES:
+            visit_member(node)
             return
-        if kind == "keyword_argument":  # Python f(name=value)
+        if kind in {"keyword_argument", "value_argument", "argument"}:
+            # Python f(name=value); Kotlin/Swift/C# named arguments.
             value = node.child_by_field_name("value")
             if value is not None:
                 visit(value)
-            return
+                return
+            if kind == "keyword_argument":
+                return
 
-        for child in node.named_children:
-            visit(child)
+        visit_children(node)
 
     visit(root_node)
     return {"nodes": nodes, "edges": edges}
