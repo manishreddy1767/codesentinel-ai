@@ -403,3 +403,79 @@ INTERPOLATION = {
     "swift": "swift",
     "csharp": "csharp",
 }
+
+
+# =========================================================
+# FRAMEWORK SOURCES AND XSS SINKS (Phase 2, from CrossVul fix patterns)
+# =========================================================
+#
+# Added to the taint engine's per-language lists. A sink whose name ends in
+# " =" is a property assignment (`el.innerHTML = x`): the value is the rest
+# of the line. `bare_sinks` are statements without parentheses (PHP `echo`).
+
+_DECL = r"(?:\b(?:const|let|var)\s+)?([A-Za-z_$][\w$]*)\s*(?::\s*[^=]+?)?\s*=(?!=)\s*"
+
+EXTRA_TAINT_SOURCES: dict[str, list[tuple[str, int]]] = {
+    "python": [
+        (r"\b([A-Za-z_]\w*)\s*=\s*request\.(?:GET|POST|values|cookies|headers|data|files|get_json|args|form)\b", 1),
+        (r"\b([A-Za-z_]\w*)\s*=\s*self\.(?:get_argument|get_query_argument|get_body_argument)\s*\(", 1),
+        (r"\b([A-Za-z_]\w*)\s*=\s*self\.request\.(?:arguments|body|query)\b", 1),
+        (r"\b([A-Za-z_]\w*)\s*=\s*sys\.argv\b", 1),
+    ],
+    "javascript": [
+        (_DECL + r"(?:req|request)\.(?:query|body|params|cookies|headers)\b", 1),
+        (_DECL + r"(?:window\.)?location\.(?:hash|search|href)\b", 1),
+        (_DECL + r"document\.(?:URL|documentURI|referrer|cookie|location)\b", 1),
+        (_DECL + r"\$\([^)]*\)\.val\s*\(\s*\)", 1),
+        (_DECL + r"(?:localStorage|sessionStorage)\.getItem\s*\(", 1),
+        (_DECL + r"(?:event|e|evt|message)\.data\b", 1),
+        (_DECL + r"new\s+URLSearchParams\s*\(", 1),
+    ],
+    "java": [
+        (r"\b(?:String|Object|var)\s+([A-Za-z_]\w*)\s*=\s*\w+\.get(?:Parameter|Header|QueryString|"
+         r"PathInfo|RequestURI)\s*\(", 1),
+        (r"@(?:RequestParam|PathVariable|RequestHeader|RequestBody|CookieValue)\b[^,)]*?\s([A-Za-z_]\w*)\s*[,)]", 1),
+    ],
+}
+
+EXTRA_PROFILE_SOURCES: dict[str, list[tuple[str, int]]] = {
+    "php": [
+        (r"\$([A-Za-z_]\w*)\s*=\s*\$(?:request|req|this->request)->(?:input|get|query|post|param|"
+         r"getParam|getQuery|getPost)\s*\(", 1),
+        (r"\$([A-Za-z_]\w*)\s*=\s*\$this->input->(?:get|post|get_post|cookie)\s*\(", 1),
+        (r"\$([A-Za-z_]\w*)\s*=\s*(?:GETPOST|Request::(?:get|input|query))\s*\(", 1),
+    ],
+}
+
+
+def _xss_sink(name):
+    return {
+        "cwe": "CWE-79", "severity": "HIGH", "title": _XSS_TITLE,
+        "description": f"Tainted input reaches {name} without HTML encoding.",
+        "recommendation": _XSS_FIX, "query_index": 0,
+    }
+
+
+EXTRA_TAINT_SINKS: dict[str, dict[str, dict]] = {
+    "python": {name: _xss_sink(name) for name in
+               ("render_template_string", "Markup", "mark_safe", "HttpResponse", "make_response")},
+    "javascript": {
+        **{name: _xss_sink(name) for name in
+           ("innerHTML =", "outerHTML =", "document.write", "document.writeln", "insertAdjacentHTML",
+            "res.send", "res.write", "html")},
+    },
+    "java": {name: _xss_sink(name) for name in
+             ("getWriter().print", "getWriter().println", "getWriter().write")},
+    "go": {name: _xss_sink(name) for name in ("fmt.Fprintf", "fmt.Fprint", "w.Write", "io.WriteString")},
+    "php": {name: _xss_sink(name) for name in ("echo", "print", "printf")},
+    "ruby": {name: _xss_sink(name) for name in ("raw",)},
+}
+
+# PHP `echo $x;` has no parentheses.
+BARE_SINKS = {"php": {"echo", "print"}}
+
+# Merge the profile-based languages here; taint_service merges the rest.
+for _language, _sources in EXTRA_PROFILE_SOURCES.items():
+    TAINT_PROFILES[_language]["sources"] = TAINT_PROFILES[_language]["sources"] + _sources
+for _language in ("go", "php", "ruby"):
+    TAINT_PROFILES[_language]["sinks"] = {**TAINT_PROFILES[_language]["sinks"], **EXTRA_TAINT_SINKS[_language]}

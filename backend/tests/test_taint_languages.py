@@ -103,3 +103,37 @@ def test_typescript_uses_the_javascript_profile():
     flagged = detect_taint_flows("const q: string = req.query.x;\neval(q);\n", "typescript")
 
     assert [f["cwe"] for f in flagged] == ["CWE-95"]
+
+
+# ---- Framework sources and XSS sinks (Phase 2) -------------------------
+
+
+@pytest.mark.parametrize("language, code, line", [
+    ("javascript", "const q = location.hash;\nel.innerHTML = q;\n", 2),
+    ("javascript", "const v = $('#name').val();\n$('#out').html(v);\n", 2),
+    ("javascript", "const b = req.body.bio;\nres.send(b);\n", 2),
+    ("php", "<?php\n$name = $_GET['name'];\necho $name;\n", 3),
+    ("php", "<?php\n$id = $request->input('id');\necho \"<b>$id</b>\";\n", 3),
+    ("php", "<?php\n$t = GETPOST('title');\nprint $t;\n", 3),
+    ("python", "q = request.GET.get('q')\nreturn HttpResponse(q)\n", 2),
+    ("python", "n = self.get_argument('n')\nhtml = Markup(n)\n", 2),
+    ("java", "class A { void f(@RequestParam String name, HttpServletResponse r) {\n"
+             "  r.getWriter().print(name);\n} }", 2),
+    ("go", 'package main\nfunc h(w http.ResponseWriter, r *http.Request) {\n\tn := r.FormValue("n")\n'
+           '\tfmt.Fprintf(w, n)\n}\n', 4),
+])
+def test_tainted_value_reaching_an_html_sink_is_xss(language, code, line):
+    flows = [(f["cwe"], f["line"]) for f in detect_taint_flows(code, language)]
+
+    assert ("CWE-79", line) in flows, flows
+
+
+@pytest.mark.parametrize("language, code", [
+    ("php", "<?php\n$name = $_GET['name'];\necho htmlspecialchars($name, ENT_QUOTES);\n"),
+    ("javascript", "const q = location.hash;\nel.textContent = q;\n"),
+    ("javascript", "const q = location.hash;\nel.innerHTML = DOMPurify.sanitize(q);\n"),
+    ("javascript", "const q = location.hash;\nif (el.innerHTML == q) { go(); }\n"),
+    ("php", "<?php\n$name = $_GET['name'];\n$this->echo_count = 1;\n"),
+])
+def test_escaped_or_non_sink_uses_are_not_xss(language, code):
+    assert [f for f in detect_taint_flows(code, language) if f["cwe"] == "CWE-79"] == []

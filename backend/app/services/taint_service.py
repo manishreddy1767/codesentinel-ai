@@ -1,6 +1,12 @@
 import re
 
-from app.services.language_rules import INTERPOLATION, TAINT_PROFILES
+from app.services.language_rules import (
+    BARE_SINKS,
+    EXTRA_TAINT_SINKS,
+    EXTRA_TAINT_SOURCES,
+    INTERPOLATION,
+    TAINT_PROFILES,
+)
 from app.services.sanitizers import is_sanitized
 
 # =========================================================
@@ -482,6 +488,15 @@ JAVA_TAINT_SINKS = {
         "cwe": "CWE-89",
     },
 }
+
+
+# Framework sources and XSS sinks (language_rules.EXTRA_*).
+PYTHON_TAINT_SOURCE_PATTERNS = PYTHON_TAINT_SOURCE_PATTERNS + EXTRA_TAINT_SOURCES["python"]
+JAVASCRIPT_TAINT_SOURCE_PATTERNS = JAVASCRIPT_TAINT_SOURCE_PATTERNS + EXTRA_TAINT_SOURCES["javascript"]
+JAVA_TAINT_SOURCE_PATTERNS = JAVA_TAINT_SOURCE_PATTERNS + EXTRA_TAINT_SOURCES["java"]
+PYTHON_TAINT_SINKS = {**PYTHON_TAINT_SINKS, **EXTRA_TAINT_SINKS["python"]}
+JAVASCRIPT_TAINT_SINKS = {**JAVASCRIPT_TAINT_SINKS, **EXTRA_TAINT_SINKS["javascript"]}
+JAVA_TAINT_SINKS = {**JAVA_TAINT_SINKS, **EXTRA_TAINT_SINKS["java"]}
 
 
 # =========================================================
@@ -1153,12 +1168,22 @@ def detect_taint_flows(
 
         for sink, details in sinks.items():
 
-            sink_match = re.search(
+            if sink.endswith(" ="):
+                # Property assignment: `el.innerHTML = value`.
+                sink_match = re.search(rf'\.{re.escape(sink[:-2])}\s*=(?!=)\s*', code_line)
+                if not sink_match:
+                    continue
+                call_arguments = [code_line[sink_match.end():]]
+            elif sink in BARE_SINKS.get(language, ()):
+                # PHP `echo $x, $y;` / `print $x;`: a statement, no parentheses.
+                sink_match = re.search(rf'(?<![\w$>]){re.escape(sink)}\b\s*\(?', code_line)
+                if not sink_match:
+                    continue
+                call_arguments = [code_line[sink_match.end():]]
+            elif sink_match := re.search(
                 rf'\b{re.escape(sink)}\s*\(',
                 code_line,
-            )
-
-            if sink_match:
+            ):
                 call_arguments = split_call_arguments(
                     code_line,
                     sink_match.end() - 1,
