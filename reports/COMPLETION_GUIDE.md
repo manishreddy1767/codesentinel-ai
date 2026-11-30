@@ -1,8 +1,7 @@
 # CodeSentinel-AI — Guide to Completing the Project
 
 **Date:** 30 Nov 2026 · **State of `main`:** 93 commits, 788 tests passing
-**Written for:** whoever finishes the project — the owner, a teammate, or a
-reviewer checking what "complete" means here
+**Written for:** whoever finishes the project — the owner, a teammate, or a reviewer checking what "complete" means here
 
 This guide lists every remaining piece of work, in the order it should be
 done, with the files to touch, the commands to run, and how to know each step
