@@ -1,0 +1,323 @@
+# CodeSentinel-AI — Guide to Completing the Project
+
+**Date:** 30 Nov 2026 · **State of `main`:** 93 commits, 788 tests passing
+**Written for:** whoever finishes the project — the owner, a teammate, or a
+reviewer checking what "complete" means here
+
+This guide lists every remaining piece of work, in the order it should be
+done, with the files to touch, the commands to run, and how to know each step
+is finished. What is already done is summarised first so the remaining work
+has a clear starting point.
+
+---
+
+## 1. Where the project stands
+
+| Area | State | Evidence |
+|---|---|---|
+| Backend API (analyze snippet / file / ZIP, history, stats, reports, delete, health) | done | `backend/app/api/`, API tests |
+| Code analysis — AST, CFG, DFG, CPG in **13 languages** | done | 319 CFG/DFG tests |
+| Rule + taint detectors in 13 languages | done | 132-sample corpus |
+| Frontend (8 pages on the live API) | done | frontend tests |
+| CodeBERT model, trained and tested once on PrimeVul | done | test F1 **0.2332**, PR-AUC **0.1632** |
+| Model scores in the app (C/C++) | done | `ml_service.py`, 37 tests |
+| Real-data check of the detectors in 11 languages (CrossVul) | done | `reports/CROSSVUL_EVALUATION.md` |
+
+**Two findings shape the remaining plan:**
+
+1. **The CodeBERT model works but is length-biased** — it finds none of the
+   vulnerable functions under 360 characters (`reports/FINAL_EVALUATION.md`
+   §7).
+2. **The rule and taint detectors cannot tell a vulnerable file from its fixed
+   version** — on 9,923 real CVE-fix pairs, precision and PR-AUC are at
+   chance (0.50) in every language. They find risky APIs, but the one-line
+   fix leaves those APIs in place.
+
+So "complete" means three things: make the tool usable outside the web page
+(Phase 1), make its findings trustworthy (Phase 2), and extend the model
+beyond C/C++ (Phase 3). Phase 4 is optional research.
+
+---
+
+## 2. Roadmap at a glance
+
+| Phase | Goal | Items | Estimate | Needs GPU |
+|---|---|---|---|---|
+| **1. Ship** | usable from the command line and CI, safe to host | CLI, CI, PR scanning, Docker, hardening, browser tests | **3–4 days** | no |
+| **2. Trust** | detectors that separate vulnerable from fixed code | diff-aware evaluation, sanitizer-aware rules, more taint sources/sinks, repository ML scores | **4–6 days** | no |
+| **3. Model** | model scores for more languages, less length bias | multi-language dataset, retrain, length fix, seeds | **2–3 weeks** | yes, ~12 h per run |
+| **4. Research** (optional) | the originally proposed graph contribution | GATv2, GraphCodeBERT, explainability | **multi-week** | yes |
+| **5. Close-out** | everything handed over | docs, second-machine run, paper | **2–3 days** | no |
+
+Phases 1 and 2 are independent of each other and can run in parallel. Phase
+3 should follow Phase 2's evaluation work, because the same diff-aware
+scoring is used to judge the new model.
+
+---
+
+## 3. Phase 1 — Ship
+
+### 1.1 Command-line tool (~0.5 day)
+
+**Goal:** `codesentinel scan <path>` works without the API or browser.
+
+1. Add `pyproject.toml` at the repository root: package `backend/app` as
+   `codesentinel`, dependencies from `backend/requirements-app.txt`, entry
+   point `codesentinel = app.cli:main`. Keep torch an optional extra (`[ml]`).
+2. Add `backend/app/cli.py`:
+   - `scan PATH` — a file, a directory, or a `.zip`; reuse
+     `language_registry.EXTENSION_TO_LANGUAGE` and the same skip rules as
+     `api/analyze_repository.py` (vendored folders, size limits).
+   - `--format text|json|sarif|markdown` — Markdown reuses
+     `report_service.render_markdown`; SARIF 2.1.0 maps each finding to a
+     `result` with `ruleId` = CWE, `level` from severity, and a
+     `physicalLocation` with file and line.
+   - `--fail-on CRITICAL|HIGH|MEDIUM|LOW` — exit code 1 if any finding is at
+     or above the level; 0 otherwise; 2 on usage errors.
+   - `--ml` — add model scores for C/C++ (off by default; needs torch).
+3. Tests in `backend/tests/test_cli.py`: exit codes, each output format,
+   SARIF validated against the 2.1.0 schema (vendor the schema file), a
+   directory with mixed languages, a ZIP.
+
+**Done when:** `pip install -e .` then `codesentinel scan backend/tests
+--format sarif` prints valid SARIF, and the tests pass.
+
+### 1.2 Continuous integration (~2 hours)
+
+**Goal:** every push and pull request runs the test suite.
+
+1. Add `.github/workflows/tests.yml`: Ubuntu and Windows, Python 3.14;
+   install `torch` CPU wheel, then `pip install -r backend/requirements.txt`;
+   run `python -m pytest backend/tests -q`; install Node for the renderer
+   tests.
+2. Add a lint job (`ruff check backend`) — fix or baseline existing warnings
+   first so the job starts green.
+3. Add a status badge to `README.md`.
+
+**Done when:** a pull request shows both jobs green.
+
+### 1.3 Pull-request scanning (~0.5 day)
+
+**Goal:** CodeSentinel comments on code in other repositories' pull requests.
+
+1. `.github/workflows/codesentinel-scan.yml` (example for users): run
+   `codesentinel scan . --format sarif > results.sarif`, then
+   `github/codeql-action/upload-sarif` so findings appear in the Code
+   Scanning tab.
+2. `.pre-commit-hooks.yaml` exposing `codesentinel scan --fail-on HIGH` on
+   staged files.
+3. Document both in the README.
+
+**Done when:** the workflow, run on this repository, uploads SARIF and the
+findings appear under Security → Code scanning.
+
+### 1.4 Docker image (~2 hours)
+
+1. `Dockerfile`: Python slim base, `requirements-app.txt` only (no torch by
+   default), copy `backend/` and `frontend/`, run uvicorn on 8000 and serve
+   the frontend (FastAPI `StaticFiles` mount, or a second stage with nginx).
+2. `docker-compose.yml` with a volume for `data/` so the SQLite store and an
+   optional checkpoint persist.
+3. A build arg `WITH_ML=1` that installs the CPU torch wheel.
+
+**Done when:** `docker compose up` serves the UI at `localhost:8000` and an
+analysis round-trips.
+
+### 1.5 Deployment hardening (~0.5 day)
+
+| Item | Where | Change |
+|---|---|---|
+| Debug off by default | `backend/app/config.py` | `debug: bool = False` |
+| Production CORS | `config.py` | document `CORS_ALLOW_ORIGINS`; refuse `*` with credentials |
+| Optional API key | new dependency in `app/main.py` | if `API_KEY` is set, require `X-API-Key` on every route except `/health` |
+| Rate limiting | middleware | per-IP token bucket on `/analyze*` (e.g. 30/min), configurable |
+| Upload limits | already enforced | add tests for limits under the API key path |
+
+**Done when:** tests cover each setting, and the README has a "Deploying"
+section listing every environment variable.
+
+### 1.6 Browser end-to-end tests (~0.5 day)
+
+1. Playwright (Python) in `backend/tests/e2e/`, marked so they run only when
+   `CODESENTINEL_E2E=1`.
+2. Start uvicorn and the static server in a fixture; test: analyze a snippet
+   and see findings; upload a file; upload a ZIP; open History, filter,
+   delete; download a report.
+3. Run them in CI in a separate job.
+
+**Done when:** the e2e job is green in CI.
+
+---
+
+## 4. Phase 2 — Make the findings trustworthy
+
+The CrossVul result is the most important input here. Each step below is
+measured with the same evaluator, so progress is a number, not an opinion.
+
+### 2.1 Diff-aware evaluation (~1 day)
+
+**Goal:** score a finding as correct only if it is on a line the fix changed.
+
+1. Fetch the patch for each CrossVul commit (`commits.list` /
+   `metadata.json` hold the GitHub URLs). Cache diffs under
+   `data/crossvul/diffs/` (rate-limited; use a token; expect some repositories
+   to be gone and record them).
+2. Extend `backend/ml/evaluation/crossvul_eval.py`: a finding in a `bad` file
+   is a **hit** if its line is among the lines the fix removed or changed;
+   report line-level precision and recall per language alongside the current
+   file-level numbers.
+3. Unit tests with synthetic diffs.
+
+**Done when:** `reports/CROSSVUL_EVALUATION.md` has a line-level table.
+This is the baseline every change in 2.2–2.3 must improve.
+
+### 2.2 Sanitizer-aware rules (~2 days)
+
+**Goal:** stop reporting code that is already fixed.
+
+1. For each language in `app/services/language_rules.py` and the original
+   rule lists in `vulnerability_service.py`, add the sanitizers that the
+   common fixes introduce, e.g. PHP `htmlspecialchars`, `intval`,
+   `mysqli_real_escape_string`, prepared statements; JS `escapeHtml`,
+   `textContent`; Python `shlex.quote`, parameterized `execute`; Ruby
+   `sanitize`, `h()`, `where(...: ...)`; C bounded copies with a size check.
+2. A rule finding is suppressed when its argument is wrapped in, or was
+   assigned from, a sanitizer on the same or a preceding line in the same
+   function (use the DFG: follow the variable's DEF to see if it passed
+   through a sanitizer).
+3. Add each sanitizer as a SAFE sample in `test_language_corpus.py`.
+
+**Done when:** pair-level `net_discrimination` on CrossVul is clearly above
+zero for PHP, JavaScript, Python and Ruby (target ≥ 0.05), with no corpus
+regressions.
+
+### 2.3 Taint coverage per language (~1–2 days)
+
+The taint engine flags 2.5% of CrossVul files. Add framework sources and
+sinks where CrossVul's CWE mix is concentrated: PHP (XSS, SQL), JavaScript
+(XSS — DOM sinks, Express `res.send`), Ruby on Rails (`params`, `render
+html:`), Java servlets/Spring (`@RequestParam`, `getWriter().print`), Go
+`net/http` (`w.Write`, `fmt.Fprintf(w, ...)`). Measure after each language.
+
+### 2.4 Model scores in repository scans (~2 hours)
+
+`api/analyze_repository.py` calls `build_response` without
+`ml_prediction`. Score C/C++ files with `ml_service.score_code`, with a total
+time budget (e.g. 60 s) and `functions_skipped` reported when it runs out.
+
+### 2.5 Kotlin and Swift data
+
+CrossVul has none. Options: search CVEfixes (larger, SQLite, ~50 GB
+uncompressed) for `.kt`/`.swift`; or hand-label a small set of real
+advisories (GitHub Security Advisories filtered by ecosystem). Until then,
+document both as "corpus-tested only".
+
+---
+
+## 5. Phase 3 — Extend the model
+
+### 3.1 Multi-language training data (~3 days)
+
+1. Build a function-level dataset from CrossVul (and CVEfixes if needed):
+   extract functions from `bad`/`good` files with tree-sitter
+   (`ml_service.extract_functions` generalised to all languages), label a
+   function vulnerable if the fix changed it (needs 2.1's diffs), benign
+   otherwise.
+2. Run the **same** leakage audit as PrimeVul
+   (`backend/ml/preprocessing/audit_splits.py`), split by **project**, not by
+   file, so no repository appears in two splits.
+3. Write a dataset card like `reports/DATASET_CARD.md`.
+
+### 3.2 Train and evaluate (~1 week, ~12 h GPU per run)
+
+1. Start from the PrimeVul checkpoint (continued fine-tuning) and from base
+   CodeBERT; compare on validation only.
+2. CodeBERT was pretrained on Go, Java, JavaScript, PHP, Python and Ruby —
+   expect those to work best; C#, Kotlin, Swift and Rust were not in its
+   pretraining.
+3. Same protocol as before: select on validation, freeze threshold and
+   calibration with `select_threshold.py`, score test **once** with
+   `test_model.py`, record it in the ledger.
+4. Enable the API for the new languages: `ML_LANGUAGES` in
+   `app/services/ml_service.py` and per-language policies.
+
+**Run training on AC power** (`reports/REPRODUCIBILITY.md` §1).
+
+### 3.3 Length bias (~2–3 days incl. GPU)
+
+Retrain with length-stratified sampling (equal positive/negative share per
+length decile) or a length feature removed by adversarial debiasing; target:
+non-zero recall in deciles D1–D4 without losing more than ~5% PR-AUC.
+
+### 3.4 Confidence intervals (~12 h GPU per seed)
+
+Repeat the final training with seeds 43 and 44; report mean ± std of test
+metrics. Needs a fresh test-evaluation protocol entry, because the PrimeVul
+test budget is spent.
+
+---
+
+## 6. Phase 4 — Research (optional)
+
+Only if the original architectural claim (security-aware graph + GATv2) is
+still the goal. `reports/RESEARCH_CONTRIBUTION.md` §3–4 explains why these
+were descoped.
+
+| Item | What it takes | Estimate |
+|---|---|---|
+| GATv2 over the CPG | install `torch_geometric`; export CPGs as graph tensors for 174k functions; node features from CodeBERT token embeddings; train; ablate graph vs no graph | 2–4 weeks |
+| GraphCodeBERT | produce token-aligned data-flow edges per chunk (the DFG exists; alignment to BPE tokens does not); re-chunk; retrain | 1–2 weeks |
+| Explainability | attribution (integrated gradients) mapped from tokens back to lines; show the top lines in the results page | ~1 week |
+
+---
+
+## 7. Phase 5 — Close-out
+
+1. **Docs:** after each phase, update `README.md`, `PROJECT_STATUS.md`,
+   `reports/COMPLETION_AUDIT.md`, `reports/PROGRESS_REPORT.md`.
+2. **Second-machine reproduction:** follow `reports/REPRODUCIBILITY.md` on a
+   clean machine; record any step that differs.
+3. **Paper (if wanted):** the defensible contribution is empirical —
+   leakage audit of PrimeVul, frozen-threshold protocol, the length-bias
+   finding, and the CrossVul result that line-pattern detectors are at chance
+   on before/after pairs.
+4. **Repository hygiene:** delete the merged remote branch
+   `ml/codebert-vulnerability-classifier`; tag a release (`v1.0.0`) once
+   Phase 1 is done.
+
+---
+
+## 8. Definition of done
+
+The project is complete when every box is ticked:
+
+- [ ] `codesentinel scan` installs with pip and prints SARIF
+- [ ] CI runs the full test suite on every pull request, green
+- [ ] PR-scanning workflow uploads to GitHub Code Scanning
+- [ ] `docker compose up` serves the app
+- [ ] Debug off, API key and rate limit available, documented
+- [ ] Browser e2e tests pass in CI
+- [ ] Line-level CrossVul evaluation exists
+- [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby
+- [ ] Model scores in repository scans
+- [ ] Model trained and tested once for at least Go, Java, JS, PHP, Python,
+      Ruby, with a dataset card and a ledger entry
+- [ ] Length bias reduced (non-zero recall below 360 characters)
+- [ ] Results with ≥ 3 seeds
+- [ ] Docs updated; reproduced on a second machine; release tagged
+- [ ] (optional) GATv2 / GraphCodeBERT / explainability
+
+---
+
+## 9. Ground rules that keep the results honest
+
+These are already enforced in code; keep them:
+
+- The test split of any dataset is scored **once**, after threshold and
+  calibration are frozen on validation (`artifacts/test_evaluations.jsonl`).
+- Threshold and calibration are re-derived whenever the checkpoint changes;
+  the API refuses a policy older than its checkpoint.
+- No sample or placeholder data in the frontend; rendering uses `textContent`.
+- Every number in a report is copied from command output; nothing is
+  estimated in a results table.
+- Commit each step separately, as `manishreddy1767`, with tests passing.

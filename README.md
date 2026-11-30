@@ -13,11 +13,11 @@ static web frontend.
 |---|---|
 | Backend API — analyze snippet / file / ZIP repository, history, stats, reports, delete, health | complete, tested |
 | AST, CFG, DFG, code property graph — 13 languages | complete, tested per construct per language |
-| Rule and taint detectors — 13 languages | complete; corpus-tested per language, measured on real data for C/C++ |
+| Rule and taint detectors — 13 languages | complete; corpus-tested; on real CVE-fix pairs (CrossVul, 11 languages) they do **not** separate vulnerable from fixed files — see below |
 | Frontend — dashboard, analyze, results, details, history, reports, repository | complete, every page on the live API |
 | CodeBERT model — trained 6 epochs, test split evaluated once | complete (results below) |
 | Model scores in the API, results page and reports | complete (C/C++, advisory) |
-| Tests | **785 passing**, 1 opt-in |
+| Tests | **788 passing**, 1 opt-in |
 | CLI, CI/CD | not started — see [Roadmap](#roadmap) |
 
 ## Results
@@ -43,6 +43,13 @@ threshold frozen on validation:
   findings and never changes the security score.
 
 Full results, protocol and error analysis: [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md).
+
+**Rule and taint detectors on real CVE fixes (CrossVul).** On 9,923
+before/after pairs in 11 languages, precision is 0.496 and PR-AUC 0.499
+against a 0.50 chance rate: the detectors fire on risky APIs, but those APIs
+are still present after the typical one-line fix. Details and next steps:
+[reports/CROSSVUL_EVALUATION.md](reports/CROSSVUL_EVALUATION.md); the plan to
+finish the project: [reports/COMPLETION_GUIDE.md](reports/COMPLETION_GUIDE.md).
 
 ## Layout
 
@@ -180,13 +187,15 @@ and gives every test its own throwaway analysis database):
 
 No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
 one test that scores with the real checkpoint runs only with
-`CODESENTINEL_ML_E2E=1`. 785 tests pass on a CPU-only install.
+`CODESENTINEL_ML_E2E=1`. 788 tests pass on a CPU-only install.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
+| [reports/COMPLETION_GUIDE.md](reports/COMPLETION_GUIDE.md) | step-by-step guide to completing the project, with a definition of done |
 | [reports/PROGRESS_REPORT.md](reports/PROGRESS_REPORT.md) | what is done, what is left, estimates and recommended order |
+| [reports/CROSSVUL_EVALUATION.md](reports/CROSSVUL_EVALUATION.md) | rule and taint detectors on 9,923 real CVE-fix pairs in 11 languages |
 | [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md) | test results, epoch trend, threshold and calibration, hybrids, error analysis |
 | [reports/COMPLETION_AUDIT.md](reports/COMPLETION_AUDIT.md) | every requirement with status and evidence |
 | [reports/REPRODUCIBILITY.md](reports/REPRODUCIBILITY.md) | environment and the exact commands, data to test evaluation |
