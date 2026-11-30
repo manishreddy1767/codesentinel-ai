@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "CodeSentinel-AI"
-    app_version: str = "0.1.0"
+    app_version: str = "1.0.0"
     # Off by default: when on, error responses include exception text and
     # FastAPI returns tracebacks. Enable only locally, with DEBUG=true.
     debug: bool = False
