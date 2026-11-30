@@ -1,5 +1,7 @@
 import re
 
+from app.services.language_rules import INTERPOLATION, TAINT_PROFILES
+
 
 # =========================================================
 # COMMON SANITIZERS
@@ -62,35 +64,35 @@ PYTHON_TAINT_SOURCE_PATTERNS = [
 JAVASCRIPT_TAINT_SOURCE_PATTERNS = [
     # const userInput = prompt()
     (
-        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)\s*='
+        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)(?:\s*:\s*[^=]+?)?\s*='
         r'\s*prompt\s*\(',
         1,
     ),
 
     # const value = req.query.xxx
     (
-        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)\s*='
+        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)(?:\s*:\s*[^=]+?)?\s*='
         r'\s*req\.query',
         1,
     ),
 
     # const value = req.body.xxx
     (
-        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)\s*='
+        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)(?:\s*:\s*[^=]+?)?\s*='
         r'\s*req\.body',
         1,
     ),
 
     # const value = req.params.xxx
     (
-        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)\s*='
+        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)(?:\s*:\s*[^=]+?)?\s*='
         r'\s*req\.params',
         1,
     ),
 
     # process.argv
     (
-        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)\s*='
+        r'\b(?:const|let|var)\s+([A-Za-z_$]\w*)(?:\s*:\s*[^=]+?)?\s*='
         r'\s*process\.argv',
         1,
     ),
@@ -499,36 +501,69 @@ def _is_interpolating(line: str, quote_index: int) -> bool:
     return "f" in prefix.lower() and set(prefix.lower()) <= {"f", "r", "b"}
 
 
-def mask_string_literals(line: str) -> str:
+def mask_string_literals(line: str, language: str | None = None) -> str:
     """
     Replace the contents of string literals with spaces, keeping the quotes
     and the line length, so regexes over code never match inside strings.
 
     Interpolated code is kept: Python f-string `{expr}` and JavaScript
     template `${expr}` are real expressions, and `f"... {user}"` must still
-    propagate taint from `user`.
+    propagate taint from `user`. With `language`, the same holds for Ruby
+    `"#{x}"`, PHP and Kotlin `"$x"` / `"${x}"`, Swift `"\\(x)"` and C#
+    `$"{x}"`.
     """
 
+    style = INTERPOLATION.get(language)
     out = []
     quote = None
     interpolating = False
     brace_depth = 0
+    closer = "}"
     index = 0
 
     while index < len(line):
         char = line[index]
+        nxt = line[index + 1] if index + 1 < len(line) else ""
 
         if quote is None:
             if char in "\"'`":
                 quote = char
-                interpolating = _is_interpolating(line, index)
+                interpolating = _is_interpolating(line, index) or (
+                    style == "csharp" and char == '"' and index > 0
+                    and "$" in line[max(0, index - 2):index]
+                )
             out.append(char)
         elif brace_depth:
             out.append(char)
-            if char == "{":
+            opener = "(" if closer == ")" else "{"
+            if char == opener:
                 brace_depth += 1
-            elif char == "}":
+            elif char == closer:
                 brace_depth -= 1
+        elif style == "swift" and quote == '"' and char == "\\" and nxt == "(":
+            brace_depth, closer = 1, ")"
+            out.append("\\(")
+            index += 1
+        elif style == "ruby" and quote == '"' and char == "#" and nxt == "{":
+            brace_depth, closer = 1, "}"
+            out.append("#{")
+            index += 1
+        elif style == "dollar" and quote == '"' and char == "{" and nxt == "$":
+            brace_depth, closer = 1, "}"
+            out.append("{")
+        elif style == "dollar" and quote == '"' and char == "$" and (nxt == "{" or nxt.isalpha() or nxt == "_"):
+            if nxt == "{":
+                brace_depth, closer = 1, "}"
+                out.append("${")
+                index += 1
+            else:
+                # `$name`: keep the identifier, then carry on inside the string.
+                end = index + 1
+                while end < len(line) and (line[end].isalnum() or line[end] == "_"):
+                    end += 1
+                out.append(line[index:end])
+                index = end
+                continue
         elif char == "\\" and index + 1 < len(line):
             out.append("  ")
             index += 1
@@ -540,7 +575,7 @@ def mask_string_literals(line: str) -> str:
             and char == "{"
             and (quote != "`" or (index > 0 and line[index - 1] == "$"))
         ):
-            brace_depth = 1
+            brace_depth, closer = 1, "}"
             out.append(char)
         else:
             out.append(" ")
@@ -624,8 +659,11 @@ def get_taint_sinks(language: str | None = None) -> dict:
     if language == "python":
         return PYTHON_TAINT_SINKS
 
-    if language == "javascript":
+    if language in ("javascript", "typescript"):
         return JAVASCRIPT_TAINT_SINKS
+
+    if language in TAINT_PROFILES:
+        return TAINT_PROFILES[language]["sinks"]
 
     if language == "java":
         return JAVA_TAINT_SINKS
@@ -824,8 +862,16 @@ def detect_taint_flows(
         else:
             language = "cpp"
 
+    if language == "typescript":
+        language = "javascript"  # same sources, sinks and syntax
+
+    profile = TAINT_PROFILES.get(language)
+
     sinks = get_taint_sinks(language)
     sanitizers = get_sanitizers(language)
+
+    if profile is not None:
+        tainted |= profile["seeds"]
 
     lines = code.splitlines()
 
@@ -839,7 +885,7 @@ def detect_taint_flows(
         # String-literal contents blanked out, for propagation and sink
         # matching: an `=` or a variable name inside SQL text such as
         # "... WHERE id = %s" is not code. Interpolations stay visible.
-        code_line = mask_string_literals(stripped_line)
+        code_line = mask_string_literals(stripped_line, language)
 
         if not stripped_line:
             continue
@@ -883,6 +929,28 @@ def detect_taint_flows(
 
                     tainted.add(variable)
                     sanitized.discard(variable)
+
+        # -------------------------------------------------
+        # GO / RUST / C# / PHP / RUBY / KOTLIN / SWIFT SOURCES
+        # -------------------------------------------------
+
+        elif profile is not None:
+
+            for pattern, group in profile["sources"]:
+
+                match = re.search(pattern, stripped_line)
+
+                if match:
+
+                    variable = match.group(group)
+
+                    tainted.add(variable)
+                    sanitized.discard(variable)
+
+            # `main(args)`: command-line arguments are user-controlled.
+            if profile.get("args_param") and re.search(profile["args_param"], stripped_line):
+                tainted.add("args")
+                sanitized.discard("args")
 
         # -------------------------------------------------
         # JAVA TAINT SOURCES
@@ -983,11 +1051,15 @@ def detect_taint_flows(
         # TAINT PROPAGATION
         # -------------------------------------------------
 
-        if language == "javascript":
+        if profile is not None:
+
+            assignment = re.search(profile["assignment"], code_line)
+
+        elif language == "javascript":
 
             assignment = re.search(
                 r'\b(?:const|let|var)?\s*'
-                r'([A-Za-z_$]\w*)\s*=(?!=)\s*(.+)',
+                r'([A-Za-z_$]\w*)(?:\s*:\s*[^=?]+?)?\s*=(?!=)\s*(.+)',
                 code_line,
             )
 
@@ -1042,6 +1114,8 @@ def detect_taint_flows(
             if direct_match:
 
                 variable = direct_match.group(1)
+                if language == "php":
+                    variable = variable.lstrip("$")
 
                 if variable in tainted:
 
@@ -1063,6 +1137,8 @@ def detect_taint_flows(
 
                 target = assignment_match.group(1)
                 source = assignment_match.group(2)
+                if language == "php":
+                    target, source = target.lstrip("$"), source.lstrip("$")
 
                 if source in tainted:
 
@@ -1082,19 +1158,31 @@ def detect_taint_flows(
                 code_line,
             )
 
-            if not sink_match:
+            if sink_match:
+                call_arguments = split_call_arguments(
+                    code_line,
+                    sink_match.end() - 1,
+                )
+            elif profile is not None and profile.get("bare_calls"):
+                # Ruby `system "ls #{x}"`: no parentheses, the arguments
+                # run to the end of the line.
+                sink_match = re.search(
+                    rf'(?<![.\w]){re.escape(sink)}\s+(?=[\w"\'`:$@\[])',
+                    code_line,
+                )
+                if not sink_match:
+                    continue
+                call_arguments = [code_line[sink_match.end():]]
+            else:
                 continue
-
-            call_arguments = split_call_arguments(
-                code_line,
-                sink_match.end() - 1,
-            )
 
             # For SQL sinks only the query text can inject. Later arguments
             # are bound parameters - execute("... = %s", (user,)) is the
-            # *safe* form and must not be reported.
+            # *safe* form and must not be reported. Some APIs take the
+            # connection first (PHP mysqli_query, sqlite3_exec).
             if details["cwe"] == "CWE-89":
-                call_arguments = call_arguments[:1]
+                index = details.get("query_index", 0)
+                call_arguments = call_arguments[index:index + 1]
 
             arguments = ", ".join(call_arguments)
 
