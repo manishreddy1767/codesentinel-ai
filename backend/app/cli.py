@@ -7,6 +7,11 @@ CodeSentinel-AI command-line scanner.
     codesentinel languages
     codesentinel --version
 
+Suppressing a finding: put `codesentinel: ignore` in a comment on the
+flagged line (for code that was reviewed and is safe). Suppressed findings
+are counted in the summary, never silently dropped. `--exclude GLOB`
+(repeatable) skips matching paths.
+
 PATH may be a source file, a directory (walked recursively) or a .zip
 archive. The same analyzer, language registry, skip rules and size limits as
 the API are used, so a scan here reports what an upload would. Nothing is
@@ -21,6 +26,7 @@ Exit codes
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import stat
@@ -40,6 +46,8 @@ from app.language_registry import (
 SEVERITIES = ["INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"]
 SEVERITY_RANK = {name: rank for rank, name in enumerate(SEVERITIES)}
 
+SUPPRESS_MARKER = "codesentinel: ignore"
+
 # Directories holding third-party or generated code (same list as the API).
 SKIPPED_DIRECTORIES = {
     ".git", ".hg", ".svn", "node_modules", "vendor", "third_party",
@@ -57,6 +65,7 @@ class ScanResult:
     files: list[dict] = field(default_factory=list)
     findings: list[dict] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=dict)
+    suppressed: int = 0
 
     def skip(self, reason: str) -> None:
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
@@ -171,11 +180,24 @@ def collect(paths: list[str], language: str | None, result: ScanResult):
 # ----------------------------------------------------------------------
 
 
-def scan(paths: list[str], *, language: str | None = None, with_ml: bool = False) -> ScanResult:
+def _excluded(name: str, patterns: list[str]) -> bool:
+    return any(fnmatch.fnmatch(name, pattern) for pattern in patterns)
+
+
+def scan(
+    paths: list[str],
+    *,
+    language: str | None = None,
+    with_ml: bool = False,
+    exclude: list[str] | None = None,
+) -> ScanResult:
     from app.services.analyzer import analyze_code
 
     result = ScanResult()
     for name, file_language, text in collect(paths, language, result):
+        if exclude and _excluded(name, exclude):
+            result.skip("excluded")
+            continue
         entry = {"path": name, "language": file_language, "error": None}
         try:
             analysis = analyze_code(code=text, language=file_language)
@@ -184,7 +206,14 @@ def scan(paths: list[str], *, language: str | None = None, with_ml: bool = False
             result.files.append(entry)
             continue
 
-        findings = [{**f, "file": name} for f in analysis["vulnerabilities"]]
+        source_lines = text.splitlines()
+        findings = []
+        for finding in analysis["vulnerabilities"]:
+            line = finding.get("line")
+            if line and 0 < line <= len(source_lines) and SUPPRESS_MARKER in source_lines[line - 1]:
+                result.suppressed += 1
+                continue
+            findings.append({**finding, "file": name})
         entry.update(findings=len(findings), security_risk=analysis["security_risk"])
         if with_ml:
             from app.services.ml_service import score_code
@@ -224,6 +253,8 @@ def render_text(result: ScanResult) -> str:
     lines.append(f"{len(result.files)} file(s) scanned, {len(result.findings)} finding(s)"
                  + (f" ({summary})" if summary else "")
                  + (f", {failed} file(s) failed" if failed else ""))
+    if result.suppressed:
+        lines.append(f"suppressed by `{SUPPRESS_MARKER}` comments: {result.suppressed}")
     if result.skipped:
         lines.append("skipped: " + ", ".join(f"{k} {v}" for k, v in sorted(result.skipped.items())))
     return "\n".join(lines) + "\n"
@@ -231,7 +262,8 @@ def render_text(result: ScanResult) -> str:
 
 def render_json(result: ScanResult) -> str:
     return json.dumps(
-        {"files": result.files, "findings": _sorted(result.findings), "skipped": result.skipped},
+        {"files": result.files, "findings": _sorted(result.findings), "skipped": result.skipped,
+         "suppressed": result.suppressed},
         indent=2, default=str,
     ) + "\n"
 
@@ -341,6 +373,8 @@ def _parser() -> argparse.ArgumentParser:
     scan_cmd.add_argument("--min-severity", type=str.upper, choices=SEVERITIES, default="INFO",
                           help="report only findings at or above this severity")
     scan_cmd.add_argument("--language", help="force a language (otherwise chosen by extension)")
+    scan_cmd.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                          help="skip paths matching this glob (repeatable), e.g. 'tests/*'")
     scan_cmd.add_argument("--ml", action="store_true",
                           help="add CodeBERT scores for C/C++ (needs torch and a trained checkpoint)")
 
@@ -365,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     try:
-        result = scan(args.paths, language=language, with_ml=args.ml)
+        result = scan(args.paths, language=language, with_ml=args.ml, exclude=args.exclude)
     except FileNotFoundError as error:
         print(f"codesentinel: no such file or directory: {error}", file=sys.stderr)
         return 2

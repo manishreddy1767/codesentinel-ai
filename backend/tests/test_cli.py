@@ -142,3 +142,32 @@ def test_scan_never_writes_the_analysis_database(project, capsys):
     run(capsys, "scan", ".")
 
     assert not Path(settings.database_path).exists()
+
+
+def test_exclude_skips_matching_paths(project, capsys):
+    code, out, _ = run(capsys, "scan", ".", "--exclude", "src/*.php", "--format", "json")
+
+    data = json.loads(out)
+    assert "src/b.php" not in {f["path"] for f in data["files"]}
+    assert data["skipped"]["excluded"] == 1
+
+
+def test_inline_comment_suppresses_a_reviewed_line(project, capsys):
+    (project / "src" / "a.c").write_text(
+        "void f(char *s) {\n  char b[8];\n  strcpy(b, s); /* codesentinel: ignore - length checked by caller */\n}\n"
+    )
+
+    code, out, _ = run(capsys, "scan", "src/a.c", "--fail-on", "high", "--format", "json")
+
+    data = json.loads(out)
+    assert code == 0
+    assert data["findings"] == []
+    assert data["suppressed"] == 1
+
+
+def test_suppression_is_reported_in_text_output(project, capsys):
+    (project / "src" / "a.c").write_text("void f(char *s) { char b[8]; strcpy(b, s); } // codesentinel: ignore\n")
+
+    _, out, _ = run(capsys, "scan", "src/a.c")
+
+    assert "suppressed by `codesentinel: ignore` comments: 1" in out

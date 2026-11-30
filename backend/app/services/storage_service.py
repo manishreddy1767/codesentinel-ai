@@ -166,7 +166,8 @@ class AnalysisStore:
 
         with self._connect() as conn:
             total = conn.execute(
-                f"SELECT COUNT(*) FROM analyses {where}", params
+                # `where` joins fixed clause strings; every value is a bound parameter.
+                f"SELECT COUNT(*) FROM analyses {where}", params  # codesentinel: ignore
             ).fetchone()[0]
             rows = conn.execute(
                 f"""
