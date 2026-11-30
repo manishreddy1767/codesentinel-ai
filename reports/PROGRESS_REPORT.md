@@ -40,7 +40,7 @@ items are measured in **weeks**.
 
 | | |
 |---|---|
-| Commits | 119 in total, 76 in the 29–30 Nov sessions |
+| Commits | 122 in total, 79 in the 29–30 Nov sessions |
 | Languages analyzed | **13** |
 | Backend application code | 35 files, 7,322 lines |
 | ML pipeline code | 43 files, 8,678 lines |
@@ -219,11 +219,20 @@ sanitizer-aware rules raised the held-out count of pairs where the vulnerable li
 in six languages (held-out taint located 12 -> 20 pairs). Remaining: the other languages up to
 the 0.05 target, which needs cross-file data flow or a learned model. Details: `reports/CROSSVUL_EVALUATION.md` §4b–4c.
 
+**Phase 3 started (30 Nov).** A function-level dataset was built from CrossVul's CVE fixes for
+PHP, JavaScript, Python, Java, Ruby and Go (train 1,741 vulnerable / 33,045 benign; valid 821 /
+12,951; test 842 / 13,316), split by fix commit, leakage-audited and cleaned
+(`reports/MULTILANG_DATASET_CARD.md`). The first training run used the raw 19:1 class weight and
+collapsed — by epoch 2 it scored every function the same (validation ROC-AUC 0.500) — so it was
+stopped. The second run uses the PrimeVul recipe (benign functions undersampled to 10:1): epoch 1
+reached validation PR-AUC 0.1310 against a 0.0596 chance rate, ROC-AUC 0.716. The test split has
+not been read.
+
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
-| 9 | **Model for other languages** | a labelled dataset per language (for example CVEfixes), leakage audit, chunking, training (~12 h GPU each), evaluation | ~1–2 weeks for 3–4 languages |
+| 9 | **Model for other languages** | **IN PROGRESS 30 Nov** — dataset built and audited (6 languages, 1,741 vulnerable training functions); run 1 (class weight 19:1) collapsed and was stopped after 2 epochs; run 2 (10:1, as for PrimeVul) in progress — epoch 1 validation PR-AUC 0.1310 (2.2× chance), ROC-AUC 0.716 | rest of run 2 (~3 h), then threshold + one test evaluation |
 | 10 | **Reduce the length bias** | length-stratified or length-matched training, then retrain and re-evaluate | ~2–3 days including ~12 h GPU |
 | 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
 | 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |

@@ -1,7 +1,7 @@
 # CodeSentinel-AI — Completion Audit
 
 **Last updated:** 30 Nov 2026
-**Audit state:** application, model and Phase 1 tooling complete; detector trust (Phase 2) and multi-language model (Phase 3) open — see `reports/COMPLETION_GUIDE.md`
+**Audit state:** application, model and Phase 1 tooling complete; Phase 2 first pass done (detectors locate the fixed line 65% more often on held-out data); Phase 3 multi-language model in training — see `reports/COMPLETION_GUIDE.md`
 
 Status vocabulary, used strictly. No other words are used.
 
@@ -74,6 +74,8 @@ Status vocabulary, used strictly. No other words are used.
 | **Hybrid** |
 | Rules + taint fusion | VERIFIED | `rules_taint` baseline measured | indistinguishable from rules alone |
 | ML + rules fusion | VERIFIED | OR: F1 0.2218 (R 0.3683); AND: precision 0.2985; no hybrid beats ML alone on F1 | — |
+| Multi-language dataset | VERIFIED | 6 languages from CrossVul CVE fixes; split by commit; audit + cleaning (165 train records); dataset card | small (1,741 vulnerable train functions); label noise; projects shared |
+| Multi-language model | IN PROGRESS | run 1 (19:1) collapsed, stopped at epoch 2; run 2 (10:1) epoch 1 val PR-AUC 0.1310 (2.2× chance) | test split not evaluated yet |
 | ML model in the API | VERIFIED | `ml_service.py`; per-function scores in `/analyze`, `/analyze/file`, results page and report; 37 tests + real-checkpoint E2E | advisory only; C/C++ only; not in repository scans |
 | **Frontend** |
 | Pages render | VERIFIED | 8 pages | — |

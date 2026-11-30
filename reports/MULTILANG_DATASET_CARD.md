@@ -39,6 +39,18 @@ fix commit, before and after the fix, grouped by CWE and language.
 Class ratio about 19:1; the trainer's `pos_weight` is 18.98. Chunking:
 50,574 train chunks, 504 train functions truncated at 8 chunks.
 
+## Training notes
+
+- **Run 1** trained on all 34,786 training functions with the raw class weight
+  (`pos_weight` 18.98). Validation PR-AUC 0.0708 after epoch 1, then 0.0597
+  with ROC-AUC 0.5004 after epoch 2 — every function scored alike, training
+  loss flat. Stopped; log kept as
+  `artifacts/logs/multilang_train_run1_pw19_collapsed.log`.
+- **Run 2** uses the PrimeVul recipe: all 1,741 vulnerable functions, benign
+  undersampled to 10:1 (19,151 functions, `pos_weight` 10.0;
+  `undersample_chunked --ratio 10`). Validation and test keep the real 19:1
+  balance. Epoch 1: validation PR-AUC 0.1310 (chance 0.0596), ROC-AUC 0.716.
+
 ## Leakage audit after cleaning
 
 | Pair | Exact code | Normalized code | Hash / idx / commit | Project |

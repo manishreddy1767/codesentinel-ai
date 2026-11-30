@@ -10,6 +10,11 @@
 > languages** (TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin and Swift added
 > 30 Nov). **899 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser).
 >
+> **Phase 3 (30 Nov, in progress):** multi-language CodeBERT for PHP, JavaScript,
+> Python, Java, Ruby and Go. Dataset built from CrossVul and audited; first run
+> (19:1) collapsed and was stopped; second run (10:1) at epoch 1 has validation
+> PR-AUC 0.1310 (2.2× chance). Test split not read yet.
+>
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
 > Docker image, CI on Ubuntu and Windows (all jobs green), optional API key

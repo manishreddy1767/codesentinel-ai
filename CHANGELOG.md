@@ -15,6 +15,9 @@
   Spring, browser location/document) and XSS sinks for PHP, JavaScript,
   Python, Java, Go and Ruby. Held-out: taint locates the vulnerable line in
   20 pairs (was 12).
+- Multi-language training data: function-level dataset from CrossVul for PHP,
+  JavaScript, Python, Java, Ruby and Go, split by fix commit, leakage-cleaned
+  (dataset card in reports/). Model training in progress.
 
 ## v1.0.0 — 30 Nov 2026
 

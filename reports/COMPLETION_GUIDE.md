@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Guide to Completing the Project
 
-**Date:** 30 Nov 2026 · **State of `main`:** 119 commits, 899 tests passing · **Phase 1 done**
+**Date:** 30 Nov 2026 · **State of `main`:** 122 commits, 899 tests passing · **Phase 1 done**
 **Written for:** whoever finishes the project — the owner, a teammate, or a reviewer checking what "complete" means here
 
 This guide lists every remaining piece of work, in the order it should be
@@ -227,7 +227,11 @@ document both as "corpus-tested only".
 
 ## 5. Phase 3 — Extend the model
 
-### 3.1 Multi-language training data (~3 days)
+### 3.1 Multi-language training data (~3 days) — DONE 30 Nov
+
+*Built from CrossVul by `backend/ml/preprocessing/build_crossvul_functions.py`; split by fix
+commit (not project — projects are shared, documented as a concern); leakage-cleaned;
+dataset card `reports/MULTILANG_DATASET_CARD.md`.*
 
 1. Build a function-level dataset from CrossVul (and CVEfixes if needed):
    extract functions from `bad`/`good` files with tree-sitter
@@ -239,7 +243,10 @@ document both as "corpus-tested only".
    file, so no repository appears in two splits.
 3. Write a dataset card like `reports/DATASET_CARD.md`.
 
-### 3.2 Train and evaluate (~1 week, ~12 h GPU per run)
+### 3.2 Train and evaluate (~1 week, ~12 h GPU per run) — IN PROGRESS 30 Nov
+
+*Run 1 (class weight 19:1) collapsed to a constant score by epoch 2 and was stopped. Run 2
+(undersampled to 10:1): epoch 1 validation PR-AUC 0.1310 (2.2× chance), ROC-AUC 0.716.*
 
 1. Start from the PrimeVul checkpoint (continued fine-tuning) and from base
    CodeBERT; compare on validation only.
