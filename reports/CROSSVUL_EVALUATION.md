@@ -130,10 +130,58 @@ This is the baseline for Phase 2 of `reports/COMPLETION_GUIDE.md`: a detector
 change counts as an improvement only if it raises *located* and line
 precision here without lowering them elsewhere.
 
+## 4c. Phase 2 — sanitizer awareness and rules from real fixes
+
+To avoid tuning on the numbers being reported, CrossVul was split by fix
+commit (crc32 of the commit id): **dev** (7,455 pairs) for tuning, and a
+held-out **test** split (2,468 pairs) scored once, after the changes were
+final. Fix patterns were mined from dev diffs: the functions fixes most often
+add, by language and CWE.
+
+Changes (`app/services/sanitizers.py`, `language_rules.py`,
+`vulnerability_service.py`, `taint_service.py`):
+
+1. **Sanitizer awareness.** A finding is dropped when its own line passes the
+   value through a sanitizer for the same weakness (XSS: `htmlspecialchars`,
+   `esc_html`, `escapeHtml`, `DOMPurify.sanitize`, `h()` …; SQL: `intval`,
+   `(int)` casts, `prepare`, `quote`, `escape` …; command: `escapeshellarg`,
+   `shlex.quote` …). Taint sinks with a sanitized argument are skipped.
+2. **Rules for the vulnerable forms those fixes replace:** PHP
+   `echo`/`print`/`<?=` of a variable; Ruby ActiveRecord conditions with `#{}`
+   interpolation; jQuery `.html(value)`; Django `mark_safe`/`Markup` of a
+   value.
+
+**Held-out test split** (`rules_taint`; scored once at commit `482914a`):
+
+| | Before | After |
+|---|---|---|
+| Pairs with a finding on a line the fix changed | 69 | **114** (+65%) |
+| …with the pair's own CWE | 32 | **75** (2.3×) |
+| Line precision / chance | 0.039 / 0.005 (8.4×) | 0.037 / 0.005 (8.1×) |
+| Fix removes findings − fix adds findings, per pair | +0.0000 | **+0.0138** |
+| — PHP | −0.0104 | **+0.0451** |
+| — Ruby / JavaScript / Python | +0.011 / +0.011 / +0.014 | +0.032 / +0.011 / +0.014 |
+| File-level precision / PR-AUC | 0.497 / 0.499 | 0.498 / 0.499 |
+
+Dev split, for comparison: located 264 → 432, same-CWE 110 → 248, count
+discrimination +0.0047 → +0.0174 (PHP +0.0598).
+
+**Reading it.** The detectors now find the actual vulnerable line in 65% more
+pairs, with the right weakness more than twice as often, and a fix now makes
+findings disappear more often than appear — most clearly in PHP. File-level
+precision is still at chance: a fix changes one line among many risky ones,
+so both versions of a file usually stay flagged. That is why the per-pair
+count measure, not file-level precision, is the useful target for a
+line-pattern detector. The goal set in the completion guide (≥ 0.05 in PHP,
+JavaScript, Python and Ruby) is **not met**: PHP is close (0.045 test, 0.060
+dev), the others are at 0.01–0.03.
+
+PrimeVul (C/C++) re-measured after the change: unchanged (rules F1 0.0625).
+
 ## 5. What would improve it
 
 - **Diff-aware scoring:** done — §4b.
-- **Sanitizer awareness in rules:** most XSS/SQL fixes add `htmlspecialchars`,
+- **Sanitizer awareness in rules** (first pass done — §4c): most XSS/SQL fixes add `htmlspecialchars`,
   `escape`, a prepared statement or a validation check. Rules that suppress a
   finding when the value is sanitized on the same line would start to
   separate the pairs; the taint engine already models sanitizers, but has

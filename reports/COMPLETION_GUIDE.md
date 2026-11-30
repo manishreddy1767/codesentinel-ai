@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Guide to Completing the Project
 
-**Date:** 30 Nov 2026 · **State of `main`:** 108 commits, 844 tests passing · **Phase 1 done**
+**Date:** 30 Nov 2026 · **State of `main`:** 117 commits, 884 tests passing · **Phase 1 done**
 **Written for:** whoever finishes the project — the owner, a teammate, or a reviewer checking what "complete" means here
 
 This guide lists every remaining piece of work, in the order it should be
@@ -174,7 +174,11 @@ file, so the changed lines come from a local diff. Results:
 **Done when:** `reports/CROSSVUL_EVALUATION.md` has a line-level table.
 This is the baseline every change in 2.2–2.3 must improve.
 
-### 2.2 Sanitizer-aware rules (~2 days)
+### 2.2 Sanitizer-aware rules (~2 days) — FIRST PASS DONE 30 Nov
+
+*Held-out result: vulnerable line located in 114 pairs (was 69), right CWE
+75 (was 32), count discrimination +0.0138 (PHP +0.0451). Target below not
+yet met outside PHP. Details: `reports/CROSSVUL_EVALUATION.md` §4c.*
 
 **Goal:** stop reporting code that is already fixed.
 
@@ -301,7 +305,7 @@ The project is complete when every box is ticked:
 - [x] Debug off, API key and rate limit available, documented *(30 Nov)*
 - [x] Browser e2e tests pass in CI *(30 Nov; 10 Playwright tests)*
 - [x] Line-level CrossVul evaluation exists *(30 Nov; diffs computed locally — located 3.4% of pairs, 7.3x chance line precision)*
-- [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby
+- [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby *(30 Nov, held-out: PHP 0.045, Ruby 0.032, Python 0.014, JS 0.011)*
 - [x] Model scores in repository scans *(30 Nov; time-budgeted)*
 - [ ] Model trained and tested once for at least Go, Java, JS, PHP, Python,
       Ruby, with a dataset card and a ledger entry

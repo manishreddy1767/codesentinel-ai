@@ -5,6 +5,12 @@
 - CrossVul evaluation scores findings against the lines each fix changed
   (diff computed locally): the detectors locate the vulnerable line in 3.4%
   of 9,923 pairs, with line precision 7.3x chance. Baseline for Phase 2.
+- Sanitizer awareness: findings on lines that already escape, cast or quote
+  the value for the same weakness are dropped (rules and taint).
+- New rules from real fixes: PHP echo of a variable, Ruby ActiveRecord
+  interpolated conditions, jQuery .html(value), Django mark_safe(value).
+- CrossVul split into dev / held-out test by commit. Held-out: vulnerable
+  line located in 114 pairs (was 69), with the right CWE in 75 (was 32).
 
 ## v1.0.0 — 30 Nov 2026
 

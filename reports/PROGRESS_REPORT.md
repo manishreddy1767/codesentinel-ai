@@ -40,12 +40,12 @@ items are measured in **weeks**.
 
 | | |
 |---|---|
-| Commits | 108 in total, 65 in the 29–30 Nov sessions |
+| Commits | 117 in total, 74 in the 29–30 Nov sessions |
 | Languages analyzed | **13** |
 | Backend application code | 35 files, 7,322 lines |
 | ML pipeline code | 43 files, 8,678 lines |
 | Frontend | 9 pages, 10 JS modules |
-| Tests | **844 passing** plus 11 opt-in (1 real-checkpoint, 10 browser), 32 test files, 7,733 lines |
+| Tests | **884 passing** plus 11 opt-in (1 real-checkpoint, 10 browser), 32 test files, 7,733 lines |
 | Model training | 6 epochs, ~12.5 h on an RTX 3050 Laptop GPU, 0 crashes |
 | Test split evaluations | **1** (recorded in an append-only ledger) |
 
@@ -212,6 +212,12 @@ These are not missing features but limits of the finished parts.
 
 **Phase 1 (product work) is complete.** Scanning this repository with the new CLI also exposed two rule false positives (SQL keyword substrings; `model.eval()` read as `eval`); both are fixed and the baselines were re-measured — see `reports/FINAL_EVALUATION.md` §5.
 
+**Phase 2 started (30 Nov).** Line-level CrossVul scoring is in place, and a first pass of
+sanitizer-aware rules raised the held-out count of pairs where the vulnerable line is found from
+69 to 114 (right CWE: 32 to 75); fixes now remove findings more often than they add them
+(net +0.0138, PHP +0.0451). Remaining: more taint sources and sinks, and the other languages
+up to the 0.05 target. Details: `reports/CROSSVUL_EVALUATION.md` §4b–4c.
+
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
@@ -242,7 +248,7 @@ length-bias finding) is supported by what is built.
 ## 6. Recommended order
 
 1. **CLI → CI → pull-request scanning** (about 1.5 days). This makes the tool
-   usable outside the web page and protects the 844 tests on every change.
+   usable outside the web page and protects the 884 tests on every change.
    *(Done 30 Nov.)*
 2. **Deployment hardening and Docker** (about 1 day), if it will be hosted.
 3. **Length-bias fix and extra seeds**, if the model's numbers are going into a

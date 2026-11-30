@@ -13,7 +13,7 @@ Status vocabulary, used strictly. No other words are used.
 | **NOT IMPLEMENTED** | No code exists |
 | **NOT RUN** | Implemented, not executed |
 
-**Test suite: 844 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser); CI runs all of them on every push (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
+**Test suite: 884 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser); CI runs all of them on every push (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
 
 ---
 
@@ -42,6 +42,7 @@ Status vocabulary, used strictly. No other words are used.
 | 13 languages parse | VERIFIED | all report `parser_available: true`; live API run per language 30 Nov | — |
 | **Rules and taint** |
 | Rules engine | VERIFIED (on real data) | test split re-measured at `5bf1dc2` after two false-positive fixes: **F1 0.0625**, PR-AUC 0.0305 (was 0.1065 / 0.0378); per-language corpus (54 samples) | 1.41× chance only |
+| Real-fix check (CrossVul) | VERIFIED | 9,923 CVE-fix pairs, 11 languages; dev/test split by commit; line-level scoring; sanitizer-aware rules: held-out vulnerable line located 69 -> 114 pairs | file-level precision still at chance; ≥ 0.05 discrimination only near in PHP |
 | Taint engine | VERIFIED (on real data) | test split re-measured at `61aa9a2`: 4 flags / 25,911, **0 TPs**; parameterized-SQL false positive fixed 29 Nov | no measurable signal on PrimeVul |
 | Deduplication | IMPLEMENTED BUT NOT VERIFIED | `deduplication_service.py` | — |
 | Confidence scoring | IMPLEMENTED BUT NOT VERIFIED | `confidence_service.py` | not calibrated |
