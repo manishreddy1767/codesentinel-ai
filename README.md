@@ -1,5 +1,7 @@
 # codesentinel-ai
 
+[![tests](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml)
+
 Source-code vulnerability detection: a FastAPI service that parses 13
 languages with tree-sitter (C, C++, Java, JavaScript, TypeScript, Python, Go,
 Rust, C#, PHP, Ruby, Kotlin, Swift), builds a code property graph

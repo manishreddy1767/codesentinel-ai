@@ -1,0 +1,70 @@
+# Runs the test suite and a lint check on every push and pull request.
+#
+# No dataset, checkpoint or GPU is needed: the ML tests use tiny in-memory
+# models, and the one test that scores with the real checkpoint is opt-in
+# (CODESENTINEL_ML_E2E=1). Hugging Face is forced offline so a test can never
+# start a silent model download.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: pytest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      # The frontend renderer tests run render.js in Node.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install PyTorch (CPU)
+        run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Run tests
+        run: python -m pytest backend/tests -q
+
+  lint:
+    name: ruff (errors only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install ruff
+      # Syntax errors, undefined names and invalid comparisons. Style rules
+      # are not enforced yet (see reports/COMPLETION_GUIDE.md, phase 1.2).
+      - run: ruff check backend scripts conftest.py --select E9,F63,F7,F82 --output-format github
