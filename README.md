@@ -92,6 +92,24 @@ cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 80
 cd frontend && ../.venv/Scripts/python -m http.server 5500
 ```
 
+### Command line
+
+```bash
+pip install .                                    # provides the `codesentinel` command
+codesentinel scan src/                           # file, directory or .zip
+codesentinel scan . --format sarif -o results.sarif
+codesentinel scan . --fail-on high               # exit 1 if any HIGH or CRITICAL finding
+codesentinel scan app.zip --format markdown -o report.md
+codesentinel languages
+```
+
+Formats: `text` (default), `json`, `sarif` (2.1.0, for GitHub code scanning
+and other CI tools) and `markdown`. `--min-severity` hides lower findings from
+the report without changing the `--fail-on` gate. Vendored directories
+(`node_modules`, `vendor`, …), files over 1 MB and non-UTF-8 files are skipped
+and counted. Nothing is stored or executed. `--ml` adds CodeBERT scores for
+C/C++ when run from a source checkout with torch and a trained checkpoint.
+
 ### With Docker
 
 ```bash

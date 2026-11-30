@@ -200,7 +200,7 @@ These are not missing features but limits of the finished parts.
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
-| 1 | **CLI** | `codesentinel scan <path>`; JSON, SARIF and Markdown output; `--fail-on <severity>` exit codes; optional model scores; `pyproject.toml` packaging | ~0.5 day |
+| 1 | ~~CLI~~ | **DONE 30 Nov** — `codesentinel scan` (file / directory / zip; text, JSON, SARIF 2.1.0, Markdown; `--fail-on`, `--min-severity`); `pip install .`; checked in CI | — |
 | 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, Docker smoke test, errors-only lint; first run green | — |
 | 3 | **CD / pull-request scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook | ~0.5 day |
 | 4 | ~~Docker image~~ | **DONE 30 Nov** — one non-root container serving API + UI at `/ui/`, `docker compose up`, model optional | — |
@@ -209,7 +209,7 @@ These are not missing features but limits of the finished parts.
 | 7 | **Model scores in repository scans** | reuse the per-function scorer, with a time budget for large archives | ~2 hours |
 | 8 | **Browser end-to-end tests** | Playwright tests for the main pages | ~0.5 day |
 
-Remaining items 1, 3, 5 (rest), 7 and 8 together: **about 2–3 working days**.
+Remaining items 3, 5 (rest), 7 and 8 together: **about 1.5–2 working days**.
 
 ### 5.2 ML work
 

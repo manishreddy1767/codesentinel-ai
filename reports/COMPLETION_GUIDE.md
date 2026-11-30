@@ -290,7 +290,7 @@ were descoped.
 
 The project is complete when every box is ticked:
 
-- [ ] `codesentinel scan` installs with pip and prints SARIF
+- [x] `codesentinel scan` installs with pip and prints SARIF *(30 Nov; verified in CI)*
 - [x] CI runs the full test suite on every pull request, green *(30 Nov: Ubuntu + Windows + Docker + lint)*
 - [ ] PR-scanning workflow uploads to GitHub Code Scanning
 - [x] `docker compose up` serves the app *(30 Nov; verified in CI)*

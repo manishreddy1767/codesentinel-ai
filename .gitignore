@@ -54,3 +54,7 @@ data/PrimeVul/
 # and the checkpoints are far too large to commit.
 artifacts/
 *.jsonl.gz
+
+# Python packaging output
+build/
+*.egg-info/

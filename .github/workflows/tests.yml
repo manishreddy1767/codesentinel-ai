@@ -55,6 +55,30 @@ jobs:
       - name: Run tests
         run: python -m pytest backend/tests -q
 
+  cli:
+    name: codesentinel CLI (pip install + scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install the package
+        run: python -m pip install .
+      - name: Scan this repository's backend
+        run: |
+          codesentinel --version
+          codesentinel languages
+          codesentinel scan backend/app --format sarif -o results.sarif
+          python -c "import json; d=json.load(open('results.sarif')); assert d['version']=='2.1.0'; print(len(d['runs'][0]['results']), 'results')"
+      - name: Gate exits 1 on a known-vulnerable file
+        run: |
+          printf 'void f(char *s) { char b[8]; strcpy(b, s); }\n' > vuln.c
+          set +e
+          codesentinel scan vuln.c --fail-on high
+          test $? -eq 1
+
   docker:
     name: docker image (build + smoke test)
     runs-on: ubuntu-latest

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codesentinel-ai"
+version = "0.1.0"
+description = "Source-code vulnerability scanner: 13 languages, code property graphs, rule and taint analysis."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [{ name = "manishreddy1767" }]
+# The API service's runtime dependencies (backend/requirements-app.txt holds
+# the exact versions verified together; these are the compatible ranges).
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-multipart>=0.0.9",
+    "tree-sitter>=0.25,<0.27",
+    "tree-sitter-c>=0.23",
+    "tree-sitter-cpp>=0.23",
+    "tree-sitter-java>=0.23",
+    "tree-sitter-javascript>=0.23",
+    "tree-sitter-python>=0.23",
+    "tree-sitter-typescript>=0.23",
+    "tree-sitter-go>=0.23",
+    "tree-sitter-rust>=0.23",
+    "tree-sitter-c-sharp>=0.23",
+    "tree-sitter-php>=0.23",
+    "tree-sitter-ruby>=0.23",
+    "tree-sitter-kotlin>=1.0",
+    "tree-sitter-swift>=0.7",
+]
+
+[project.scripts]
+codesentinel = "app.cli:main"
+
+[project.urls]
+Repository = "https://github.com/manishreddy1767/codesentinel-ai"
+
+# The service is the `app` package under backend/. The ML pipeline
+# (backend/ml) is not packaged: model scores (--ml) need a source checkout.
+[tool.setuptools.package-dir]
+"" = "backend"
+
+[tool.setuptools.packages.find]
+where = ["backend"]
+include = ["app", "app.*"]
