@@ -33,12 +33,17 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.language_registry import EXTENSION_TO_LANGUAGE
 from app.config import settings
+import logging
+import time
+
 from app.services.analyzer import analyze_code
+from app.services.ml_service import ML_LANGUAGES, score_code
 from app.services.result_service import build_response
 from app.services.risk_service import calculate_security_risk
 from app.services.storage_service import get_store
 
 router = APIRouter(tags=["Analysis"])
+logger = logging.getLogger("codesentinel.repository")
 
 # Directories that hold third-party or generated code. Scanning them would
 # report other people's vulnerabilities as the user's and dominate the result.
@@ -101,6 +106,17 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     def skip(reason: str) -> None:
         skipped[reason] = skipped.get(reason, 0) + 1
 
+    # Model scores for C/C++ files, within a total time budget so a large
+    # archive cannot hold the request for minutes. Files left when the
+    # budget runs out are counted, not silently dropped.
+    ml_summary = {
+        "available": False, "reason": "no C/C++ files in the archive",
+        "files_scored": 0, "files_flagged": 0, "files_skipped_for_time": 0,
+        "budget_seconds": settings.ml_repository_seconds, "threshold": None,
+    }
+    ml_spent = 0.0
+    ml_broken = False
+
     with archive:
         for info in archive.infolist():
             if info.is_dir():
@@ -153,12 +169,35 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
             try:
                 result = build_response(analyze_code(code=code, language=language), path)
             except Exception as error:  # noqa: BLE001
+                logger.exception("analysis of %s failed", path)
                 files.append(
-                    {"path": path, "language": language, "error": str(error),
+                    {"path": path, "language": language,
+                     # Exception text can carry internals: shown only in debug.
+                     "error": str(error) if settings.debug else "analysis failed (see server log)",
                      "vulnerabilities": [], "security_risk": None,
                      "total_findings": 0}
                 )
                 continue
+
+            ml_prediction = None
+            if language in ML_LANGUAGES and not ml_broken:
+                if ml_spent >= settings.ml_repository_seconds:
+                    ml_summary["files_skipped_for_time"] += 1
+                else:
+                    started = time.perf_counter()
+                    ml_prediction = score_code(code, language)
+                    ml_spent += time.perf_counter() - started
+                    if ml_prediction["available"]:
+                        ml_summary.update(available=True, reason=None,
+                                          threshold=ml_prediction["threshold"])
+                        ml_summary["files_scored"] += 1
+                        ml_summary["files_flagged"] += bool(ml_prediction["flagged"])
+                    else:
+                        # Same reason for every file (no checkpoint, no torch):
+                        # stop asking, report it once.
+                        ml_broken = True
+                        ml_summary["reason"] = ml_prediction["reason"]
+                        ml_prediction = None
 
             for finding in result["vulnerabilities"]:
                 all_findings.append({**finding, "file": path})
@@ -171,6 +210,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                     "total_findings": result["vulnerability_summary"]["total"],
                     "vulnerabilities": result["vulnerabilities"],
                     "error": None,
+                    "ml_prediction": ml_prediction,
                 }
             )
 
@@ -211,6 +251,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
         "skipped": skipped,
         "truncated": truncated,
         "bytes_analyzed": total_bytes,
+        "ml_summary": ml_summary,
     }
 
     try:

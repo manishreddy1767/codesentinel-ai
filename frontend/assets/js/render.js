@@ -281,6 +281,17 @@ export function renderResult(container, result) {
           `skipped: ${skipped.map(([reason, n]) => `${reason} ${n}`).join(" · ")}`),
       );
     }
+    const mlSummary = result.ml_summary;
+    if (mlSummary) {
+      container.appendChild(
+        el("p", "font-body-md text-[12px] text-on-surface-variant mb-3",
+          mlSummary.available
+            ? `Model: ${mlSummary.files_scored} C/C++ file(s) scored, ${mlSummary.files_flagged} above threshold` +
+              (mlSummary.files_skipped_for_time ? `, ${mlSummary.files_skipped_for_time} not scored (time budget)` : "") +
+              ". Advisory only; the security score is from the rules."
+            : `Model scores: not available (${mlSummary.reason}).`),
+      );
+    }
     renderFileTable(container, result.files);
   }
 
@@ -382,7 +393,7 @@ export function renderFileTable(container, files) {
   const wrap = el("div", "overflow-x-auto rounded-xl border border-white/10 mb-4");
   const table = el("table", "w-full text-left font-body-md text-[13px]");
   const head = el("tr", "bg-white/5 text-on-surface-variant text-[11px] uppercase tracking-wider");
-  ["File", "Language", "Score", "Risk", "Findings"].forEach((h) =>
+  ["File", "Language", "Score", "Risk", "Findings", "Model"].forEach((h) =>
     head.appendChild(el("th", "px-3 py-2 font-medium", h)),
   );
   const thead = el("thead");
@@ -396,7 +407,7 @@ export function renderFileTable(container, files) {
     row.appendChild(el("td", "px-3 py-2 text-on-surface-variant", file.language));
     if (file.error) {
       const failed = el("td", "px-3 py-2 text-error", `analysis failed: ${file.error}`);
-      failed.colSpan = 3;
+      failed.colSpan = 4;
       row.appendChild(failed);
     } else {
       row.appendChild(el("td", "px-3 py-2 text-on-surface font-bold", file.security_risk.security_score));
@@ -404,6 +415,14 @@ export function renderFileTable(container, files) {
       risk.appendChild(severityBadge(file.security_risk.risk_level));
       row.appendChild(risk);
       row.appendChild(el("td", "px-3 py-2 text-on-surface", file.total_findings));
+      // Model column: max function score, highlighted when above threshold.
+      const ml = file.ml_prediction;
+      row.appendChild(
+        ml
+          ? el("td", `px-3 py-2 font-code-md ${ml.flagged ? "text-error font-bold" : "text-on-surface-variant"}`,
+            `${Number(ml.max_score).toFixed(3)}${ml.flagged ? " review" : ""}`)
+          : el("td", "px-3 py-2 text-on-surface-variant/50", "—"),
+      );
     }
     body.appendChild(row);
   });

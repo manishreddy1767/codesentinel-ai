@@ -1,0 +1,106 @@
+"""Model scores in repository (ZIP) scans: per-file results, summary, time budget."""
+
+import io
+import zipfile
+
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.main import app
+from app.services import ml_service
+from app.services.ml_service import LoadedModel, MLScorer
+
+client = TestClient(app)
+
+C_FILE = "void f(char *s) { char b[8]; strcpy(b, s); }\nint g(int a) { return a; }\n"
+
+
+def _zip(files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return {"file": ("repo.zip", buffer.getvalue(), "application/zip")}
+
+
+def _fake(score, calls=None):
+    def predict(sources):
+        if calls is not None:
+            calls.append(len(sources))
+        return [score] * len(sources)
+
+    return MLScorer(lambda: LoadedModel(predict, 0.5, None, {"model": "fake"}))
+
+
+def test_c_files_get_model_scores_and_a_summary():
+    ml_service.set_scorer(_fake(0.9))
+
+    body = client.post("/analyze/repository", files=_zip({
+        "src/a.c": C_FILE, "src/b.cpp": C_FILE, "tool.py": "print(1)\n",
+    })).json()
+
+    summary = body["ml_summary"]
+    assert summary["available"] is True
+    assert (summary["files_scored"], summary["files_flagged"]) == (2, 2)
+    by_path = {f["path"]: f for f in body["files"]}
+    assert by_path["src/a.c"]["ml_prediction"]["flagged"] is True
+    assert by_path["tool.py"]["ml_prediction"] is None  # model is C/C++ only
+
+
+def test_model_never_changes_the_rule_based_risk():
+    results = []
+    for score in (0.0, 1.0):
+        ml_service.set_scorer(_fake(score))
+        results.append(client.post("/analyze/repository", files=_zip({"a.c": C_FILE})).json())
+
+    assert results[0]["security_risk"] == results[1]["security_risk"]
+    assert results[0]["ml_summary"]["files_flagged"] == 0
+    assert results[1]["ml_summary"]["files_flagged"] == 1
+
+
+def test_time_budget_skips_remaining_files(monkeypatch):
+    calls = []
+    ml_service.set_scorer(_fake(0.1, calls))
+    monkeypatch.setattr(settings, "ml_repository_seconds", 0.0)
+
+    body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE, "b.c": C_FILE})).json()
+
+    assert calls == []
+    assert body["ml_summary"]["files_skipped_for_time"] == 2
+    assert body["ml_summary"]["files_scored"] == 0
+
+
+def test_unavailable_model_is_reported_once_and_not_retried():
+    attempts = []
+
+    def loader():
+        attempts.append(1)
+        raise ml_service.ModelUnavailable("checkpoint missing")
+
+    ml_service.set_scorer(MLScorer(loader))
+
+    body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE, "b.c": C_FILE, "c.c": C_FILE})).json()
+
+    assert body["ml_summary"]["available"] is False
+    assert body["ml_summary"]["reason"] == "checkpoint missing"
+    assert len(attempts) == 1
+    assert all(f["ml_prediction"] is None for f in body["files"])
+
+
+def test_archive_without_c_files_says_so():
+    body = client.post("/analyze/repository", files=_zip({"app.py": "eval(input())\n"})).json()
+
+    assert body["ml_summary"]["available"] is False
+    assert "no C/C++" in body["ml_summary"]["reason"]
+
+
+def test_per_file_failures_do_not_leak_internals(monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("C:/secret/path")
+
+    monkeypatch.setattr("app.api.analyze_repository.analyze_code", boom)
+    monkeypatch.setattr(settings, "debug", False)
+
+    body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE})).json()
+
+    assert body["files"][0]["error"] == "analysis failed (see server log)"

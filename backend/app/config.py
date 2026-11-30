@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     ml_device: str = "cpu"
     ml_max_functions: int = 50
     ml_batch_size: int = 4
+    # Total seconds a repository scan may spend on model scores.
+    ml_repository_seconds: float = 60.0
 
     model_config = SettingsConfigDict(
         env_file=".env",
