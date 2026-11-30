@@ -180,6 +180,7 @@ SAFE = [
     ("java", "SHA-256", 'class A { void f() throws Exception { MessageDigest.getInstance("SHA-256"); } }'),
     # Words that are not SQL: these used to be reported as SQL injection.
     ("python", "dict.update with +", "entry.update(count=n + 1)\n"),
+    ("python", "method named eval", "model.eval()\ncursor.exec(query)\n"),
     ("python", "variable named *_from", "total = start_from + offset\n"),
     ("javascript", "Selected in a template", "label.textContent = `Selected ${name}` + suffix;\n"),
     ("go", "English 'from' in a string", 'package main\nfunc h(s string) {\n\tlog.Printf("resumable from epoch " + s)\n}\n'),
