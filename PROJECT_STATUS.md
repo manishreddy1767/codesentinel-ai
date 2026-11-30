@@ -6,8 +6,9 @@
 >
 > **Application: complete and tested.** Persistence (SQLite), all planned
 > endpoints plus stats/report/delete, repository (ZIP) analysis, every
-> frontend page wired to real data, language-aware CFG/DFG for all five
-> languages, and per-language detector fixes. **489 tests pass, 1 skipped**
+> frontend page wired to real data, CFG/DFG and detectors for **13
+> languages** (TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin and Swift added
+> 30 Nov). **785 tests pass, 1 skipped**
 > (the skipped one scores with the real checkpoint, opt-in).
 >
 > **Model: trained and served.** Data rebuilt from `data/raw` (reproduced the
@@ -58,8 +59,8 @@ checkpointing with verified resume is the mitigation.
 | 1 | Project inspection | **VERIFIED** | This document, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md` |
 | 2 | Architecture | **VERIFIED** | Structure documented in ARCHITECTURE.md; end-to-end API + frontend run live on 29 Nov |
 | 3 | Backend API | **VERIFIED** | All endpoints incl. `/analyze/repository` (ZIP, zip-bomb/traversal safe), `/analysis/{id}`, `/analyses`, stats, report, delete; SQLite store; 59 API tests + live HTTP run |
-| 4 | AST / CFG / DFG / CPG | **VERIFIED** | CFG+DFG rewritten language-aware after measurement showed Java/JS CFG empty and Python DFG ~empty; 154 per-construct tests across 5 languages; linking made linear (109 KB: 140 s -> 1.6 s) |
-| 5 | Rules engine | **VERIFIED** | Per-language corpus (35 vulnerable / 19 safe samples, all 5 languages); gaps closed (CWE-502, CWE-79, named weak crypto); PrimeVul baseline re-measured at `61aa9a2`, unchanged |
+| 4 | AST / CFG / DFG / CPG | **VERIFIED** | CFG+DFG rewritten language-aware after measurement showed Java/JS CFG empty and Python DFG ~empty; 13 languages since 30 Nov; 346 per-construct tests; linking made linear (109 KB: 140 s -> 1.6 s) |
+| 5 | Rules engine | **VERIFIED** | Per-language corpus (87 vulnerable / 45 safe samples, all 13 languages); gaps closed (CWE-502, CWE-79, named weak crypto); PrimeVul baseline re-measured at `61aa9a2`, unchanged |
 | 6 | Taint analysis | **VERIFIED** | Unit tests + corpus; parameterized-SQL false positive fixed (string masking, argument-aware sinks) |
 | 7 | Dataset + leakage control | **VERIFIED** | PrimeVul downloaded, checksummed, read-only; 7-dimension audit; leakage found and removed |
 | 8 | ML preprocessing | **VERIFIED** | 174,432 train / 25,430 valid / 25,911 test chunked; truncation quantified |
@@ -75,7 +76,7 @@ checkpointing with verified resume is the mitigation.
 | 18 | Explainability | **PARTIAL** | Findings carry severity, confidence, location, remediation; no model-side attribution |
 | 19 | Frontend | **VERIFIED** | Every page backed by the API: dashboard, analyze, results/details (`?id=`), history (filters, pagination, delete), reports (Markdown/JSON), repository upload. Navigation fixed (all links were `#`); fake sign-in form removed; import/link guards in tests |
 | 20 | Documentation | **VERIFIED** | `reports/` holds the dataset card, experiment protocol, reproducibility, research contribution and audit; README documents setup, API and coverage |
-| 21 | Testing | **VERIFIED** | **489 passing, 1 skipped**, CPU-only; the skipped real-checkpoint test passes with `CODESENTINEL_ML_E2E=1` |
+| 21 | Testing | **VERIFIED** | **785 passing, 1 skipped**, CPU-only; the skipped real-checkpoint test passes with `CODESENTINEL_ML_E2E=1` |
 | 22 | Git + security | **VERIFIED** | No datasets, checkpoints or secrets tracked; `.gitignore` covers `data/`, `artifacts/`, `*.pt` |
 | 23 | Completion audit | **VERIFIED** | `reports/COMPLETION_AUDIT.md` final, 29 Nov |
 

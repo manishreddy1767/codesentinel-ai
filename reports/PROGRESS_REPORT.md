@@ -26,22 +26,26 @@ Headline result on the PrimeVul test split: **CodeBERT F1 0.2332, PR-AUC
 0.1632**, against **0.1065 / 0.0378 for the rule engine**, and 0.2086 F1 for
 CodeBERT in the PrimeVul paper.
 
-**Still left:** a command-line tool, CI/CD, support for more programming
-languages, deployment hardening, and the research items that were never built
-(GraphCodeBERT, GATv2). §5 lists them with estimates. Taken together, the
-product-facing items (CLI, CI/CD, hardening, 8 more languages for analysis)
-come to roughly **4–6 working days**; the ML items for new languages and the
-research items are measured in **weeks**.
+**Update, 30 Nov 2026:** analysis for eight more languages — TypeScript, Go,
+Rust, C#, PHP, Ruby, Kotlin and Swift — is done (item 6 in §5), so the analyzer
+now covers 13 languages.
+
+**Still left:** a command-line tool, CI/CD, deployment hardening, and the
+research items that were never built (GraphCodeBERT, GATv2). §5 lists them
+with estimates. Taken together, the remaining product-facing items come to
+roughly **2–4 working days**; the ML items for new languages and the research
+items are measured in **weeks**.
 
 ### By the numbers
 
 | | |
 |---|---|
-| Commits | 82 in total, 39 in the 29–30 Nov sessions |
-| Backend application code | 30 files, 5,586 lines |
+| Commits | 90 in total, 47 in the 29–30 Nov sessions |
+| Languages analyzed | **13** |
+| Backend application code | 32 files, 6,672 lines |
 | ML pipeline code | 43 files, 8,678 lines |
-| Frontend | 9 pages, 10 JS modules (1,396 lines) |
-| Tests | **489 passing** + 1 opt-in, 20 test files, 5,808 lines |
+| Frontend | 9 pages, 10 JS modules |
+| Tests | **785 passing** + 1 opt-in, 24 test files, 6,830 lines |
 | Model training | 6 epochs, ~12.5 h on an RTX 3050 Laptop GPU, 0 crashes |
 | Test split evaluations | **1** (recorded in an append-only ledger) |
 
@@ -71,16 +75,17 @@ research items are measured in **weeks**.
   `stored: false`); if the model is unavailable, the rest of the analysis is
   unaffected.
 
-### 2.2 Code analysis — complete for 5 languages
+### 2.2 Code analysis — complete for 13 languages
 
-C, C++, Java, JavaScript and Python are parsed with tree-sitter and turned into
-a code property graph:
+C, C++, Java, JavaScript, TypeScript, Python, Go, Rust, C#, PHP, Ruby, Kotlin
+and Swift are parsed with tree-sitter and turned into a code property graph.
+The last eight were added on 30 Nov 2026:
 
 | Component | State | Tests |
 |---|---|---|
-| AST | verified against tree-sitter in all 5 languages | in CPG tests |
-| Control-flow graph | rewritten to be language-aware (Java and JS used to be empty) | 70 |
-| Data-flow graph | rewritten (call arguments, Python and parameters used to be missing) | 57 |
+| AST | verified against tree-sitter; every CFG/DFG sample parses without errors in all 13 | in CPG, CFG, DFG tests |
+| Control-flow graph | language-aware over all 13 grammars, with positional fallbacks where a grammar has no field names | 199 |
+| Data-flow graph | 13 languages, incl. PHP `$x`, Go receivers, Kotlin/Swift positional parts | 120 |
 | Code property graph | linking made linear: a 109 KB file went from 140 s to 1.6 s, output identical | 27 |
 
 Covered constructs: if/else/elif, while, do-while, C-style and range for
@@ -91,8 +96,10 @@ plain/compound/destructuring assignment, and module-level code.
 
 - **Rules engine:** command injection, SQL injection, code eval, unsafe
   deserialization, DOM XSS, buffer overflow, format string, weak crypto,
-  hardcoded secrets. A 54-sample per-language corpus (35 vulnerable, 19 safe)
-  guards against regressions and false positives.
+  hardcoded secrets — plus, for the eight added languages, file inclusion,
+  TLS verification off, unsafe Rust and Go format strings. A 132-sample
+  corpus (87 vulnerable, 45 safe) covering all 13 languages guards against
+  regressions and false positives.
 - **Taint engine:** source-to-sink flows with string-literal masking and
   argument-aware sinks (fixed a parameterized-SQL false positive).
 - **Measured on PrimeVul test (C/C++):** rules F1 0.1065; taint flags 4 of
@@ -194,15 +201,15 @@ These are not missing features but limits of the finished parts.
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 1 | **CLI** | `codesentinel scan <path>`; JSON, SARIF and Markdown output; `--fail-on <severity>` exit codes; optional model scores; `pyproject.toml` packaging | ~0.5 day |
-| 2 | **CI** | GitHub Actions: run the 489 tests and linting on every push and pull request (CPU only, no dataset needed) | ~2 hours |
+| 2 | **CI** | GitHub Actions: run the 785 tests and linting on every push and pull request (CPU only, no dataset needed) | ~2 hours |
 | 3 | **CD / pull-request scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook | ~0.5 day |
 | 4 | **Docker image** | API + frontend in one image, model optional | ~2 hours |
 | 5 | **Deployment hardening** | `debug` off by default, production CORS, request rate limiting, optional API key | ~0.5 day |
-| 6 | **More languages — analysis** | per language (Go, PHP, Ruby, C#, TypeScript, Rust, Kotlin, Swift): grammar, CFG/DFG mapping, rules, taint, tests | ~2–4 hours each; ~2 days for 8 |
+| 6 | ~~More languages — analysis~~ | **DONE 30 Nov** — TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin, Swift: grammars, CFG/DFG, rules, taint, 296 new tests | — |
 | 7 | **Model scores in repository scans** | reuse the per-function scorer, with a time budget for large archives | ~2 hours |
 | 8 | **Browser end-to-end tests** | Playwright tests for the main pages | ~0.5 day |
 
-Items 1–8 together: **about 4–6 working days**.
+Remaining items 1–5, 7 and 8 together: **about 2–4 working days**.
 
 ### 5.2 ML work
 
@@ -234,13 +241,11 @@ length-bias finding) is supported by what is built.
 ## 6. Recommended order
 
 1. **CLI → CI → pull-request scanning** (about 1.5 days). This makes the tool
-   usable outside the web page and protects the 489 tests on every change.
+   usable outside the web page and protects the 785 tests on every change.
 2. **Deployment hardening and Docker** (about 1 day), if it will be hosted.
-3. **More languages for analysis** (about 2 days for 8), starting with
-   TypeScript, which reuses the JavaScript work.
-4. **Length-bias fix and extra seeds**, if the model's numbers are going into a
+3. **Length-bias fix and extra seeds**, if the model's numbers are going into a
    paper.
-5. Research items only if the original graph-model contribution is still the
+4. Research items only if the original graph-model contribution is still the
    goal.
 
 ---

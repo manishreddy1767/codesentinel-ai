@@ -1,7 +1,8 @@
 # codesentinel-ai
 
-Source-code vulnerability detection: a FastAPI service that parses C, C++,
-Java, JavaScript and Python with tree-sitter, builds a code property graph
+Source-code vulnerability detection: a FastAPI service that parses 13
+languages with tree-sitter (C, C++, Java, JavaScript, TypeScript, Python, Go,
+Rust, C#, PHP, Ruby, Kotlin, Swift), builds a code property graph
 (AST + CFG + DFG), runs rule-based and taint analysis, scores C/C++ functions
 with a CodeBERT classifier trained on PrimeVul, stores results, and serves a
 static web frontend.
@@ -11,13 +12,13 @@ static web frontend.
 | Area | State |
 |---|---|
 | Backend API — analyze snippet / file / ZIP repository, history, stats, reports, delete, health | complete, tested |
-| AST, CFG, DFG, code property graph — C, C++, Java, JavaScript, Python | complete, tested per language |
-| Rule and taint detectors — 5 languages | complete; measured on real data for C/C++ |
+| AST, CFG, DFG, code property graph — 13 languages | complete, tested per construct per language |
+| Rule and taint detectors — 13 languages | complete; corpus-tested per language, measured on real data for C/C++ |
 | Frontend — dashboard, analyze, results, details, history, reports, repository | complete, every page on the live API |
 | CodeBERT model — trained 6 epochs, test split evaluated once | complete (results below) |
 | Model scores in the API, results page and reports | complete (C/C++, advisory) |
-| Tests | **489 passing**, 1 opt-in |
-| CLI, CI/CD, more languages | not started — see [Roadmap](#roadmap) |
+| Tests | **785 passing**, 1 opt-in |
+| CLI, CI/CD | not started — see [Roadmap](#roadmap) |
 
 ## Results
 
@@ -101,20 +102,42 @@ stored — only findings and a SHA-256 of the input.
 | GET | `/analysis/{id}/report` | download as Markdown (`format=markdown`) or JSON |
 | DELETE | `/analysis/{id}` | delete a stored analysis |
 
+## Supported languages
+
+| Language | Extensions | Typical findings |
+|---|---|---|
+| C, C++ | `.c .h .cpp .cc .cxx .hpp .hh` | unsafe copies, format strings, command injection, weak crypto |
+| Java | `.java` | `Runtime.exec`, SQL concatenation, `ObjectInputStream`, weak crypto |
+| JavaScript, TypeScript | `.js .mjs .cjs .ts .tsx .mts .cts` | `eval`, `innerHTML`, `child_process`, SQL templates |
+| Python | `.py` | `eval`, `os.system`, `shell=True`, SQL formatting, pickle/yaml |
+| Go | `.go` | `exec.Command`, SQL via `Sprintf`, `template.HTML`, `fmt.Printf(var)`, TLS verify off |
+| Rust | `.rs` | shell `Command`, SQL via `format!`, `unsafe`, `transmute` |
+| C# | `.cs` | `Process.Start`, `SqlCommand` concatenation/interpolation, `BinaryFormatter`, `Html.Raw`, XXE |
+| PHP | `.php` | `system`/`shell_exec`, `mysqli_query` with `$_GET`, `eval`, `unserialize`, dynamic `include`, echoed superglobals |
+| Ruby | `.rb` | `system`/backticks with `#{}`, `find_by_sql`, `eval`, `Marshal.load`, `html_safe` |
+| Kotlin | `.kt .kts` | `Runtime.exec`, `rawQuery` templates, `ObjectInputStream`, `addJavascriptInterface` |
+| Swift | `.swift` | `Process`, `sqlite3_exec` interpolation, `NSKeyedUnarchiver`, `Insecure.MD5` |
+
+Every language also gets hardcoded-secret and weak-crypto checks. The
+language list lives in one place, `backend/app/language_registry.py`; rules
+for the eight languages added on 30 Nov are in
+`backend/app/services/language_rules.py`.
+
 ## Static analysis coverage
 
-CFG and DFG construction covers all five languages: if/else/elif, while,
-do-while, C-style and range for loops, break/continue, return, throw/raise,
-try/catch/finally, parameters, declarations, plain/compound/destructuring
-assignment, and module-level script code. Known limits — `switch` as one
+CFG and DFG construction covers all thirteen languages: if/else/elif/elsif,
+while/until, do-while/repeat-while, C-style and range for loops (including
+Go's three `for` forms and Rust `loop`), break/continue/next, return,
+throw/raise/panic, try/catch/rescue/finally/ensure (and Swift `do`/`catch`,
+`guard`), parameters, declarations, plain/compound/destructuring assignment,
+and module-level script code. Known limits — `switch`/`match`/`when` as one
 node, flow-insensitive DFG across branches — are documented at the top of
 `backend/app/services/cfg_service.py` and `dfg_service.py`.
 
 Detectors cover, per language, the classes listed in
-`backend/tests/test_language_corpus.py` (command injection, SQL injection,
-code eval, unsafe deserialization, DOM XSS, buffer overflow, format string,
-weak crypto, hardcoded secrets). That file is a regression corpus, not a
-benchmark; measured real-data results are in `reports/FINAL_EVALUATION.md`.
+`backend/tests/test_language_corpus.py`. That file is a regression corpus,
+not a benchmark; measured real-data results (C/C++ only — PrimeVul has no
+other languages) are in `reports/FINAL_EVALUATION.md`.
 
 ## Model scores in the API
 
@@ -157,7 +180,7 @@ and gives every test its own throwaway analysis database):
 
 No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
 one test that scores with the real checkpoint runs only with
-`CODESENTINEL_ML_E2E=1`. 489 tests pass on a CPU-only install.
+`CODESENTINEL_ML_E2E=1`. 785 tests pass on a CPU-only install.
 
 ## Documentation
 
@@ -183,7 +206,6 @@ work so far.
 | **CLI** | `codesentinel scan <path>` with JSON / SARIF / Markdown output, `--fail-on <severity>` exit codes, optional model scores; `pyproject.toml` packaging | ~0.5 day |
 | **CI** | GitHub Actions running the test suite and linting on every push and pull request (CPU only) | ~2 hours |
 | **CD / PR scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook; optional Docker image | ~0.5–1 day |
-| **More languages — analysis** | per language (Go, PHP, Ruby, C#, TypeScript, Rust, Kotlin…): grammar, CFG/DFG mapping, rules, taint, tests | ~2–4 hours each |
 | **More languages — model** | a labelled dataset per language (PrimeVul is C/C++ only), leakage audit, training (~12 h GPU each), evaluation | ~1–2 weeks for 3–4 languages |
 
 Also not implemented: GraphCodeBERT and GATv2 graph models, multi-seed training

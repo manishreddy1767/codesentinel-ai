@@ -13,7 +13,7 @@ Status vocabulary, used strictly. No other words are used.
 | **NOT IMPLEMENTED** | No code exists |
 | **NOT RUN** | Implemented, not executed |
 
-**Test suite: 489 passing, 1 skipped** (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
+**Test suite: 785 passing, 1 skipped** (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
 
 ---
 
@@ -24,7 +24,7 @@ Status vocabulary, used strictly. No other words are used.
 | **Backend** |
 | FastAPI service | VERIFIED | `main.py`, live server tested | — |
 | `GET /health` | VERIFIED | version, storage, per-parser and ML-model checks; `degraded` when storage or a parser fails | — |
-| `GET /supported-languages` | VERIFIED | 5 languages, parser availability probed | — |
+| `GET /supported-languages` | VERIFIED | 13 languages from one registry, parser availability probed | — |
 | `POST /analyze` | VERIFIED | live HTTP run 29 Nov; result persisted; C/C++ functions scored by the real checkpoint (11.5 s cold, 0.27 s warm, CPU) | ML score is advisory and length-biased |
 | `POST /analyze/file` | VERIFIED | 7 tests incl. traversal, binary, oversize | no archive support |
 | `POST /analyze/repository` | VERIFIED | 16 tests incl. zip bomb, traversal, symlinks, vendored dirs, limits; live run | ZIP only; no git clone |
@@ -34,12 +34,12 @@ Status vocabulary, used strictly. No other words are used.
 | Malformed source handling | VERIFIED | returns 200, not 500 | — |
 | No arbitrary code execution | VERIFIED | uploads parsed, never executed | — |
 | **Static analysis** |
-| AST extraction | VERIFIED | tree shape checked against tree-sitter; CPG tests in all 5 languages | — |
-| CFG construction | VERIFIED | rewritten language-aware (Java/JS were empty); 70 per-construct tests across 5 languages | `switch` opaque; no goto/labelled break; documented in module |
-| DFG construction | VERIFIED | rewritten (call arguments, Python, parameters were missing); 57 tests across 5 languages | intraprocedural; flow-insensitive across branches |
+| AST extraction | VERIFIED | tree shape checked against tree-sitter; CPG tests in all 5 original languages; CFG/DFG tests parse all 13 | — |
+| CFG construction | VERIFIED | language-aware over 13 grammars, positional fallbacks where fields are missing; 199 per-construct tests | `switch` opaque; no goto/labelled break; documented in module |
+| DFG construction | VERIFIED | 13 languages (PHP `$x`, Swift identifiers, Go receivers, Kotlin positional parts); 120 tests | intraprocedural; flow-insensitive across branches |
 | Code property graph | VERIFIED | 27 integrity tests; linking made linear (109 KB: 140 s to 1.6 s), output verified identical | — |
 | Security-aware graph | IMPLEMENTED BUT NOT VERIFIED | `cpg_vulnerability_service.py` | links findings only; never a model input |
-| 5 languages parse | VERIFIED | all report `parser_available: true` | — |
+| 13 languages parse | VERIFIED | all report `parser_available: true`; live API run per language 30 Nov | — |
 | **Rules and taint** |
 | Rules engine | VERIFIED (on real data) | test split re-measured at `61aa9a2`: **F1 0.1065**, PR-AUC 0.0378 (identical to `4038aea`); per-language corpus (54 samples) | 1.41× chance only |
 | Taint engine | VERIFIED (on real data) | test split re-measured at `61aa9a2`: 4 flags / 25,911, **0 TPs**; parameterized-SQL false positive fixed 29 Nov | no measurable signal on PrimeVul |
@@ -99,7 +99,7 @@ Status vocabulary, used strictly. No other words are used.
 | 3 | Supported languages tested? | **YES (corpus), PARTIAL (scale)** — graphs and detectors tested per language; C/C++ is still the only language measured on a real dataset. |
 | 4 | Rules engine tested? | **YES** — unit tests plus a full-test-split measurement (F1 0.1065). |
 | 5 | Taint analysis tested? | **YES** — and the honest result is that it finds nothing on PrimeVul (0 TPs in 25,911). |
-| 6 | AST/CFG/DFG tested? | **YES** — 154 per-construct tests across all 5 languages; writing them exposed and fixed empty Java/JS CFGs and a near-empty Python DFG. |
+| 6 | AST/CFG/DFG tested? | **YES** — 319 per-construct tests across all 13 languages; writing them exposed and fixed empty Java/JS CFGs and a near-empty Python DFG. |
 | 7 | Security-aware graph implemented? | **PARTIAL** — built and used to attach findings to nodes; never used as a model input, so its value is unmeasured. |
 | 8 | GraphCodeBERT implemented and tested? | **NO** — CodeBERT is used. Reason: GraphCodeBERT needs token-aligned data-flow inputs this pipeline does not produce; loading its weights without them would be the label without the mechanism. |
 | 9 | GATv2 implemented and tested? | **NO** — not implemented. `backend/ml/graphs/` is empty; `torch_geometric` is not installed. |
