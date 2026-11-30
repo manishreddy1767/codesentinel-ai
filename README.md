@@ -22,7 +22,7 @@ static web frontend.
 | Command line (`codesentinel scan`, SARIF), GitHub Action, pre-commit hook | complete, checked in CI |
 | CI (Ubuntu + Windows, Docker, CLI, browser tests, lint) · Docker image | complete, green |
 | Security: debug off, optional API key, rate limit, CORS without credentials | complete, tested |
-| Tests | **884 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser) |
+| Tests | **899 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser) |
 
 ## Results
 
@@ -280,7 +280,7 @@ and gives every test its own throwaway analysis database):
 
 No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
 one test that scores with the real checkpoint runs only with
-`CODESENTINEL_ML_E2E=1`. 884 tests pass on a CPU-only install. Browser tests
+`CODESENTINEL_ML_E2E=1`. 899 tests pass on a CPU-only install. Browser tests
 (Playwright) run with `CODESENTINEL_E2E=1`; see `backend/tests/e2e/`.
 
 ## Documentation

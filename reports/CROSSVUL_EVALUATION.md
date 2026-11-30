@@ -178,6 +178,26 @@ dev), the others are at 0.01–0.03.
 
 PrimeVul (C/C++) re-measured after the change: unchanged (rules F1 0.0625).
 
+**Step 3 — taint coverage.** The taint engine had no XSS sinks and no
+coverage in JavaScript, Java, Go or C#. Framework sources (Laravel,
+CodeIgniter, Flask, Django, Tornado, Spring, browser `location`/`document`,
+jQuery `.val()`) and XSS sinks (PHP `echo`/`print`, `innerHTML =`,
+`res.send`, `.html()`, `HttpResponse`, `Markup`, `getWriter().print`,
+`fmt.Fprintf(w, …)`) were added. Held-out test split, scored once:
+
+| Taint engine alone | Before | After |
+|---|---|---|
+| Pairs with a finding on a changed line | 12 | **20** |
+| …with the pair's own CWE | 9 | **16** |
+| Line precision / chance | 3.4× | **6.3×** |
+
+The combined detectors stay at 114 located pairs (line precision 8.3× chance):
+the rules already flag most of those lines, and taint now adds the
+source-to-sink evidence behind them. Taint stays thin in JavaScript, Python
+and Java for a structural reason: input usually enters in one file (a
+controller) and reaches the page in another (a template), and this engine
+follows data within one file only.
+
 ## 5. What would improve it
 
 - **Diff-aware scoring:** done — §4b.

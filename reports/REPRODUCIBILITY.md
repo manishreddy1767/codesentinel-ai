@@ -221,7 +221,7 @@ written to `data/checkpoints/supervisor_summary.json`.
 ## 7. Tests and services
 
 ```bash
-python -m pytest backend/tests/ -q          # 884 passing (30 Nov 2026)
+python -m pytest backend/tests/ -q          # 899 passing (30 Nov 2026)
 CODESENTINEL_ML_E2E=1 python -m pytest backend/tests/test_ml_service.py -k real_checkpoint
 # browser tests: pip install playwright; playwright install chromium
 CODESENTINEL_E2E=1 python -m pytest backend/tests/e2e -q     # 10 passing

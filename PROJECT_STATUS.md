@@ -8,7 +8,7 @@
 > endpoints plus stats/report/delete, repository (ZIP) analysis, every
 > frontend page wired to real data, CFG/DFG and detectors for **13
 > languages** (TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin and Swift added
-> 30 Nov). **884 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser).
+> 30 Nov). **899 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser).
 >
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
@@ -80,7 +80,7 @@ checkpointing with verified resume is the mitigation.
 | 18 | Explainability | **PARTIAL** | Findings carry severity, confidence, location, remediation; no model-side attribution |
 | 19 | Frontend | **VERIFIED** | Every page backed by the API: dashboard, analyze, results/details (`?id=`), history (filters, pagination, delete), reports (Markdown/JSON), repository upload. Navigation fixed (all links were `#`); fake sign-in form removed; import/link guards in tests |
 | 20 | Documentation | **VERIFIED** | `reports/` holds the dataset card, experiment protocol, reproducibility, research contribution and audit; README documents setup, API and coverage |
-| 21 | Testing | **VERIFIED** | **884 passing**, CPU-only, plus 11 opt-in (1 real-checkpoint, 10 browser); all run in CI (GitHub Actions) on every push |
+| 21 | Testing | **VERIFIED** | **899 passing**, CPU-only, plus 11 opt-in (1 real-checkpoint, 10 browser); all run in CI (GitHub Actions) on every push |
 | 22 | Git + security | **VERIFIED** | No datasets, checkpoints or secrets tracked; debug off by default, generic 500s, optional API key, per-IP rate limit, CORS without credentials |
 | 24 | CLI + CI/CD | **VERIFIED** | `codesentinel` CLI (pip-installable), GitHub Action + Code Scanning upload, pre-commit hook, Docker image; CI green on all 7 jobs |
 | 23 | Completion audit | **VERIFIED** | `reports/COMPLETION_AUDIT.md`, updated 30 Nov |

@@ -11,6 +11,10 @@
   interpolated conditions, jQuery .html(value), Django mark_safe(value).
 - CrossVul split into dev / held-out test by commit. Held-out: vulnerable
   line located in 114 pairs (was 69), with the right CWE in 75 (was 32).
+- Taint: framework sources (Laravel, CodeIgniter, Flask, Django, Tornado,
+  Spring, browser location/document) and XSS sinks for PHP, JavaScript,
+  Python, Java, Go and Ruby. Held-out: taint locates the vulnerable line in
+  20 pairs (was 12).
 
 ## v1.0.0 — 30 Nov 2026
 

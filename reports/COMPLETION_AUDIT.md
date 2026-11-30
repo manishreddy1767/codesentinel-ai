@@ -13,7 +13,7 @@ Status vocabulary, used strictly. No other words are used.
 | **NOT IMPLEMENTED** | No code exists |
 | **NOT RUN** | Implemented, not executed |
 
-**Test suite: 884 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser); CI runs all of them on every push (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
+**Test suite: 899 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser); CI runs all of them on every push (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
 
 ---
 

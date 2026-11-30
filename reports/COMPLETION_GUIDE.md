@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Guide to Completing the Project
 
-**Date:** 30 Nov 2026 · **State of `main`:** 117 commits, 884 tests passing · **Phase 1 done**
+**Date:** 30 Nov 2026 · **State of `main`:** 119 commits, 899 tests passing · **Phase 1 done**
 **Written for:** whoever finishes the project — the owner, a teammate, or a reviewer checking what "complete" means here
 
 This guide lists every remaining piece of work, in the order it should be
@@ -198,7 +198,11 @@ yet met outside PHP. Details: `reports/CROSSVUL_EVALUATION.md` §4c.*
 zero for PHP, JavaScript, Python and Ruby (target ≥ 0.05), with no corpus
 regressions.
 
-### 2.3 Taint coverage per language (~1–2 days)
+### 2.3 Taint coverage per language (~1–2 days) — FIRST PASS DONE 30 Nov
+
+*Held-out: taint locates the vulnerable line in 20 pairs (was 12), line
+precision 6.3× chance (was 3.4×). Cross-file flows (controller → template)
+remain out of reach of a single-file engine.*
 
 The taint engine flags 2.5% of CrossVul files. Add framework sources and
 sinks where CrossVul's CWE mix is concentrated: PHP (XSS, SQL), JavaScript
