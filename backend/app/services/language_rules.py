@@ -109,6 +109,12 @@ LANGUAGE_RULES: dict[str, list[dict]] = {
         _rule("echo superglobal", r"\b(echo|print)\b[^;]*\$_(GET|POST|REQUEST|COOKIE)\b", "HIGH", "CWE-79",
               _XSS_TITLE, "Request data is written to the page without encoding.",
               "Wrap output in htmlspecialchars($x, ENT_QUOTES)."),
+        # The commonest PHP XSS fix in CrossVul wraps an echoed variable in
+        # htmlspecialchars/esc_html; lines already wrapped are dropped by the
+        # sanitizer check. $this->... and constants are not request data.
+        _rule("echo variable", r"(?:\becho\b|\bprint\b|<\?=)(?=[^;]*\$(?!this\b)[A-Za-z_])", "MEDIUM", "CWE-79",
+              _XSS_TITLE, "A variable is written to the page without HTML encoding.",
+              "Encode output: htmlspecialchars($x, ENT_QUOTES, 'UTF-8') or your template's escaping."),
     ],
     "ruby": [
         _rule("eval", r"\b(eval|instance_eval|class_eval|module_eval)\b\s*[\(\"'`]?", "CRITICAL", "CWE-95",
@@ -128,6 +134,14 @@ LANGUAGE_RULES: dict[str, list[dict]] = {
               "Use JSON, or YAML.safe_load with permitted classes."),
         _rule("html_safe", r"\.html_safe\b|\braw\s*\(", "MEDIUM", "CWE-79", _XSS_TITLE,
               "html_safe / raw() mark a string as already escaped.", _XSS_FIX),
+        # ActiveRecord with an interpolated condition string; the fix is the
+        # hash or placeholder form: where(name: x) / where("name = ?", x).
+        _rule("ActiveRecord interpolation",
+              r"\.(where|order|group|having|joins|select|pluck|find_by_sql|exists\?|update_all|delete_all)"
+              r"\s*\(\s*\"[^\"]*#\{",
+              "HIGH", "CWE-89", _SQL_TITLE,
+              "A SQL fragment is built with string interpolation.",
+              "Use the hash form where(name: x) or placeholders where(\"name = ?\", x)."),
     ],
     "kotlin": [
         _rule("Runtime.exec", r"\bRuntime(\.getRuntime\(\))?\.exec\s*\(", "HIGH", "CWE-78", _CMD_TITLE,

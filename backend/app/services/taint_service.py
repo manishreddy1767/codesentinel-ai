@@ -1,6 +1,7 @@
 import re
 
 from app.services.language_rules import INTERPOLATION, TAINT_PROFILES
+from app.services.sanitizers import is_sanitized
 
 # =========================================================
 # COMMON SANITIZERS
@@ -1184,6 +1185,10 @@ def detect_taint_flows(
                 call_arguments = call_arguments[index:index + 1]
 
             arguments = ", ".join(call_arguments)
+
+            # system(escapeshellarg($c)), query(intval($id)), ...
+            if is_sanitized(details["cwe"], arguments):
+                continue
 
             tainted_variable = None
 
