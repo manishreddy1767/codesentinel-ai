@@ -201,15 +201,15 @@ These are not missing features but limits of the finished parts.
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 1 | **CLI** | `codesentinel scan <path>`; JSON, SARIF and Markdown output; `--fail-on <severity>` exit codes; optional model scores; `pyproject.toml` packaging | ~0.5 day |
-| 2 | **CI** | GitHub Actions: run the 785 tests and linting on every push and pull request (CPU only, no dataset needed) | ~2 hours |
+| 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, Docker smoke test, errors-only lint; first run green | — |
 | 3 | **CD / pull-request scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook | ~0.5 day |
-| 4 | **Docker image** | API + frontend in one image, model optional | ~2 hours |
-| 5 | **Deployment hardening** | `debug` off by default, production CORS, request rate limiting, optional API key | ~0.5 day |
+| 4 | ~~Docker image~~ | **DONE 30 Nov** — one non-root container serving API + UI at `/ui/`, `docker compose up`, model optional | — |
+| 5 | **Deployment hardening** | ~~`debug` off by default~~ **done 30 Nov** (generic 500s with error ids); still: production CORS, request rate limiting, optional API key | ~0.5 day |
 | 6 | ~~More languages — analysis~~ | **DONE 30 Nov** — TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin, Swift: grammars, CFG/DFG, rules, taint, 296 new tests | — |
 | 7 | **Model scores in repository scans** | reuse the per-function scorer, with a time budget for large archives | ~2 hours |
 | 8 | **Browser end-to-end tests** | Playwright tests for the main pages | ~0.5 day |
 
-Remaining items 1–5, 7 and 8 together: **about 2–4 working days**.
+Remaining items 1, 3, 5 (rest), 7 and 8 together: **about 2–3 working days**.
 
 ### 5.2 ML work
 

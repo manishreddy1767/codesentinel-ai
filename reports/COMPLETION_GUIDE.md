@@ -291,10 +291,10 @@ were descoped.
 The project is complete when every box is ticked:
 
 - [ ] `codesentinel scan` installs with pip and prints SARIF
-- [ ] CI runs the full test suite on every pull request, green
+- [x] CI runs the full test suite on every pull request, green *(30 Nov: Ubuntu + Windows + Docker + lint)*
 - [ ] PR-scanning workflow uploads to GitHub Code Scanning
-- [ ] `docker compose up` serves the app
-- [ ] Debug off, API key and rate limit available, documented
+- [x] `docker compose up` serves the app *(30 Nov; verified in CI)*
+- [ ] Debug off *(done 30 Nov)*, API key and rate limit available, documented
 - [ ] Browser e2e tests pass in CI
 - [ ] Line-level CrossVul evaluation exists
 - [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby
