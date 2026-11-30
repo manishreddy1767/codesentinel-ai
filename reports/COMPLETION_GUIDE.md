@@ -292,13 +292,13 @@ The project is complete when every box is ticked:
 
 - [x] `codesentinel scan` installs with pip and prints SARIF *(30 Nov; verified in CI)*
 - [x] CI runs the full test suite on every pull request, green *(30 Nov: Ubuntu + Windows + Docker + lint)*
-- [ ] PR-scanning workflow uploads to GitHub Code Scanning
+- [x] PR-scanning workflow uploads to GitHub Code Scanning *(30 Nov; action.yml + pre-commit hook)*
 - [x] `docker compose up` serves the app *(30 Nov; verified in CI)*
-- [ ] Debug off *(done 30 Nov)*, API key and rate limit available, documented
-- [ ] Browser e2e tests pass in CI
+- [x] Debug off, API key and rate limit available, documented *(30 Nov)*
+- [x] Browser e2e tests pass in CI *(30 Nov; 10 Playwright tests)*
 - [ ] Line-level CrossVul evaluation exists
 - [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby
-- [ ] Model scores in repository scans
+- [x] Model scores in repository scans *(30 Nov; time-budgeted)*
 - [ ] Model trained and tested once for at least Go, Java, JS, PHP, Python,
       Ruby, with a dataset card and a ledger entry
 - [ ] Length bias reduced (non-zero recall below 360 characters)

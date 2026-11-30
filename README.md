@@ -30,12 +30,13 @@ threshold frozen on validation:
 | Detector | Precision | Recall | **F1** | **PR-AUC** |
 |---|---|---|---|---|
 | **CodeBERT (this project)** | 0.1739 | 0.3540 | **0.2332** | **0.1632** |
-| Rules engine | 0.1213 | 0.0950 | 0.1065 | 0.0378 |
+| Rules engine | 0.1132 | 0.0432 | 0.0625 | 0.0305 |
 | Taint engine | 0.0000 | 0.0000 | 0.0000 | 0.0268 |
 | CodeBERT, PrimeVul paper (Ding et al.) | — | — | 0.2086 | — |
 | Chance (always positive) | 0.0268 | 1.0000 | 0.0522 | 0.0268 |
 
-- The model more than doubles the rules engine's F1 and reaches 6.1× chance
+- The model's F1 is more than 3× the rules engine's (rules re-measured
+  after two false-positive fixes on 30 Nov) and reaches 6.1× chance
   PR-AUC; it is at or slightly above the published CodeBERT result.
 - About **one alert in six is a real vulnerability** (246 found, 1,169 false
   alarms, 449 missed).
@@ -47,7 +48,7 @@ threshold frozen on validation:
 Full results, protocol and error analysis: [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md).
 
 **Rule and taint detectors on real CVE fixes (CrossVul).** On 9,923
-before/after pairs in 11 languages, precision is 0.496 and PR-AUC 0.499
+before/after pairs in 11 languages, precision is 0.499 and PR-AUC 0.500
 against a 0.50 chance rate: the detectors fire on risky APIs, but those APIs
 are still present after the typical one-line fix. Details and next steps:
 [reports/CROSSVUL_EVALUATION.md](reports/CROSSVUL_EVALUATION.md); the plan to

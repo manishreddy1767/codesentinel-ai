@@ -136,9 +136,9 @@ function), identical metric code:
 
 | # | Approach | Status |
 |---|---|---|
-| 1 | rules_only | **measured** — F1 0.1065, PR-AUC 0.0378 |
+| 1 | rules_only | **measured** — F1 0.0625, PR-AUC 0.0305 (re-measured 30 Nov; first 0.1065 / 0.0378) |
 | 2 | taint_only | **measured** — F1 0.0000, PR-AUC 0.0268 (4 flags, 0 TPs) |
-| 3 | rules_taint | **measured** — F1 0.1065, PR-AUC 0.0377 |
+| 3 | rules_taint | **measured** — F1 0.0624, PR-AUC 0.0305 (first 0.1065 / 0.0377) |
 | 4 | ML-only | pending training |
 | 5 | ML ∪ rules / ML ∩ rules / ML+rules blended | pending |
 | 6 | ML + taint | pending |

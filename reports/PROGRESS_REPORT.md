@@ -23,7 +23,7 @@ The project has **two halves, and both are finished at the level planned**:
    once, and the model served by the application.
 
 Headline result on the PrimeVul test split: **CodeBERT F1 0.2332, PR-AUC
-0.1632**, against **0.1065 / 0.0378 for the rule engine**, and 0.2086 F1 for
+0.1632**, against **0.0625 / 0.0305 for the rule engine** (re-measured 30 Nov), and 0.2086 F1 for
 CodeBERT in the PrimeVul paper.
 
 **Update, 30 Nov 2026:** analysis for eight more languages — TypeScript, Go,
@@ -102,7 +102,8 @@ plain/compound/destructuring assignment, and module-level code.
   regressions and false positives.
 - **Taint engine:** source-to-sink flows with string-literal masking and
   argument-aware sinks (fixed a parameterized-SQL false positive).
-- **Measured on PrimeVul test (C/C++):** rules F1 0.1065; taint flags 4 of
+- **Measured on PrimeVul test (C/C++):** rules F1 0.0625 (0.1065 before two
+  false-positive fixes on 30 Nov); taint flags 4 of
   25,911 functions with 0 true positives, because its rules target injection
   while PrimeVul is mostly memory-safety bugs.
 
@@ -155,10 +156,10 @@ PrimeVul test split: 25,911 functions, 695 vulnerable (2.68%).
 | Detector | Precision | Recall | F1 | PR-AUC |
 |---|---|---|---|---|
 | **CodeBERT (this project)** | 0.1739 | 0.3540 | **0.2332** | **0.1632** |
-| Rules engine | 0.1213 | 0.0950 | 0.1065 | 0.0378 |
+| Rules engine | 0.1132 | 0.0432 | 0.0625 | 0.0305 |
 | Taint engine | 0.0000 | 0.0000 | 0.0000 | 0.0268 |
-| Model OR rules | 0.1498 | 0.3914 | 0.2166 | — |
-| Model AND rules | 0.2797 | 0.0576 | 0.0955 | — |
+| Model OR rules | 0.1587 | 0.3683 | 0.2218 | — |
+| Model AND rules | 0.2985 | 0.0288 | 0.0525 | — |
 | CodeBERT, PrimeVul paper | — | — | 0.2086 | — |
 
 What this means in practice:
@@ -202,14 +203,14 @@ These are not missing features but limits of the finished parts.
 |---|---|---|---|
 | 1 | ~~CLI~~ | **DONE 30 Nov** — `codesentinel scan` (file / directory / zip; text, JSON, SARIF 2.1.0, Markdown; `--fail-on`, `--min-severity`); `pip install .`; checked in CI | — |
 | 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, Docker smoke test, errors-only lint; first run green | — |
-| 3 | **CD / pull-request scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook | ~0.5 day |
+| 3 | ~~CD / pull-request scanning~~ | **DONE 30 Nov** — `action.yml` (composite), self-scan workflow uploading SARIF to Code Scanning, pre-commit hook, `--exclude` and `codesentinel: ignore` | — |
 | 4 | ~~Docker image~~ | **DONE 30 Nov** — one non-root container serving API + UI at `/ui/`, `docker compose up`, model optional | — |
-| 5 | **Deployment hardening** | ~~`debug` off by default~~ **done 30 Nov** (generic 500s with error ids); still: production CORS, request rate limiting, optional API key | ~0.5 day |
+| 5 | ~~Deployment hardening~~ | **DONE 30 Nov** — debug off with generic 500s, optional `API_KEY`, per-IP rate limit, CORS without credentials, settings-page connection panel | — |
 | 6 | ~~More languages — analysis~~ | **DONE 30 Nov** — TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin, Swift: grammars, CFG/DFG, rules, taint, 296 new tests | — |
-| 7 | **Model scores in repository scans** | reuse the per-function scorer, with a time budget for large archives | ~2 hours |
-| 8 | **Browser end-to-end tests** | Playwright tests for the main pages | ~0.5 day |
+| 7 | ~~Model scores in repository scans~~ | **DONE 30 Nov** — per-file scores under `ML_REPOSITORY_SECONDS`, summary and Model column | — |
+| 8 | ~~Browser end-to-end tests~~ | **DONE 30 Nov** — 10 Playwright tests over every page, run in CI (Chromium) | — |
 
-Remaining items 3, 5 (rest), 7 and 8 together: **about 1.5–2 working days**.
+**Phase 1 (product work) is complete.** Scanning this repository with the new CLI also exposed two rule false positives (SQL keyword substrings; `model.eval()` read as `eval`); both are fixed and the baselines were re-measured — see `reports/FINAL_EVALUATION.md` §5.
 
 ### 5.2 ML work
 

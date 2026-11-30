@@ -196,8 +196,9 @@ contribution is the concrete demonstration on this dataset, not the insight.
 
 ### 5.4 Measured baselines most papers omit
 
-`rules_only` on the full test split: **F1 0.1065**, PR-AUC 0.0378 against a
-0.0268 chance baseline — only **1.41× chance**. `taint_only` flags 4 of 25,911
+`rules_only` on the full test split: **F1 0.0625**, PR-AUC 0.0305 against a
+0.0268 chance baseline — only **1.14× chance** (1.41× before two
+false-positive fixes on 30 Nov removed signal that came from function length). `taint_only` flags 4 of 25,911
 functions and catches **zero** true positives.
 
 Publishing the non-ML baseline on the same split is uncommon and makes any ML
@@ -209,9 +210,9 @@ improvement interpretable rather than free-floating.
 
 | Claim | Status |
 |---|---|
-| The ML model outperforms `rules_only` | **MEASURED, holds** — test F1 0.2332 vs 0.1065; PR-AUC 0.1632 vs 0.0378 |
+| The ML model outperforms `rules_only` | **MEASURED, holds** — test F1 0.2332 vs 0.0625; PR-AUC 0.1632 vs 0.0305 |
 | Threshold and calibration chosen on validation transfer to test | **MEASURED, holds** — val F1 0.2603 → test 0.2332; test ECE 0.0092 |
-| Hybrid ML+rules fusion improves over either alone | **MEASURED, does not hold for F1** — OR 0.2166, AND 0.0955; agreement is the most precise alert class (0.2797) |
+| Hybrid ML+rules fusion improves over either alone | **MEASURED, does not hold for F1** — OR 0.2218, AND 0.0525; agreement is the most precise alert class (0.2797) |
 | The model is at the published level on PrimeVul | **MEASURED** — F1 0.2332 vs CodeBERT 0.2086 (Ding et al.); protocols differ |
 | The model detects vulnerabilities independent of function size | **MEASURED, does not hold** — recall 0 below 360 chars, 0.57 in the longest decile |
 | Any GATv2 or graph-model result | Not implemented |

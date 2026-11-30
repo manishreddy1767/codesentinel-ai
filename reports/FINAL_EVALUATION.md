@@ -19,13 +19,14 @@ the threshold frozen on validation:
 | | Precision | Recall | **F1** | **PR-AUC** | MCC | ROC-AUC |
 |---|---|---|---|---|---|---|
 | **CodeBERT (this project)** | 0.1739 | 0.3540 | **0.2332** | **0.1632** | 0.2187 | 0.8348 |
-| rules_only baseline | 0.1213 | 0.0950 | 0.1065 | 0.0378 | — | — |
+| rules_only baseline | 0.1132 | 0.0432 | 0.0625 | 0.0305 | — | — |
 | taint_only baseline | 0.0000 | 0.0000 | 0.0000 | 0.0268 | — | — |
 | always-positive | 0.0268 | 1.0000 | 0.0522 | 0.0268 | 0 | 0.5 |
 | CodeBERT, PrimeVul paper (Ding et al., Table V) | — | — | 0.2086 | — | — | — |
 
-- The model **more than doubles the rules engine's F1** (0.2332 vs 0.1065) and
-  its PR-AUC is **6.09× chance** against the rules engine's 1.41×.
+- The model's F1 is **more than 3× the rules engine's** (0.2332 vs 0.0625) and
+  its PR-AUC is **6.09× chance** against the rules engine's 1.14×
+  (rules re-measured after two rule false positives fixed on 30 Nov (the SQL rule matched keyword substrings such as `update(` and `from`; the Python `eval`/`exec` rule matched method calls like `model.eval()`); see §5).
 - It is **+2.5 F1 points above the published CodeBERT result** on the same
   benchmark (20.86), and above every model in the paper's table, including
   7B-parameter decoders (§6). The protocols are not identical (§6), so this is
@@ -148,31 +149,36 @@ P 0.1966 · R 0.3848 · F1 0.2603.
 | Variant | Precision | Recall | F1 | PR-AUC | TP | FP | FN |
 |---|---|---|---|---|---|---|---|
 | **ml_only** | 0.1739 | 0.3540 | **0.2332** | **0.1632** | 246 | 1,169 | 449 |
-| rules_only | 0.1213 | 0.0950 | 0.1065 | 0.0378 | 66 | 478 | 629 |
-| ml OR rules | 0.1498 | **0.3914** | 0.2166 | — | 272 | 1,544 | 423 |
-| ml AND rules | **0.2797** | 0.0576 | 0.0955 | — | 40 | 103 | 655 |
-| ml + rules (score) | 0.1498 | 0.3914 | 0.2166 | 0.1636 | 272 | 1,544 | 423 |
+| rules_only | 0.1132 | 0.0432 | 0.0625 | 0.0305 | 30 | 235 | 665 |
+| ml OR rules | 0.1587 | **0.3683** | 0.2218 | — | 256 | 1,357 | 439 |
+| ml AND rules | **0.2985** | 0.0288 | 0.0525 | — | 20 | 47 | 675 |
+| ml + rules (score) | 0.1587 | 0.3683 | 0.2218 | 0.1612 | 256 | 1,357 | 439 |
 | taint_only | 0.0000 | 0.0000 | 0.0000 | 0.0268 | 0 | 4 | 695 |
 | ml OR taint | 0.1734 | 0.3540 | 0.2327 | — | 246 | 1,173 | 449 |
-| rules_taint | 0.1211 | 0.0950 | 0.1065 | 0.0377 | 66 | 479 | 629 |
+| rules_taint | 0.1128 | 0.0432 | 0.0624 | 0.0305 | 30 | 236 | 665 |
 
 (PR-AUC for OR/AND rows is over a 0/1 score and is not a ranking measure.)
 
-- **No hybrid beats the model alone on F1.** OR-ing in the rules finds 26 more
-  vulnerabilities at the cost of 375 more false alarms.
+- **No hybrid beats the model alone on F1.** OR-ing in the rules finds 10 more
+  vulnerabilities at the cost of 188 more false alarms.
 - **Agreement is the most precise signal available:** when both the model and
-  the rules flag a function, it is vulnerable 28.0% of the time (40 of 143),
-  against 16.2% for model-only and 6.5% for rules-only alerts. That is a useful
-  triage order, not a better detector — it covers only 5.8% of the
+  the rules flag a function, it is vulnerable 29.9% of the time (20 of 67),
+  against 16.8% for model-only and 5.1% for rules-only alerts. That is a useful
+  triage order, not a better detector — it covers only 2.9% of the
   vulnerabilities.
 - **Taint adds nothing on PrimeVul:** 4 flags, 0 true positives (§10).
 - **Calibration ablation:** raw and calibrated scores give identical PR-AUC,
   ROC-AUC and confusion counts (Platt is monotone); Brier improves 0.0360 →
   0.0246. Calibration buys probability quality, not detection.
 
-Baselines were re-measured at commit `61aa9a2` and are identical to the
-September measurement, so the rule changes made since then did not alter C/C++
-behaviour on this dataset. All three baselines ran with 0 analyzer errors.
+**Revision, 30 Nov:** baselines re-measured at commit `5bf1dc2` after two rule false positives fixed on 30 Nov (the SQL rule matched keyword substrings such as `update(` and `from`; the Python `eval`/`exec` rule matched method calls like `model.eval()`).
+`rules_only` fell from F1 0.1065 / PR-AUC 0.0378 (1.41× chance) to F1 0.0625 /
+PR-AUC 0.0305 (1.14× chance). The faulty SQL rule fired more often in long
+functions, which are more often vulnerable — so part of the earlier rules
+"signal" was the same length effect the model shows (§7), not detection.
+The model's numbers are unchanged: the hybrids above are recomputed from the
+saved predictions, and the test split was not scored again (ledger: 1 entry).
+All three baselines ran with 0 analyzer errors.
 
 ---
 

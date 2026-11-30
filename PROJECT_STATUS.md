@@ -19,7 +19,7 @@
 >
 > **Test split: scored exactly once** (ledger: 1 entry), with a threshold and
 > Platt calibration frozen on validation: **F1 0.2332, PR-AUC 0.1632** (6.09x
-> chance), precision 0.1739, recall 0.3540 — against rules F1 0.1065 and the
+> chance), precision 0.1739, recall 0.3540 — against rules F1 0.0625 and the
 > published CodeBERT F1 0.2086 on PrimeVul. Main limitation found: a strong
 > **length bias** (recall 0 on functions under 360 characters). Full results:
 > `reports/FINAL_EVALUATION.md`.
@@ -67,7 +67,7 @@ checkpointing with verified resume is the mitigation.
 | 9 | ML baseline | **VERIFIED** | CodeBERT (**not** GraphCodeBERT). 6 epochs, 0 crashes, best val PR-AUC 0.1801 (epoch 5); served by the API |
 | 10 | GATv2 | **NOT IMPLEMENTED** | `backend/ml/graphs/` and `backend/ml/embeddings/` contain only empty `__init__.py` |
 | 11 | Security-aware graph | **PARTIAL** | `cpg_vulnerability_service.py` (124 lines) links findings to CPG nodes; no ablation |
-| 12 | Hybrid detection | **VERIFIED** | ML OR rules F1 0.2166, ML AND rules precision 0.2797; none beats ML alone on F1 |
+| 12 | Hybrid detection | **VERIFIED** | ML OR rules F1 0.2218, ML AND rules precision 0.2985; none beats ML alone on F1 |
 | 13 | Training + memory tooling | **VERIFIED** | Overfit test, memory probe, checkpoint/resume all verified on real data |
 | 14 | Hyperparameter tuning | **VERIFIED** | 4 Optuna trials on real data; best config selected |
 | 15 | Threshold + calibration | **VERIFIED** | Final checkpoint, validation only: threshold 0.0600, Platt adopted, isotonic rejected by the ranking guard |
@@ -94,7 +94,7 @@ Real PrimeVul results obtained so far (no synthetic numbers in this section):
 | Chunking | 298,192 train chunks, mean 1.71/function |
 | Truncation | 2.57% of functions, but **22.5% of all tokens**; **vulnerable truncate 19.24% vs benign 2.43% (train), 20.86% vs 2.40% (test)** |
 | Class imbalance | 30.43:1 measured on the cleaned training split; training used `pos_weight` 10.0 on the 10:1 undersampled set |
-| Rules-only baseline (full test) | P 0.1213 · R 0.0950 · **F1 0.1065** · PR-AUC 0.0378 (chance 0.0268) |
+| Rules-only baseline (full test) | P 0.1132 · R 0.0432 · **F1 0.0625** · PR-AUC 0.0305 (chance 0.0268); 0.1065 / 0.0378 before the 30 Nov false-positive fixes |
 | Taint-only baseline (full test) | Flags 4 / 25,911 functions, **zero** true positives — no signal |
 | Best tuned config | lr **1.827e-05**, dropout 0.480, wd 0.0732, warmup 0.090 → **val PR-AUC 0.1387** |
 | Throughput | 10.5 functions/s at batch 8 + gradient checkpointing (2.5 GB peak) |

@@ -1,6 +1,6 @@
 # Real-data evaluation of the rule and taint detectors — CrossVul
 
-**Date:** 30 Nov 2026 · **Commit:** `ddb49d6` · **Status:** MEASURED
+**Date:** 30 Nov 2026 · **Commit:** `5bf1dc2` (re-measured; first run `ddb49d6`) · **Status:** MEASURED
 
 > Every number here comes from `artifacts/reports/crossvul_eval.json` and
 > `artifacts/logs/crossvul_eval.log`, produced by
@@ -33,47 +33,53 @@ pair's own CWE (*fix CWE*)?
 
 | Language | Pairs | Precision | Recall | F1 | PR-AUC | bad>good | good>bad | fix CWE |
 |---|---|---|---|---|---|---|---|---|
-| C | 4,408 | 0.493 | 0.320 | 0.388 | 0.498 | 6 | 45 | 0 |
-| PHP | 2,249 | 0.495 | 0.552 | 0.522 | 0.497 | 15 | 39 | 20 |
-| JavaScript | 740 | 0.503 | 0.443 | 0.471 | 0.501 | 15 | 11 | 7 |
-| Java | 604 | 0.493 | 0.164 | 0.246 | 0.498 | 3 | 6 | 2 |
-| Python | 577 | 0.512 | 0.345 | 0.412 | 0.505 | 16 | 7 | 4 |
-| Ruby | 489 | 0.504 | 0.438 | 0.468 | 0.500 | 9 | 6 | 3 |
-| C++ | 484 | 0.479 | 0.256 | 0.334 | 0.495 | 0 | 11 | 0 |
-| Go | 194 | 0.500 | 0.284 | 0.362 | 0.502 | 3 | 3 | 0 |
-| C# | 107 | 0.458 | 0.206 | 0.284 | 0.498 | 1 | 5 | 0 |
-| TypeScript | 52 | 0.500 | 0.135 | 0.212 | 0.506 | 0 | 0 | 0 |
-| Rust | 19 | 0.500 | 0.421 | 0.457 | 0.500 | 0 | 0 | 0 |
-| **All** | **9,923** | **0.496** | **0.374** | **0.426** | **0.499** | **68** | **133** | **36** |
+| C | 4,408 | 0.493 | 0.200 | 0.284 | 0.498 | 6 | 31 | 0 |
+| PHP | 2,249 | 0.498 | 0.437 | 0.466 | 0.500 | 24 | 31 | 20 |
+| JavaScript | 740 | 0.510 | 0.201 | 0.289 | 0.502 | 13 | 7 | 7 |
+| Java | 604 | 0.500 | 0.028 | 0.053 | 0.500 | 2 | 2 | 2 |
+| Python | 577 | 0.551 | 0.151 | 0.237 | 0.510 | 17 | 1 | 4 |
+| Ruby | 489 | 0.508 | 0.256 | 0.340 | 0.502 | 6 | 2 | 1 |
+| C++ | 484 | 0.489 | 0.140 | 0.218 | 0.498 | 0 | 3 | 0 |
+| Go | 194 | 0.512 | 0.222 | 0.309 | 0.503 | 4 | 2 | 0 |
+| C# | 107 | 0.500 | 0.084 | 0.144 | 0.503 | 0 | 0 | 0 |
+| TypeScript | 52 | 0.600 | 0.058 | 0.105 | 0.506 | 1 | 0 | 0 |
+| Rust | 19 | 0.500 | 0.263 | 0.345 | 0.500 | 0 | 0 | 0 |
+| **All** | **9,923** | **0.499** | **0.239** | **0.323** | **0.500** | **73** | **79** | **34** |
 
-(`rules_taint` shown; `rules` alone is within 0.01 everywhere. `taint` alone
+(`rules_taint` shown; `rules` alone is within 0.02 everywhere. `taint` alone
 flags 2.5% of files, precision 0.507.)
 
 ## 3. What this means
 
 **The detectors do not tell a vulnerable file from its fixed version.**
 Precision and PR-AUC sit at chance in every language. Across all pairs the
-detectors flag the fixed version alone *more* often (133) than the vulnerable
-version alone (68), and a fix removes a finding of its own CWE in **36 of
-9,923 pairs (0.36%)**.
+detectors flag the fixed version alone about as often (79) as the vulnerable
+version alone (73), and a fix removes a finding of its own CWE in **34 of
+9,923 pairs (0.34%)**.
 
-This is not the same as "they find nothing". Recall reaches 0.55 in PHP and
-0.44 in JavaScript and Ruby: the rules fire on dangerous APIs (`echo $_GET`,
+This is not the same as "they find nothing". Recall reaches 0.44 in PHP and
+0.26 in Ruby: the rules fire on dangerous APIs (`echo $_GET`,
 `innerHTML`, `system`, SQL strings) in a large share of these files. But the
 same APIs are still there after the fix, because a fix usually changes one
 line — adds an escape call, a bounds check, a parameter — and leaves the
 surrounding risky code in place. A whole-file, line-pattern detector cannot
 see that difference.
 
-Where it can, it sometimes does: in PHP, 303 vulnerable files carry a finding
+Where it can, it sometimes does: in PHP, 250 vulnerable files carry a finding
 of the right CWE (mostly XSS and SQL injection), and in 20 of those the fix
 removed it.
 
-**Compared with PrimeVul** (C/C++, function level): there the rules reached
-PR-AUC 0.0378 against a 0.0268 chance rate — 1.41× chance. That measured
+**Compared with PrimeVul** (C/C++, function level): there the rules reach
+PR-AUC 0.0305 against a 0.0268 chance rate — 1.14× chance (1.41× before the
+rule fixes below). That measured
 whether risky APIs occur more in vulnerable *functions* than in unrelated
 benign ones, which is a weaker test. CrossVul's paired design asks the harder
 question, and the answer is no better than chance.
+
+**Revision, 30 Nov.** The first run (commit `ddb49d6`) gave precision 0.496,
+recall 0.374, F1 0.426, PR-AUC 0.499 overall. It was re-run after two rule false positives fixed on 30 Nov (the SQL rule matched keyword substrings such as `update(` and `from`; the Python `eval`/`exec` rule matched method calls like `model.eval()`).
+Recall fell, because those false positives fired on both versions of a file;
+precision and PR-AUC stayed at chance, so the conclusion is unchanged.
 
 ## 4. Caveats
 

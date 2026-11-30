@@ -41,7 +41,7 @@ Status vocabulary, used strictly. No other words are used.
 | Security-aware graph | IMPLEMENTED BUT NOT VERIFIED | `cpg_vulnerability_service.py` | links findings only; never a model input |
 | 13 languages parse | VERIFIED | all report `parser_available: true`; live API run per language 30 Nov | — |
 | **Rules and taint** |
-| Rules engine | VERIFIED (on real data) | test split re-measured at `61aa9a2`: **F1 0.1065**, PR-AUC 0.0378 (identical to `4038aea`); per-language corpus (54 samples) | 1.41× chance only |
+| Rules engine | VERIFIED (on real data) | test split re-measured at `5bf1dc2` after two false-positive fixes: **F1 0.0625**, PR-AUC 0.0305 (was 0.1065 / 0.0378); per-language corpus (54 samples) | 1.41× chance only |
 | Taint engine | VERIFIED (on real data) | test split re-measured at `61aa9a2`: 4 flags / 25,911, **0 TPs**; parameterized-SQL false positive fixed 29 Nov | no measurable signal on PrimeVul |
 | Deduplication | IMPLEMENTED BUT NOT VERIFIED | `deduplication_service.py` | — |
 | Confidence scoring | IMPLEMENTED BUT NOT VERIFIED | `confidence_service.py` | not calibrated |
@@ -72,7 +72,7 @@ Status vocabulary, used strictly. No other words are used.
 | Explainability (static) | IMPLEMENTED BUT NOT VERIFIED | severity, confidence, line, CWE, remediation, CPG links | not evaluated for usefulness |
 | **Hybrid** |
 | Rules + taint fusion | VERIFIED | `rules_taint` baseline measured | indistinguishable from rules alone |
-| ML + rules fusion | VERIFIED | OR: F1 0.2166 (R 0.3914); AND: precision 0.2797; no hybrid beats ML alone on F1 | — |
+| ML + rules fusion | VERIFIED | OR: F1 0.2218 (R 0.3683); AND: precision 0.2985; no hybrid beats ML alone on F1 | — |
 | ML model in the API | VERIFIED | `ml_service.py`; per-function scores in `/analyze`, `/analyze/file`, results page and report; 37 tests + real-checkpoint E2E | advisory only; C/C++ only; not in repository scans |
 | **Frontend** |
 | Pages render | VERIFIED | 8 pages | — |
@@ -97,7 +97,7 @@ Status vocabulary, used strictly. No other words are used.
 | 1 | Backend fully functional? | **YES** — all planned endpoints plus list/stats/report/delete, with persistence. |
 | 2 | Frontend integrated? | **YES** — every page reads from or writes to the live API; no sample data anywhere. |
 | 3 | Supported languages tested? | **YES (corpus), PARTIAL (scale)** — graphs and detectors tested per language; C/C++ is still the only language measured on a real dataset. |
-| 4 | Rules engine tested? | **YES** — unit tests plus a full-test-split measurement (F1 0.1065). |
+| 4 | Rules engine tested? | **YES** — unit tests plus full-test-split measurements (F1 0.0625 after 30 Nov fixes) and CrossVul (chance level). |
 | 5 | Taint analysis tested? | **YES** — and the honest result is that it finds nothing on PrimeVul (0 TPs in 25,911). |
 | 6 | AST/CFG/DFG tested? | **YES** — 319 per-construct tests across all 13 languages; writing them exposed and fixed empty Java/JS CFGs and a near-empty Python DFG. |
 | 7 | Security-aware graph implemented? | **PARTIAL** — built and used to attach findings to nodes; never used as a model input, so its value is unmeasured. |
@@ -108,7 +108,7 @@ Status vocabulary, used strictly. No other words are used.
 | 12 | Threshold optimisation completed? | **YES** — on validation, on the final checkpoint, frozen before test was read. |
 | 13 | Calibration completed? | **YES** — Platt adopted; test ECE 0.0092 confirms it transfers. |
 | 14 | Test split evaluated correctly? | **YES** — scored once (ledger: 1 entry) with a validation-frozen policy; F1 0.2332 vs published CodeBERT 0.2086. |
-| 15 | Baselines compared fairly? | **YES** — same 25,911 functions, same labels; model F1 0.2332 vs rules 0.1065 vs taint 0.0000. |
+| 15 | Baselines compared fairly? | **YES** — same 25,911 functions, same labels; model F1 0.2332 vs rules 0.0625 vs taint 0.0000. |
 | 16 | Ablations completed? | **PARTIAL** — calibration ablation, hybrids, truncation/length/project error analysis and overlap sensitivity done. Graph ablations impossible without a graph model; chunking/pooling ablations not run. |
 | 17 | Distribution shift considered? | **YES** — measured and documented: train is CWE-119/20/264 (linux/Chrome/qemu), test is CWE-617 (vim/gpac/tensorflow). |
 | 18 | Explainability available? | **PARTIAL** — static evidence (line, CWE, severity, confidence, remediation, CPG links) is returned and rendered. No model-side attribution. |
