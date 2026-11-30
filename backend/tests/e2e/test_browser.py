@@ -218,6 +218,7 @@ def test_settings_connection_panel_tests_the_server(server, page):
     page.click("#cs-connection-form button[type=submit]")
 
     sync_api.expect(page.locator("#cs-connection-status")).to_contain_text("Connected", timeout=15000)
+    sync_api.expect(page.locator("#cs-server-status")).to_contain_text("all 13 available")
     _no_script_errors(page)
 
 

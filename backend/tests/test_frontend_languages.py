@@ -42,3 +42,23 @@ def test_repository_page_names_every_language():
 
     for spec in LANGUAGES.values():
         assert spec.label in js, spec.label
+
+
+def test_settings_page_has_no_inert_controls():
+    """Every input, select and button on the settings page is wired to script
+    (it has an id the controller uses, or is the connection form's submit).
+    The page used to offer toggles for features that do not exist."""
+
+    html = (FRONTEND / "pages" / "settings.html").read_text(encoding="utf-8")
+    script = (FRONTEND / "assets" / "js" / "settings-page.js").read_text(encoding="utf-8")
+    body = html[html.index("<!-- Right Content Column -->"):]
+
+    controls = re.findall(r"<(input|select|button)\b([^>]*)>", body)
+    assert controls, "expected the connection form"
+    for tag, attributes in controls:
+        if tag == "button" and 'type="submit"' in attributes:
+            continue
+        control_id = re.search(r'id="([^"]+)"', attributes)
+        assert control_id and control_id.group(1) in script, f"inert <{tag}{attributes[:60]}>"
+    for removed in ("Save Changes", "AI Explainability", "Session Timeout", "Confidence Threshold"):
+        assert removed not in html
