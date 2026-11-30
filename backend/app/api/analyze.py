@@ -1,5 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
+from app.api.errors import internal_error
+
 from app.schemas.request import AnalyzeRequest
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
@@ -30,7 +32,7 @@ def analyze(request: AnalyzeRequest):
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     except Exception as error:
-        raise HTTPException(status_code=500, detail=str(error)) from error
+        raise internal_error(error, "Analysis") from error
 
     response = build_response(
         result,

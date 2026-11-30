@@ -12,6 +12,7 @@ from app.config import settings
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
+    debug=settings.debug,
     description="AI-powered source-code vulnerability detection platform.",
 )
 

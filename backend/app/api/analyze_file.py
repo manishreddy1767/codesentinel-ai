@@ -23,6 +23,7 @@ from pathlib import PurePosixPath
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
+from app.api.errors import internal_error
 from app.config import settings
 from app.language_registry import (
     EXTENSION_TO_LANGUAGE,
@@ -118,7 +119,7 @@ async def analyze_file(
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     except Exception as error:
-        raise HTTPException(status_code=500, detail=str(error)) from error
+        raise internal_error(error, "Analysis") from error
 
     response = build_response(
         result, filename, ml_prediction=score_code(code, result["language"])
