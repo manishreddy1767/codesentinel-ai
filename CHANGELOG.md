@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- CrossVul evaluation scores findings against the lines each fix changed
+  (diff computed locally): the detectors locate the vulnerable line in 3.4%
+  of 9,923 pairs, with line precision 7.3x chance. Baseline for Phase 2.
+
 ## v1.0.0 — 30 Nov 2026
 
 First release. Details and measurements: `reports/FINAL_EVALUATION.md`,

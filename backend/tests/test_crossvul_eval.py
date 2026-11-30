@@ -71,3 +71,30 @@ def test_loader_pairs_files_maps_languages_and_skips_the_rest(tmp_path):
     assert [(p["language"], p["cwe"]) for p in pairs] == [("php", "CWE-78")]
     assert [t[1] for t in tasks] == ["php", "php"]
     assert skipped["unpaired"] == 1
+
+
+def test_changed_lines_marks_deleted_replaced_and_insertion_points():
+    from backend.ml.evaluation.crossvul_eval import changed_lines
+
+    before = "a\nb\nc\nd\ne\n"
+    after = "a\nB\nc\ne\nf\n"          # b replaced, d deleted, f appended
+
+    assert changed_lines(before, after) == {2, 4, 5}
+    assert changed_lines("x\ny\n", "x\ncheck()\ny\n") == {1}   # insertion after line 1
+    assert changed_lines("same\n", "same\n") == set()
+
+
+def test_line_level_counts_findings_on_changed_lines():
+    pair = _pair("a")
+    pair["changed"] = {3}
+    pair["bad_lines"] = 10
+    results = {
+        "bad_a": {"rules": {"count": 2, "score": 1.0, "cwes": ["CWE-78"], "lines": [(3, "CWE-78"), (7, "CWE-79")]}},
+        "good_a": _result(0),
+    }
+
+    line = summarize([pair], results, "rules")["line_level"]
+
+    assert line["pairs_located"] == 1 and line["pairs_located_same_cwe"] == 1
+    assert line["line_precision"] == pytest.approx(0.5)
+    assert line["chance_line_precision"] == pytest.approx(0.1)

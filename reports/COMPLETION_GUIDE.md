@@ -153,7 +153,11 @@ section listing every environment variable.
 The CrossVul result is the most important input here. Each step below is
 measured with the same evaluator, so progress is a number, not an opinion.
 
-### 2.1 Diff-aware evaluation (~1 day)
+### 2.1 Diff-aware evaluation (~1 day) — DONE 30 Nov
+
+*Done without downloading anything: CrossVul has both versions of every
+file, so the changed lines come from a local diff. Results:
+`reports/CROSSVUL_EVALUATION.md` §4b.*
 
 **Goal:** score a finding as correct only if it is on a line the fix changed.
 
@@ -296,14 +300,14 @@ The project is complete when every box is ticked:
 - [x] `docker compose up` serves the app *(30 Nov; verified in CI)*
 - [x] Debug off, API key and rate limit available, documented *(30 Nov)*
 - [x] Browser e2e tests pass in CI *(30 Nov; 10 Playwright tests)*
-- [ ] Line-level CrossVul evaluation exists
+- [x] Line-level CrossVul evaluation exists *(30 Nov; diffs computed locally — located 3.4% of pairs, 7.3x chance line precision)*
 - [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby
 - [x] Model scores in repository scans *(30 Nov; time-budgeted)*
 - [ ] Model trained and tested once for at least Go, Java, JS, PHP, Python,
       Ruby, with a dataset card and a ledger entry
 - [ ] Length bias reduced (non-zero recall below 360 characters)
 - [ ] Results with ≥ 3 seeds
-- [ ] Docs updated; reproduced on a second machine; release tagged
+- [ ] Docs updated; reproduced on a second machine; release tagged *(v1.0.0 tagged 30 Nov; second machine pending)*
 - [ ] (optional) GATv2 / GraphCodeBERT / explainability
 
 ---

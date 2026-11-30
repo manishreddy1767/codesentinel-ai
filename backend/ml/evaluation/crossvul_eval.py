@@ -101,6 +101,8 @@ def _analyze(task):
             "count": len(findings),
             "score": _score(findings),
             "cwes": sorted({f.get("cwe") for f in findings if f.get("cwe")}),
+            # (line, cwe) per finding, for line-level scoring against the fix.
+            "lines": [(f.get("line"), f.get("cwe")) for f in findings if f.get("line")],
         }
     out["seconds"] = time.perf_counter() - started
     return out
@@ -153,9 +155,33 @@ def load_tasks(zip_path: Path, limit_per_language: int | None):
 
     tasks = []
     for pair in pairs:
-        tasks.append((pair["bad"].filename, pair["language"], text(pair["bad"])))
-        tasks.append((pair["good"].filename, pair["language"], text(pair["good"])))
+        bad_text, good_text = text(pair["bad"]), text(pair["good"])
+        pair["changed"] = changed_lines(bad_text, good_text)
+        pair["bad_lines"] = bad_text.count("\n") + 1
+        tasks.append((pair["bad"].filename, pair["language"], bad_text))
+        tasks.append((pair["good"].filename, pair["language"], good_text))
     return pairs, tasks, skipped
+
+
+def changed_lines(before: str, after: str) -> set[int]:
+    """1-based lines of `before` that the fix deleted or replaced.
+
+    Pure insertions change no line of the old file; the line just before an
+    insertion is counted instead, since a missing check is usually reported
+    on the statement it should have guarded.
+    """
+
+    import difflib
+
+    old, new = before.splitlines(), after.splitlines()
+    changed: set[int] = set()
+    matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
+    for tag, i1, i2, _j1, _j2 in matcher.get_opcodes():
+        if tag in ("replace", "delete"):
+            changed.update(range(i1 + 1, i2 + 1))
+        elif tag == "insert":
+            changed.add(max(1, i1))
+    return changed
 
 
 # ----------------------------------------------------------------------
@@ -177,9 +203,21 @@ def summarize(pairs, results, detector):
     tp = fp = fn = tn = 0
     scores, labels = [], []
     paired = Counter()
+    line = Counter()
     for pair in pairs:
         bad = results[pair["bad"].filename][detector]
         good = results[pair["good"].filename][detector]
+
+        # Line level: is a finding in the vulnerable file on a line the fix
+        # changed? Chance = the share of the file's lines the fix touched.
+        changed = pair.get("changed", set())
+        on_changed = [(n, c) for n, c in bad.get("lines", []) if n in changed]
+        line["findings_in_bad"] += len(bad.get("lines", []))
+        line["findings_on_changed_lines"] += len(on_changed)
+        line["pairs_located"] += bool(on_changed)
+        line["pairs_located_same_cwe"] += any(c == pair["cwe"] for _, c in on_changed)
+        line["changed_lines"] += len(changed)
+        line["bad_lines"] += pair.get("bad_lines", 0)
         bad_flag, good_flag = bad["count"] > 0, good["count"] > 0
         tp += bad_flag
         fn += not bad_flag
@@ -219,6 +257,20 @@ def summarize(pairs, results, detector):
             "bad_has_same_cwe": paired["bad_has_same_cwe"],
             "fix_removed_same_cwe": paired["fix_removed_same_cwe"],
             "fix_removed_same_cwe_rate": paired["fix_removed_same_cwe"] / n if n else 0.0,
+        },
+        "line_level": {
+            # Share of pairs where a finding sits on a line the fix changed.
+            "located_rate": line["pairs_located"] / n if n else 0.0,
+            "pairs_located": line["pairs_located"],
+            "pairs_located_same_cwe": line["pairs_located_same_cwe"],
+            # Of all findings in vulnerable files, the share on changed lines,
+            # against the share of all lines that changed (what random
+            # placement of the same findings would score).
+            "line_precision": (line["findings_on_changed_lines"] / line["findings_in_bad"]
+                               if line["findings_in_bad"] else 0.0),
+            "chance_line_precision": line["changed_lines"] / line["bad_lines"] if line["bad_lines"] else 0.0,
+            "findings_in_bad": line["findings_in_bad"],
+            "findings_on_changed_lines": line["findings_on_changed_lines"],
         },
     }
 
@@ -300,6 +352,13 @@ def main() -> None:
                   f"{fl['precision']:6.3f}{fl['recall']:6.3f}{fl['f1']:6.3f}{fl['pr_auc']:8.3f}"
                   f"{pl['bad_only']:9}{pl['good_only']:9}{pl['net_discrimination']:7.3f}"
                   f"{pl['fix_removed_same_cwe']:8}")
+    print("\nline level (rules_taint): findings on lines the fix changed")
+    print(f"{'language':11}{'pairs':>6}{'located':>9}{'same CWE':>10}{'line P':>8}{'chance':>8}{'lift':>7}")
+    for language, row in list(report["languages"].items()) + [("ALL", {"pairs": len(ok_pairs), **report["all"]})]:
+        ll = row["rules_taint"]["line_level"]
+        lift = ll["line_precision"] / ll["chance_line_precision"] if ll["chance_line_precision"] else 0.0
+        print(f"{language:11}{row['pairs']:>6}{ll['pairs_located']:>9}{ll['pairs_located_same_cwe']:>10}"
+              f"{ll['line_precision']:8.3f}{ll['chance_line_precision']:8.3f}{lift:7.2f}")
     print(f"\nwritten to {args.out}")
 
 

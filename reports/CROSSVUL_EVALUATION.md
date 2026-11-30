@@ -92,11 +92,47 @@ precision and PR-AUC stayed at chance, so the conclusion is unchanged.
    for firm per-language conclusions.
 4. `.h` headers were analysed as C.
 
+## 4b. Line level — does a finding sit on the line the fix changed?
+
+Added 30 Nov (commit after `7975879`). The fix diff is computed locally from
+each pair (no download needed): lines of the vulnerable file that the fix
+deleted or replaced, plus the line before each pure insertion. A pair is
+**located** when a finding in the vulnerable file sits on such a line.
+**Line precision** is the share of all findings in vulnerable files that do;
+**chance** is the share of all lines the fixes changed — what the same number
+of findings placed at random would score.
+
+| Language | Pairs | Located | Same CWE | Line precision | Chance | Lift |
+|---|---|---|---|---|---|---|
+| C | 4,408 | 43 | 3 | 0.017 | 0.004 | 4.6× |
+| PHP | 2,249 | 198 | 107 | 0.061 | 0.008 | 7.3× |
+| JavaScript | 740 | 33 | 18 | 0.053 | 0.006 | 9.1× |
+| Java | 604 | 2 | 2 | 0.045 | 0.011 | 4.1× |
+| Python | 577 | 22 | 5 | 0.206 | 0.010 | 20.2× |
+| Ruby | 489 | 20 | 7 | 0.068 | 0.011 | 6.3× |
+| C++ | 484 | 5 | 0 | 0.004 | 0.003 | 1.1× |
+| Go | 194 | 6 | 0 | 0.068 | 0.013 | 5.0× |
+| C# | 107 | 2 | 0 | 0.105 | 0.020 | 5.3× |
+| TypeScript | 52 | 2 | 0 | 0.667 | 0.060 | 11.0× |
+| Rust | 19 | 0 | 0 | 0.000 | 0.007 | — |
+| **All** | **9,923** | **333 (3.4%)** | **142** | **0.037** | **0.005** | **7.3×** |
+
+(`rules_taint`. Source: `artifacts/reports/crossvul_eval_lines.json`.)
+
+**This refines §3.** At file level the detectors are at chance, but where they
+fire they point at the right place far more often than chance: a finding is
+about 7× more likely than a random line to be one the fix changed (20× in
+Python, 7× in PHP). The limitation is coverage — the vulnerable line is
+located in only 3.4% of pairs (8.8% in PHP). The chance rate counts every
+line, blank and comment lines included, so the lift is somewhat overstated.
+
+This is the baseline for Phase 2 of `reports/COMPLETION_GUIDE.md`: a detector
+change counts as an improvement only if it raises *located* and line
+precision here without lowering them elsewhere.
+
 ## 5. What would improve it
 
-- **Diff-aware scoring:** report whether a finding lies on a line the fix
-  changed. That needs the commit diffs (CrossVul's `commits.list` links them)
-  and is the honest way to score a line-level detector on this data.
+- **Diff-aware scoring:** done — §4b.
 - **Sanitizer awareness in rules:** most XSS/SQL fixes add `htmlspecialchars`,
   `escape`, a prepared statement or a validation check. Rules that suppress a
   finding when the value is sanitized on the same line would start to
