@@ -33,7 +33,7 @@ def analyze_code(code: str, language: str | None = None):
         language = detect_language(code)
 
     # Get Tree-sitter parser
-    parser = get_parser(language)
+    parser = get_parser(language, code)
 
     if parser is None:
         raise ValueError(

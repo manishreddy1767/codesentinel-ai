@@ -133,8 +133,8 @@ def test_analyze_invalid_language():
     response = client.post(
         "/analyze",
         json={
-            "code": "puts 'hello'",
-            "language": "ruby",
+            "code": "DISPLAY 'HELLO'.",
+            "language": "cobol",
         },
     )
 

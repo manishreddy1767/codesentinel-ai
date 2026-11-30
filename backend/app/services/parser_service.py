@@ -115,7 +115,7 @@ def parse_source_code(
             "Source code cannot be empty."
         )
 
-    parser = get_parser(language)
+    parser = get_parser(language, code)
 
     tree = parser.parse(
         bytes(code, "utf-8")

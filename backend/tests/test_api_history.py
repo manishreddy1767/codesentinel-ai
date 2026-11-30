@@ -71,7 +71,7 @@ def test_list_filters_by_language():
 
 
 def test_list_rejects_bad_filters():
-    assert client.get("/analyses", params={"language": "ruby"}).status_code == 400
+    assert client.get("/analyses", params={"language": "cobol"}).status_code == 400
     assert client.get("/analyses", params={"risk_level": "nope"}).status_code == 400
     assert client.get("/analyses", params={"limit": 0}).status_code == 422
     assert client.get("/analyses", params={"limit": 10_000}).status_code == 422

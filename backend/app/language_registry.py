@@ -46,6 +46,25 @@ LANGUAGES: dict[str, LanguageSpec] = {
             ("tree_sitter_javascript", "language"), aliases=("js",),
         ),
         LanguageSpec("java", "Java", (".java",), ("tree_sitter_java", "language")),
+        LanguageSpec(
+            "typescript", "TypeScript", (".ts", ".tsx", ".mts", ".cts"),
+            ("tree_sitter_typescript", "language_typescript"), aliases=("ts", "tsx"),
+            variants={"tsx": ("tree_sitter_typescript", "language_tsx")},
+        ),
+        LanguageSpec("go", "Go", (".go",), ("tree_sitter_go", "language"), aliases=("golang",)),
+        LanguageSpec("rust", "Rust", (".rs",), ("tree_sitter_rust", "language"), aliases=("rs",)),
+        LanguageSpec(
+            "csharp", "C#", (".cs",), ("tree_sitter_c_sharp", "language"), aliases=("c#", "cs"),
+        ),
+        LanguageSpec(
+            "php", "PHP", (".php",), ("tree_sitter_php", "language_php"),
+            variants={"php_only": ("tree_sitter_php", "language_php_only")},
+        ),
+        LanguageSpec("ruby", "Ruby", (".rb",), ("tree_sitter_ruby", "language"), aliases=("rb",)),
+        LanguageSpec(
+            "kotlin", "Kotlin", (".kt", ".kts"), ("tree_sitter_kotlin", "language"), aliases=("kt",),
+        ),
+        LanguageSpec("swift", "Swift", (".swift",), ("tree_sitter_swift", "language")),
     )
 }
 
@@ -75,7 +94,26 @@ def grammar_for(language: str, code: str | None = None) -> tuple[str, str]:
     spec = LANGUAGES.get(language)
     if spec is None:
         raise ValueError(f"Unsupported parser language: {language}")
+
+    if code is not None:
+        # PHP: a file starts with `<?php`, but a pasted snippet usually does
+        # not, and the full grammar would read a tag-less snippet as HTML.
+        if language == "php" and "<?" not in code:
+            return spec.variants["php_only"]
+        # TypeScript: JSX only parses with the TSX grammar, and the TSX
+        # grammar rejects `<T>expr` casts, so pick by content.
+        if language == "typescript" and _looks_like_jsx(code):
+            return spec.variants["tsx"]
+
     return spec.grammar
+
+
+def _looks_like_jsx(code: str) -> bool:
+    import re
+
+    # A closing tag `</Name>` or a self-closing `<Name ... />`; a cast
+    # `<Name>expr` has neither.
+    return bool(re.search(r"</[A-Za-z][\w.]*\s*>|<[A-Za-z][\w.]*(\s[^<>]*)?/>", code))
 
 
 @lru_cache(maxsize=None)
