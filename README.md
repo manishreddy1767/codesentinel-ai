@@ -19,8 +19,10 @@ static web frontend.
 | Frontend — dashboard, analyze, results, details, history, reports, repository | complete, every page on the live API |
 | CodeBERT model — trained 6 epochs, test split evaluated once | complete (results below) |
 | Model scores in the API, results page and reports | complete (C/C++, advisory) |
-| Tests | **788 passing**, 1 opt-in |
-| CLI, CI/CD | not started — see [Roadmap](#roadmap) |
+| Command line (`codesentinel scan`, SARIF), GitHub Action, pre-commit hook | complete, checked in CI |
+| CI (Ubuntu + Windows, Docker, CLI, browser tests, lint) · Docker image | complete, green |
+| Security: debug off, optional API key, rate limit, CORS without credentials | complete, tested |
+| Tests | **844 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser) |
 
 ## Results
 
@@ -278,7 +280,8 @@ and gives every test its own throwaway analysis database):
 
 No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
 one test that scores with the real checkpoint runs only with
-`CODESENTINEL_ML_E2E=1`. 788 tests pass on a CPU-only install.
+`CODESENTINEL_ML_E2E=1`. 844 tests pass on a CPU-only install. Browser tests
+(Playwright) run with `CODESENTINEL_E2E=1`; see `backend/tests/e2e/`.
 
 ## Documentation
 
@@ -298,14 +301,13 @@ one test that scores with the real checkpoint runs only with
 
 ## Roadmap
 
-Not implemented yet. Estimates are rough and assume the same pace as the
-work so far.
+Done on 30 Nov: CLI, CI, pull-request scanning, Docker, hardening, browser
+tests (Phase 1 of [the completion guide](reports/COMPLETION_GUIDE.md)).
+Not implemented yet — estimates are rough:
 
 | Item | What it involves | Estimate |
 |---|---|---|
-| **CLI** | `codesentinel scan <path>` with JSON / SARIF / Markdown output, `--fail-on <severity>` exit codes, optional model scores; `pyproject.toml` packaging | ~0.5 day |
-| **CI** | GitHub Actions running the test suite and linting on every push and pull request (CPU only) | ~2 hours |
-| **CD / PR scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook; optional Docker image | ~0.5–1 day |
+| **Detector trust** | line-level CrossVul scoring against the fix diffs, sanitizer-aware rules, more taint sources and sinks | ~4–6 days |
 | **More languages — model** | a labelled dataset per language (PrimeVul is C/C++ only), leakage audit, training (~12 h GPU each), evaluation | ~1–2 weeks for 3–4 languages |
 
 Also not implemented: GraphCodeBERT and GATv2 graph models, multi-seed training

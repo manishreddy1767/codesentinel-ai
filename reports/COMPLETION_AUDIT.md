@@ -1,7 +1,7 @@
 # CodeSentinel-AI — Completion Audit
 
-**Last updated:** 29 Nov 2026
-**Audit state:** FINAL — application complete; model trained, policy frozen on validation, test split scored once
+**Last updated:** 30 Nov 2026
+**Audit state:** application, model and Phase 1 tooling complete; detector trust (Phase 2) and multi-language model (Phase 3) open — see `reports/COMPLETION_GUIDE.md`
 
 Status vocabulary, used strictly. No other words are used.
 
@@ -13,7 +13,7 @@ Status vocabulary, used strictly. No other words are used.
 | **NOT IMPLEMENTED** | No code exists |
 | **NOT RUN** | Implemented, not executed |
 
-**Test suite: 785 passing, 1 skipped** (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
+**Test suite: 844 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser); CI runs all of them on every push (was 58 at project start, 205 at the start of the 29 Nov session). The skipped test scores with the real checkpoint and passes with `CODESENTINEL_ML_E2E=1`.
 
 ---
 
@@ -81,7 +81,14 @@ Status vocabulary, used strictly. No other words are used.
 | No fabricated results | VERIFIED | ~1,150 lines removed; enforced by test | — |
 | Safe rendering | VERIFIED | `textContent` only; enforced by test | — |
 | Language list from backend | VERIFIED | populated from `/supported-languages` | — |
-| History / reports / repository pages | VERIFIED | history (filters, paging, delete), reports (downloads), repository upload, dashboard | rendering not checked by an automated browser test |
+| History / reports / repository pages | VERIFIED | history (filters, paging, delete), reports (downloads), repository upload, dashboard; 10 Playwright browser tests in CI | — |
+| Settings: API connection | VERIFIED | base URL + API key saved and tested against the server | other settings controls are not wired yet |
+| **Tooling and deployment** |
+| CLI (`codesentinel scan`) | VERIFIED | file/dir/zip; text, JSON, SARIF 2.1.0, Markdown; `--fail-on`, `--exclude`, inline suppression; 16 tests; pip install checked in CI | `--ml` needs a source checkout |
+| CI | VERIFIED | GitHub Actions: pytest Ubuntu + Windows, browser e2e, CLI, Docker smoke test, lint; all green | style lint not enforced |
+| PR scanning | VERIFIED | `action.yml`; self-scan uploads SARIF to Code Scanning; pre-commit hook | — |
+| Docker | VERIFIED | one non-root container, API + UI at `/ui/`; built and smoke-tested in CI | not built on this laptop (no Docker) |
+| Hardening | VERIFIED | debug off, generic 500s with error ids, optional API key, per-IP rate limit, CORS without credentials; 20 tests | rate limit per socket address (use the proxy's behind a proxy) |
 | **Process** |
 | Git hygiene | VERIFIED | no datasets, checkpoints, DBs or secrets tracked | — |
 | Reproducibility docs | VERIFIED | `REPRODUCIBILITY.md`; requirements split and installed in a clean venv | not reproduced on a second machine |

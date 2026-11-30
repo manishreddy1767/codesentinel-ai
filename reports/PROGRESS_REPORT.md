@@ -40,12 +40,12 @@ items are measured in **weeks**.
 
 | | |
 |---|---|
-| Commits | 90 in total, 47 in the 29–30 Nov sessions |
+| Commits | 108 in total, 65 in the 29–30 Nov sessions |
 | Languages analyzed | **13** |
-| Backend application code | 32 files, 6,672 lines |
+| Backend application code | 35 files, 7,322 lines |
 | ML pipeline code | 43 files, 8,678 lines |
 | Frontend | 9 pages, 10 JS modules |
-| Tests | **785 passing** + 1 opt-in, 24 test files, 6,830 lines |
+| Tests | **844 passing** plus 11 opt-in (1 real-checkpoint, 10 browser), 32 test files, 7,733 lines |
 | Model training | 6 epochs, ~12.5 h on an RTX 3050 Laptop GPU, 0 crashes |
 | Test split evaluations | **1** (recorded in an append-only ledger) |
 
@@ -202,7 +202,7 @@ These are not missing features but limits of the finished parts.
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 1 | ~~CLI~~ | **DONE 30 Nov** — `codesentinel scan` (file / directory / zip; text, JSON, SARIF 2.1.0, Markdown; `--fail-on`, `--min-severity`); `pip install .`; checked in CI | — |
-| 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, Docker smoke test, errors-only lint; first run green | — |
+| 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, browser e2e, CLI, Docker smoke test, errors-only lint; all green | — |
 | 3 | ~~CD / pull-request scanning~~ | **DONE 30 Nov** — `action.yml` (composite), self-scan workflow uploading SARIF to Code Scanning, pre-commit hook, `--exclude` and `codesentinel: ignore` | — |
 | 4 | ~~Docker image~~ | **DONE 30 Nov** — one non-root container serving API + UI at `/ui/`, `docker compose up`, model optional | — |
 | 5 | ~~Deployment hardening~~ | **DONE 30 Nov** — debug off with generic 500s, optional `API_KEY`, per-IP rate limit, CORS without credentials, settings-page connection panel | — |
@@ -242,7 +242,8 @@ length-bias finding) is supported by what is built.
 ## 6. Recommended order
 
 1. **CLI → CI → pull-request scanning** (about 1.5 days). This makes the tool
-   usable outside the web page and protects the 785 tests on every change.
+   usable outside the web page and protects the 844 tests on every change.
+   *(Done 30 Nov.)*
 2. **Deployment hardening and Docker** (about 1 day), if it will be hosted.
 3. **Length-bias fix and extra seeds**, if the model's numbers are going into a
    paper.

@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Project Status
 
-**Last updated:** 29 Nov 2026
+**Last updated:** 30 Nov 2026
 
 > ## 29 NOV 2026 — COMPLETE: APPLICATION, TRAINED MODEL AND FINAL EVALUATION
 >
@@ -8,8 +8,12 @@
 > endpoints plus stats/report/delete, repository (ZIP) analysis, every
 > frontend page wired to real data, CFG/DFG and detectors for **13
 > languages** (TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin and Swift added
-> 30 Nov). **785 tests pass, 1 skipped**
-> (the skipped one scores with the real checkpoint, opt-in).
+> 30 Nov). **844 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser).
+>
+> **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
+> `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
+> Docker image, CI on Ubuntu and Windows (all jobs green), optional API key
+> and rate limit, debug off by default.
 >
 > **Model: trained and served.** Data rebuilt from `data/raw` (reproduced the
 > original counts exactly), CodeBERT trained 6 epochs with 0 crashes, best
@@ -60,7 +64,7 @@ checkpointing with verified resume is the mitigation.
 | 2 | Architecture | **VERIFIED** | Structure documented in ARCHITECTURE.md; end-to-end API + frontend run live on 29 Nov |
 | 3 | Backend API | **VERIFIED** | All endpoints incl. `/analyze/repository` (ZIP, zip-bomb/traversal safe), `/analysis/{id}`, `/analyses`, stats, report, delete; SQLite store; 59 API tests + live HTTP run |
 | 4 | AST / CFG / DFG / CPG | **VERIFIED** | CFG+DFG rewritten language-aware after measurement showed Java/JS CFG empty and Python DFG ~empty; 13 languages since 30 Nov; 346 per-construct tests; linking made linear (109 KB: 140 s -> 1.6 s) |
-| 5 | Rules engine | **VERIFIED** | Per-language corpus (87 vulnerable / 45 safe samples, all 13 languages); gaps closed (CWE-502, CWE-79, named weak crypto); PrimeVul baseline re-measured at `61aa9a2`, unchanged |
+| 5 | Rules engine | **VERIFIED** | Per-language corpus (87 vulnerable / 45 safe samples, all 13 languages); gaps closed (CWE-502, CWE-79, named weak crypto); two false positives fixed 30 Nov (SQL keyword substrings, `model.eval()`); PrimeVul re-measured at `5bf1dc2`: F1 0.0625; CrossVul: chance level |
 | 6 | Taint analysis | **VERIFIED** | Unit tests + corpus; parameterized-SQL false positive fixed (string masking, argument-aware sinks) |
 | 7 | Dataset + leakage control | **VERIFIED** | PrimeVul downloaded, checksummed, read-only; 7-dimension audit; leakage found and removed |
 | 8 | ML preprocessing | **VERIFIED** | 174,432 train / 25,430 valid / 25,911 test chunked; truncation quantified |
@@ -76,9 +80,10 @@ checkpointing with verified resume is the mitigation.
 | 18 | Explainability | **PARTIAL** | Findings carry severity, confidence, location, remediation; no model-side attribution |
 | 19 | Frontend | **VERIFIED** | Every page backed by the API: dashboard, analyze, results/details (`?id=`), history (filters, pagination, delete), reports (Markdown/JSON), repository upload. Navigation fixed (all links were `#`); fake sign-in form removed; import/link guards in tests |
 | 20 | Documentation | **VERIFIED** | `reports/` holds the dataset card, experiment protocol, reproducibility, research contribution and audit; README documents setup, API and coverage |
-| 21 | Testing | **VERIFIED** | **785 passing, 1 skipped**, CPU-only; the skipped real-checkpoint test passes with `CODESENTINEL_ML_E2E=1` |
-| 22 | Git + security | **VERIFIED** | No datasets, checkpoints or secrets tracked; `.gitignore` covers `data/`, `artifacts/`, `*.pt` |
-| 23 | Completion audit | **VERIFIED** | `reports/COMPLETION_AUDIT.md` final, 29 Nov |
+| 21 | Testing | **VERIFIED** | **844 passing**, CPU-only, plus 11 opt-in (1 real-checkpoint, 10 browser); all run in CI (GitHub Actions) on every push |
+| 22 | Git + security | **VERIFIED** | No datasets, checkpoints or secrets tracked; debug off by default, generic 500s, optional API key, per-IP rate limit, CORS without credentials |
+| 24 | CLI + CI/CD | **VERIFIED** | `codesentinel` CLI (pip-installable), GitHub Action + Code Scanning upload, pre-commit hook, Docker image; CI green on all 7 jobs |
+| 23 | Completion audit | **VERIFIED** | `reports/COMPLETION_AUDIT.md`, updated 30 Nov |
 
 ---
 

@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Guide to Completing the Project
 
-**Date:** 30 Nov 2026 · **State of `main`:** 93 commits, 788 tests passing
+**Date:** 30 Nov 2026 · **State of `main`:** 108 commits, 844 tests passing · **Phase 1 done**
 **Written for:** whoever finishes the project — the owner, a teammate, or a reviewer checking what "complete" means here
 
 This guide lists every remaining piece of work, in the order it should be

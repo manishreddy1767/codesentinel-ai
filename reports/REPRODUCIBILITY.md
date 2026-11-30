@@ -1,6 +1,6 @@
 # Reproducibility — CodeSentinel-AI
 
-**Last updated:** 29 Nov 2026
+**Last updated:** 30 Nov 2026
 
 Everything here was run on the machine described in §1. Commands are the exact
 ones executed, not idealised versions.
@@ -221,12 +221,24 @@ written to `data/checkpoints/supervisor_summary.json`.
 ## 7. Tests and services
 
 ```bash
-python -m pytest backend/tests/ -q          # 489 passing, 1 skipped (29 Nov 2026)
+python -m pytest backend/tests/ -q          # 844 passing (30 Nov 2026)
 CODESENTINEL_ML_E2E=1 python -m pytest backend/tests/test_ml_service.py -k real_checkpoint
+# browser tests: pip install playwright; playwright install chromium
+CODESENTINEL_E2E=1 python -m pytest backend/tests/e2e -q     # 10 passing
 
 cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 # serve frontend/ on port 5500 (CORS is configured for it) and open
 # pages/analyze-code.html
+
+# or everything in one container: http://localhost:8000/ui/
+docker compose up --build
+
+# command line
+pip install . && codesentinel scan src/ --format sarif -o results.sarif
+
+# real-data checks of the rule and taint detectors
+python -m backend.ml.evaluation.baselines --dir data/processed_clean --split test
+python -m backend.ml.evaluation.crossvul_eval      # data/crossvul/raw/dataset.zip
 ```
 
 ---
