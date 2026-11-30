@@ -178,6 +178,11 @@ SAFE = [
      '  PreparedStatement p = c.prepareStatement("SELECT * FROM t WHERE id=?");\n'
      "  p.setString(1, id);\n  p.executeQuery();\n} }"),
     ("java", "SHA-256", 'class A { void f() throws Exception { MessageDigest.getInstance("SHA-256"); } }'),
+    # Words that are not SQL: these used to be reported as SQL injection.
+    ("python", "dict.update with +", "entry.update(count=n + 1)\n"),
+    ("python", "variable named *_from", "total = start_from + offset\n"),
+    ("javascript", "Selected in a template", "label.textContent = `Selected ${name}` + suffix;\n"),
+    ("go", "English 'from' in a string", 'package main\nfunc h(s string) {\n\tlog.Printf("resumable from epoch " + s)\n}\n'),
     ("typescript", "pure function", "function add(a: number, b: number): number { return a + b; }\n"),
     ("typescript", "type assertion", "const n = <number>value;\n"),
     ("typescript", "textContent", "el.textContent = req.query.x as string;\n"),
