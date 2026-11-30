@@ -62,3 +62,16 @@ def test_settings_page_has_no_inert_controls():
         assert control_id and control_id.group(1) in script, f"inert <{tag}{attributes[:60]}>"
     for removed in ("Save Changes", "AI Explainability", "Session Timeout", "Confidence Threshold"):
         assert removed not in html
+
+
+def test_pages_load_no_placeholder_avatars_or_inert_header_buttons():
+    """Pages used to fetch a stock 'user avatar' from googleusercontent.com on
+    every view (there are no user accounts) and show header buttons wired to
+    nothing (notifications, theme, help)."""
+
+    for page in [FRONTEND / "index.html", *(FRONTEND / "pages").glob("*.html")]:
+        html = page.read_text(encoding="utf-8")
+        assert "googleusercontent" not in html, page.name
+        for header in re.findall(r"<header\b.*?</header>", html, re.S):
+            for button in re.findall(r"<button\b[^>]*>", header):
+                assert "id=" in button or 'type="submit"' in button, f"{page.name}: {button[:80]}"
