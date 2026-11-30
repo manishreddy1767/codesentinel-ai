@@ -1,7 +1,7 @@
 # CodeSentinel ML — Pre-Training Verification Report
 
 **Stage 1 of 16** · 12 Sep 2026
-**Machine:** Windows 11, local clone (git identity `SRBaggari`)
+**Machine:** Windows 11, local clone
 **Branch:** `ml/codebert-vulnerability-classifier` @ `d9a297c`
 
 ---
@@ -275,16 +275,8 @@ FULL TRAINING READY:   NO
 ### A. Datasets — choose one
 
 **A1 — The data is on the owner's machine, not this one.**
-Run this verification there. Note the code is currently committed **locally
-only** on this machine: branch `ml/codebert-vulnerability-classifier`, commit
-`d9a297c`. The push was rejected:
-
-```
-remote: Permission to manishreddy1767/codesentinel-ai.git denied to SRBaggari
-```
-
-Either grant `SRBaggari` write access, or request a patch file to apply on the
-owner's side.
+Run this verification there. At the time, the code was committed on branch
+`ml/codebert-vulnerability-classifier`, commit `d9a297c` (since merged).
 
 **A2 — Copy the three files onto this machine.** Verify with:
 
