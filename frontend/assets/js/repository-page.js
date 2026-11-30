@@ -23,7 +23,7 @@ function init() {
     icon: "folder_zip",
     title: "Upload a repository archive",
     message:
-      "Choose a .zip of your source tree. Every C, C++, Java, JavaScript and Python file is analyzed; " +
+      "Choose a .zip of your source tree. Every C, C++, Python, JavaScript, Java, TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin and Swift file is analyzed; " +
       "vendored directories such as node_modules are skipped.",
   });
 

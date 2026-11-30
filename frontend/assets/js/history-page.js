@@ -6,7 +6,7 @@
  * results page, downloaded as a report, or deleted.
  */
 
-import { deleteAnalysis, listAnalyses, reportUrl } from "./api.js";
+import { deleteAnalysis, getSupportedLanguages, listAnalyses, reportUrl } from "./api.js";
 import { actionButton, clear, el, renderAnalysisTable, renderStatus } from "./render.js";
 
 const PAGE_SIZE = 20;
@@ -99,6 +99,9 @@ async function load() {
   renderPager(container, page);
 }
 
+// Used only if /supported-languages cannot be reached.
+const FALLBACK_LANGUAGES = [["c", "C"], ["cpp", "C++"], ["python", "Python"], ["javascript", "JavaScript"], ["java", "Java"], ["typescript", "TypeScript"], ["go", "Go"], ["rust", "Rust"], ["csharp", "C#"], ["php", "PHP"], ["ruby", "Ruby"], ["kotlin", "Kotlin"], ["swift", "Swift"]];
+
 function buildFilters() {
   const host = document.getElementById("cs-filters");
   if (!host) return;
@@ -122,10 +125,23 @@ function buildFilters() {
     return wrap;
   };
 
-  host.appendChild(makeSelect("Language", [
-    ["", "All"], ["c", "C"], ["cpp", "C++"], ["java", "Java"],
-    ["javascript", "JavaScript"], ["python", "Python"],
-  ], "language"));
+  const languageFilter = makeSelect("Language", [["", "All"], ...FALLBACK_LANGUAGES], "language");
+  host.appendChild(languageFilter);
+  // Replace the fallback with the backend's own list, so a language added
+  // there shows up here without editing this file.
+  getSupportedLanguages()
+    .then((data) => {
+      const select = languageFilter.querySelector("select");
+      const current = select.value;
+      select.replaceChildren();
+      [["", "All"], ...data.languages.map((l) => [l.id, l.label])].forEach(([value, text]) => {
+        const option = el("option", "", text);
+        option.value = value;
+        select.appendChild(option);
+      });
+      select.value = current;
+    })
+    .catch(() => { /* keep the fallback list */ });
   host.appendChild(makeSelect("Risk", [
     ["", "All"], ["CRITICAL", "Critical"], ["HIGH", "High"], ["MEDIUM", "Medium"], ["LOW", "Low"],
   ], "riskLevel"));
