@@ -49,6 +49,11 @@ def _isolated_analysis_store(tmp_path, monkeypatch):
         return
 
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "test.db"))
+    monkeypatch.setattr(settings, "api_key", None)
+    monkeypatch.setattr(settings, "rate_limit_per_minute", 0)
+    from app.api.security import limiter
+
+    limiter.reset()
 
     # Never let a test load the real CodeBERT checkpoint from data/: it is
     # slow, needs ~0.5 GB, and could compete with a training run. Point the

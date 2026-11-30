@@ -45,6 +45,12 @@ class Settings(BaseSettings):
         Path(__file__).resolve().parents[2] / "data" / "codesentinel.db"
     )
 
+    # Hosted deployments (app/api/security.py). Both off by default.
+    # API_KEY: require `X-API-Key` on every route except /health.
+    # RATE_LIMIT_PER_MINUTE: analyses per client IP per minute; 0 = unlimited.
+    api_key: str | None = None
+    rate_limit_per_minute: int = 0
+
     # Directory of the static frontend to serve at /ui/ from this same
     # process (set in the Docker image). Unset: the API serves no pages and
     # the frontend is served separately, as in local development.

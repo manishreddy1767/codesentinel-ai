@@ -7,7 +7,7 @@
  * backend from stored results.
  */
 
-import { getAnalysisStats, listAnalyses, reportUrl } from "./api.js";
+import { getAnalysisStats, listAnalyses, reportAction } from "./api.js";
 import { actionButton, el, renderAnalysisTable, renderStats, renderStatus } from "./render.js";
 
 async function init() {
@@ -44,8 +44,8 @@ async function init() {
 
   renderAnalysisTable(container, page.items, {
     actions: (item) => [
-      actionButton("Markdown", "download", { href: reportUrl(item.analysis_id, "markdown") }),
-      actionButton("JSON", "data_object", { href: reportUrl(item.analysis_id, "json") }),
+      actionButton("Markdown", "download", { onClick: reportAction(item.analysis_id, "markdown") }),
+      actionButton("JSON", "data_object", { onClick: reportAction(item.analysis_id, "json") }),
     ],
   });
 

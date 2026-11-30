@@ -7,7 +7,7 @@
  * never executed.
  */
 
-import { analyzeRepository, reportUrl } from "./api.js";
+import { analyzeRepository, reportAction } from "./api.js";
 import { actionButton, el, renderResult, renderStatus } from "./render.js";
 
 const MAX_ARCHIVE_BYTES = 20_000_000; // mirrors backend settings.max_archive_bytes
@@ -67,7 +67,7 @@ function init() {
 
       if (result.stored) {
         const links = el("div", "flex justify-end mb-3");
-        links.appendChild(actionButton("Download report", "download", { href: reportUrl(result.analysis_id) }));
+        links.appendChild(actionButton("Download report", "download", { onClick: reportAction(result.analysis_id) }));
         container.insertBefore(links, container.firstChild);
       }
     } catch (error) {

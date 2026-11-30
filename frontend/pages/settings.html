@@ -258,6 +258,27 @@
 </aside>
 <!-- Right Content Column -->
 <div class="flex-1 space-y-6 pb-20">
+<!-- API connection (saved in this browser) -->
+<section class="glass-panel rounded-xl overflow-hidden scroll-mt-24" id="connection">
+<div class="px-6 py-4 border-b border-[#222]">
+<h3 class="font-headline-md text-[18px] font-bold text-on-surface">API connection</h3>
+<p class="font-body-md text-sm text-on-surface-variant mt-1">Where this browser sends analyses. The API key is needed only when the server sets <code>API_KEY</code>.</p>
+</div>
+<form class="p-6 space-y-4" id="cs-connection-form">
+<label class="block space-y-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">API base URL</span>
+<input id="cs-base-url" type="url" class="w-full bg-[#0A0A0A] border border-[#222] rounded-lg px-4 py-2.5 font-code-md text-on-surface" placeholder="http://127.0.0.1:8000"/>
+</label>
+<label class="block space-y-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">API key (optional)</span>
+<input id="cs-api-key" type="password" autocomplete="off" class="w-full bg-[#0A0A0A] border border-[#222] rounded-lg px-4 py-2.5 font-code-md text-on-surface" placeholder="leave empty if the server has no API key"/>
+</label>
+<div class="flex items-center gap-3">
+<button type="submit" class="px-4 py-2 rounded-lg bg-primary-container text-black font-bold text-sm">Save and test</button>
+<span id="cs-connection-status" class="font-body-md text-sm text-on-surface-variant"></span>
+</div>
+</form>
+</section>
 <!-- General Preferences -->
 <section class="glass-panel rounded-xl overflow-hidden scroll-mt-24" id="general">
 <div class="px-6 py-4 border-b border-[#222]">
@@ -458,4 +479,5 @@
 </div>
 </main>
 </div>
+<script type="module" src="../assets/js/settings-page.js"></script>
 </body></html>

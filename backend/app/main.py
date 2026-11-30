@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -10,6 +10,7 @@ from app.api.analyze_file import router as analyze_file_router
 from app.api.analyze_repository import router as analyze_repository_router
 from app.api.health import router as health_router
 from app.api.languages import router as languages_router
+from app.api.security import rate_limit, require_api_key
 from app.config import settings
 
 app = FastAPI(
@@ -19,20 +20,29 @@ app = FastAPI(
     description="AI-powered source-code vulnerability detection platform.",
 )
 
+# The frontend sends no cookies, so credentials are never allowed: that also
+# keeps a mistaken CORS_ALLOW_ORIGINS=* from exposing an authenticated API.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-API-Key"],
+    # Report downloads read the filename from this header.
+    expose_headers=["Content-Disposition"],
 )
 
+# /health stays open for load balancers; everything else needs the API key
+# when one is configured, and the analyze endpoints are rate limited.
+protected = [Depends(require_api_key)]
+limited = [Depends(require_api_key), Depends(rate_limit)]
+
 app.include_router(health_router)
-app.include_router(languages_router)
-app.include_router(analyze_router)
-app.include_router(analyze_file_router)
-app.include_router(analyze_repository_router)
-app.include_router(analyses_router)
+app.include_router(languages_router, dependencies=protected)
+app.include_router(analyze_router, dependencies=limited)
+app.include_router(analyze_file_router, dependencies=limited)
+app.include_router(analyze_repository_router, dependencies=limited)
+app.include_router(analyses_router, dependencies=protected)
 
 @app.get("/")
 async def root():

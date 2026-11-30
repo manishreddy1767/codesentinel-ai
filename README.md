@@ -161,6 +161,25 @@ default image; build with `WITH_ML=1` (in `docker-compose.yml`) and put
 volume to enable them. `DEBUG` is off by default: unexpected errors return a
 generic message with an error id that matches the server log.
 
+### Deploying
+
+Every setting is an environment variable (or a line in `backend/.env`):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `API_KEY` | unset | when set, every route except `/health` needs `X-API-Key: <key>`; enter it in the UI under Settings → API connection |
+| `RATE_LIMIT_PER_MINUTE` | `0` (off; `30` in Docker) | analyses per client IP per minute; excess requests get 429 with `Retry-After` |
+| `CORS_ALLOW_ORIGINS` | local dev origins | comma-separated origins allowed to call the API from a browser; credentials are never allowed |
+| `DEBUG` | `false` | when true, error responses include exception text |
+| `DATABASE_PATH` | `data/codesentinel.db` | SQLite file for stored analyses |
+| `SERVE_FRONTEND` | unset (set in Docker) | directory of the web UI to serve at `/ui/` |
+| `MAX_UPLOAD_BYTES`, `MAX_ARCHIVE_BYTES`, `MAX_REPOSITORY_FILES` | 1 MB, 20 MB, 500 | upload limits |
+| `ML_ENABLED`, `ML_CHECKPOINT_PATH`, `ML_POLICY_PATH`, `ML_DEVICE` | on, `data/checkpoints/…`, cpu | model scores |
+
+The rate limit keys on the client's socket address. Behind a reverse proxy
+every user shares the proxy's address, so rate-limit in the proxy instead
+and leave `RATE_LIMIT_PER_MINUTE=0`.
+
 Interactive API docs: <http://127.0.0.1:8000/docs>. Analyses are stored in
 `data/codesentinel.db`; set `DATABASE_PATH` to move it. Source code is never
 stored — only findings and a SHA-256 of the input.

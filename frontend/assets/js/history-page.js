@@ -6,7 +6,7 @@
  * results page, downloaded as a report, or deleted.
  */
 
-import { deleteAnalysis, getSupportedLanguages, listAnalyses, reportUrl } from "./api.js";
+import { deleteAnalysis, getSupportedLanguages, listAnalyses, reportAction } from "./api.js";
 import { actionButton, clear, el, renderAnalysisTable, renderStatus } from "./render.js";
 
 const PAGE_SIZE = 20;
@@ -81,7 +81,7 @@ async function load() {
       actionButton("Open", "open_in_new", {
         href: `analysis-results.html?id=${encodeURIComponent(item.analysis_id)}`,
       }),
-      actionButton("Report", "download", { href: reportUrl(item.analysis_id) }),
+      actionButton("Report", "download", { onClick: reportAction(item.analysis_id) }),
       actionButton("Delete", "delete", {
         tone: "danger",
         onClick: async () => {

@@ -40,6 +40,24 @@ export function getBaseUrl() {
   }
 }
 
+/** API key for servers started with API_KEY; empty when not needed. */
+export function getApiKey() {
+  try {
+    return localStorage.getItem("codesentinel.apiKey") || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setApiKey(key) {
+  try {
+    if (key) localStorage.setItem("codesentinel.apiKey", key);
+    else localStorage.removeItem("codesentinel.apiKey");
+  } catch {
+    /* Non-fatal: the setting simply will not persist. */
+  }
+}
+
 export function setBaseUrl(url) {
   try {
     localStorage.setItem("codesentinel.apiBaseUrl", url);
@@ -59,7 +77,7 @@ async function request(path, { method = "GET", body, headers, timeoutMs } = {}) 
     response = await fetch(`${getBaseUrl()}${path}`, {
       method,
       body,
-      headers,
+      headers: getApiKey() ? { ...(headers || {}), "X-API-Key": getApiKey() } : headers,
       signal: controller.signal,
     });
   } catch (error) {
@@ -193,6 +211,39 @@ export async function deleteAnalysis(id) {
 }
 
 /** Absolute URL of a downloadable report; used as a link href. */
+/**
+ * Download a stored report as a file. Fetched rather than linked so the
+ * X-API-Key header can be sent when the server requires one.
+ */
+export async function downloadReport(id, format = "markdown") {
+  const key = getApiKey();
+  let response;
+  try {
+    response = await fetch(reportUrl(id, format), { headers: key ? { "X-API-Key": key } : undefined });
+  } catch {
+    throw new ApiError("offline", "Cannot reach the backend to download the report.");
+  }
+  if (!response.ok) {
+    throw new ApiError("http", `Report download failed (HTTP ${response.status}).`, { status: response.status });
+  }
+  const blob = await response.blob();
+  const match = /filename="?([^";]+)"?/.exec(response.headers.get("content-disposition") || "");
+  const name = match ? match[1] : `codesentinel-${id}.${format === "json" ? "json" : "md"}`;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Report download from a button; failures are shown, not swallowed. */
+export function reportAction(id, format = "markdown") {
+  return () => downloadReport(id, format).catch((error) => window.alert(error.message));
+}
+
 export function reportUrl(id, format = "markdown") {
   return `${getBaseUrl()}/analysis/${encodeURIComponent(id)}/report?format=${encodeURIComponent(format)}`;
 }
