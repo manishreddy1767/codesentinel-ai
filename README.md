@@ -163,6 +163,7 @@ one test that scores with the real checkpoint runs only with
 
 | Document | Contents |
 |---|---|
+| [reports/PROGRESS_REPORT.md](reports/PROGRESS_REPORT.md) | what is done, what is left, estimates and recommended order |
 | [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md) | test results, epoch trend, threshold and calibration, hybrids, error analysis |
 | [reports/COMPLETION_AUDIT.md](reports/COMPLETION_AUDIT.md) | every requirement with status and evidence |
 | [reports/REPRODUCIBILITY.md](reports/REPRODUCIBILITY.md) | environment and the exact commands, data to test evaluation |

@@ -1,0 +1,271 @@
+# CodeSentinel-AI — Progress Report
+
+**Date:** 30 Nov 2026
+**Repository:** `manishreddy1767/codesentinel-ai`, branch `main`
+**Prepared for:** the project owner and anyone reviewing the project's state
+
+This report says what is finished, what is measured, and what is still left,
+with an estimate for each remaining item. Every number comes from command
+output in this repository; the detailed evidence is in the documents linked in
+§8.
+
+---
+
+## 1. Summary
+
+The project has **two halves, and both are finished at the level planned**:
+
+1. **A working vulnerability-scanning application** — API, code analysis for
+   five languages, rule and taint detectors, result storage, reports, and a
+   web frontend with every page on live data.
+2. **A trained and evaluated ML model** — CodeBERT trained on PrimeVul, its
+   decision threshold fixed on validation data, the test split scored exactly
+   once, and the model served by the application.
+
+Headline result on the PrimeVul test split: **CodeBERT F1 0.2332, PR-AUC
+0.1632**, against **0.1065 / 0.0378 for the rule engine**, and 0.2086 F1 for
+CodeBERT in the PrimeVul paper.
+
+**Still left:** a command-line tool, CI/CD, support for more programming
+languages, deployment hardening, and the research items that were never built
+(GraphCodeBERT, GATv2). §5 lists them with estimates. Taken together, the
+product-facing items (CLI, CI/CD, hardening, 8 more languages for analysis)
+come to roughly **4–6 working days**; the ML items for new languages and the
+research items are measured in **weeks**.
+
+### By the numbers
+
+| | |
+|---|---|
+| Commits | 82 in total, 39 in the 29–30 Nov sessions |
+| Backend application code | 30 files, 5,586 lines |
+| ML pipeline code | 43 files, 8,678 lines |
+| Frontend | 9 pages, 10 JS modules (1,396 lines) |
+| Tests | **489 passing** + 1 opt-in, 20 test files, 5,808 lines |
+| Model training | 6 epochs, ~12.5 h on an RTX 3050 Laptop GPU, 0 crashes |
+| Test split evaluations | **1** (recorded in an append-only ledger) |
+
+---
+
+## 2. What is done
+
+### 2.1 Backend API — complete
+
+| Endpoint | Purpose | Tests |
+|---|---|---|
+| `GET /health` | service, storage, per-language parser and ML-model status | yes |
+| `GET /supported-languages` | languages, file extensions, parser availability | yes |
+| `POST /analyze` | analyze a code snippet | yes |
+| `POST /analyze/file` | analyze one uploaded file (≤ 1 MB) | 7 |
+| `POST /analyze/repository` | analyze every source file in a ZIP (≤ 20 MB, 500 files) | 16 |
+| `GET /analyses`, `/analyses/stats` | history with filters and paging; totals | yes |
+| `GET /analysis/{id}` | a stored analysis, exactly as first returned | yes |
+| `GET /analysis/{id}/report` | download as Markdown or JSON | yes |
+| `DELETE /analysis/{id}` | delete a stored analysis | yes |
+
+- **Storage:** SQLite. Findings are stored; source code never is, only its
+  SHA-256.
+- **Safety:** uploads are parsed, never executed. ZIP handling is tested
+  against zip bombs, path traversal, symlinks and vendored directories.
+- **Resilience:** if storage fails, the analysis is still returned (marked
+  `stored: false`); if the model is unavailable, the rest of the analysis is
+  unaffected.
+
+### 2.2 Code analysis — complete for 5 languages
+
+C, C++, Java, JavaScript and Python are parsed with tree-sitter and turned into
+a code property graph:
+
+| Component | State | Tests |
+|---|---|---|
+| AST | verified against tree-sitter in all 5 languages | in CPG tests |
+| Control-flow graph | rewritten to be language-aware (Java and JS used to be empty) | 70 |
+| Data-flow graph | rewritten (call arguments, Python and parameters used to be missing) | 57 |
+| Code property graph | linking made linear: a 109 KB file went from 140 s to 1.6 s, output identical | 27 |
+
+Covered constructs: if/else/elif, while, do-while, C-style and range for
+loops, break/continue, return, throw/raise, try/catch/finally, declarations,
+plain/compound/destructuring assignment, and module-level code.
+
+### 2.3 Detectors — complete; measured on real data for C/C++
+
+- **Rules engine:** command injection, SQL injection, code eval, unsafe
+  deserialization, DOM XSS, buffer overflow, format string, weak crypto,
+  hardcoded secrets. A 54-sample per-language corpus (35 vulnerable, 19 safe)
+  guards against regressions and false positives.
+- **Taint engine:** source-to-sink flows with string-literal masking and
+  argument-aware sinks (fixed a parameterized-SQL false positive).
+- **Measured on PrimeVul test (C/C++):** rules F1 0.1065; taint flags 4 of
+  25,911 functions with 0 true positives, because its rules target injection
+  while PrimeVul is mostly memory-safety bugs.
+
+### 2.4 Frontend — complete
+
+Dashboard, analyze code, results, vulnerability details, history (filters,
+paging, delete), reports (downloads) and repository upload. Every page uses
+the live API, and there is no sample or placeholder data anywhere (enforced
+by a test). All dynamic content is rendered with `textContent`, never
+`innerHTML`, so analyzed code cannot inject HTML (also enforced by a test).
+
+### 2.5 Dataset and ML pipeline — complete
+
+| Step | Result |
+|---|---|
+| Dataset | PrimeVul, official release, checksummed, read-only |
+| Leakage audit (7 dimensions) | **796 test and 1,310 validation functions** were near-copies of training functions |
+| Leakage removal | 2,324 training records removed; train↔test now clean |
+| One-command rebuild | `scripts/rebuild_data.sh`; reproduced every count exactly on 29 Nov |
+| Chunking | 298,192 chunks; long functions capped at 8 chunks |
+| Tuning | 4 Optuna trials on validation PR-AUC |
+| Training | 6 epochs, 1 attempt, **0 crashes**; best epoch 5 |
+| Threshold + calibration | fixed on validation only: threshold 0.060, Platt calibration |
+| Test evaluation | **once** |
+| Baselines, hybrids, error and sensitivity analyses | done from saved predictions |
+
+### 2.6 Model in the application — complete (C/C++)
+
+The trained model scores every C/C++ function in `/analyze` and
+`/analyze/file`. The score appears in its own panel on the results page and in
+the Markdown report. It never creates findings or changes the security score
+(reasons in §3). Measured on CPU: about 11.5 s for the first request (model
+load), then about 0.3 s per request. Other languages are reported as "not
+scored".
+
+### 2.7 Documentation and process — complete
+
+Final evaluation, completion audit, reproducibility guide, experiment protocol
+with recorded deviations, dataset card, research-contribution assessment,
+project status and README are all current. Commits are authored as
+manishreddy1767 and pushed to GitHub. No datasets, model files, databases or
+secrets are tracked in git.
+
+---
+
+## 3. Results
+
+PrimeVul test split: 25,911 functions, 695 vulnerable (2.68%).
+
+| Detector | Precision | Recall | F1 | PR-AUC |
+|---|---|---|---|---|
+| **CodeBERT (this project)** | 0.1739 | 0.3540 | **0.2332** | **0.1632** |
+| Rules engine | 0.1213 | 0.0950 | 0.1065 | 0.0378 |
+| Taint engine | 0.0000 | 0.0000 | 0.0000 | 0.0268 |
+| Model OR rules | 0.1498 | 0.3914 | 0.2166 | — |
+| Model AND rules | 0.2797 | 0.0576 | 0.0955 | — |
+| CodeBERT, PrimeVul paper | — | — | 0.2086 | — |
+
+What this means in practice:
+
+- Of 695 vulnerable functions, the model found **246** and missed 449, with
+  **1,169 false alarms**. About **one alert in six** is real.
+- The model is **at or slightly above the published level** for this
+  benchmark; every model in the PrimeVul paper, including 7B-parameter ones,
+  scores F1 0.18–0.21.
+- **Length bias:** the model found none of the vulnerable functions under 360
+  characters, and 57% of those in the longest tenth. Short vulnerable
+  functions are rarely flagged. This is the most important limitation, and the
+  reason the score is advisory in the application.
+
+Full analysis: `reports/FINAL_EVALUATION.md`.
+
+---
+
+## 4. Known limitations of what is built
+
+These are not missing features but limits of the finished parts.
+
+| Area | Limitation |
+|---|---|
+| Model | length bias; no threshold reaches 50% precision; C/C++ only; one training seed, so no confidence interval |
+| Detectors | measured on real data for C/C++ only; taint finds nothing on PrimeVul; finding confidence values are heuristic, not calibrated |
+| CFG/DFG | `switch` is a single node; no goto or labelled break; data flow is within one function and does not distinguish branches |
+| Repository scans | do not include model scores |
+| Storage | single-node SQLite; no user accounts or access control |
+| Frontend | no automated browser test (rendering is tested in Node) |
+| Configuration | `debug` defaults to `True`; CORS lists development origins only |
+| Git history | one early commit (12 Sep) is authored under another name; removing it would mean rewriting published history |
+
+---
+
+## 5. What is left
+
+### 5.1 Product work
+
+| # | Item | What it involves | Estimate |
+|---|---|---|---|
+| 1 | **CLI** | `codesentinel scan <path>`; JSON, SARIF and Markdown output; `--fail-on <severity>` exit codes; optional model scores; `pyproject.toml` packaging | ~0.5 day |
+| 2 | **CI** | GitHub Actions: run the 489 tests and linting on every push and pull request (CPU only, no dataset needed) | ~2 hours |
+| 3 | **CD / pull-request scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook | ~0.5 day |
+| 4 | **Docker image** | API + frontend in one image, model optional | ~2 hours |
+| 5 | **Deployment hardening** | `debug` off by default, production CORS, request rate limiting, optional API key | ~0.5 day |
+| 6 | **More languages — analysis** | per language (Go, PHP, Ruby, C#, TypeScript, Rust, Kotlin, Swift): grammar, CFG/DFG mapping, rules, taint, tests | ~2–4 hours each; ~2 days for 8 |
+| 7 | **Model scores in repository scans** | reuse the per-function scorer, with a time budget for large archives | ~2 hours |
+| 8 | **Browser end-to-end tests** | Playwright tests for the main pages | ~0.5 day |
+
+Items 1–8 together: **about 4–6 working days**.
+
+### 5.2 ML work
+
+| # | Item | What it involves | Estimate |
+|---|---|---|---|
+| 9 | **Model for other languages** | a labelled dataset per language (for example CVEfixes), leakage audit, chunking, training (~12 h GPU each), evaluation | ~1–2 weeks for 3–4 languages |
+| 10 | **Reduce the length bias** | length-stratified or length-matched training, then retrain and re-evaluate | ~2–3 days including ~12 h GPU |
+| 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
+| 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |
+
+Note: a new evaluation of a retrained model needs a fresh protocol entry. The
+test split's one-shot budget has been spent on the current model.
+
+### 5.3 Research items never built
+
+| # | Item | Why it is not done | Estimate |
+|---|---|---|---|
+| 13 | **GATv2 graph model** | needs a graph pipeline over 174k functions, `torch_geometric`, a node/edge schema, batching and training | multi-week |
+| 14 | **GraphCodeBERT** | needs token-aligned data-flow inputs the pipeline does not produce | ~1–2 weeks |
+| 15 | **Model explainability** | the model says which function, not which line | ~1 week |
+
+Without items 13–14, the originally proposed architectural contribution
+(security-aware graph + GATv2) does not exist. A narrower empirical paper on
+PrimeVul measurement practice (leakage audit, frozen-threshold protocol,
+length-bias finding) is supported by what is built.
+
+---
+
+## 6. Recommended order
+
+1. **CLI → CI → pull-request scanning** (about 1.5 days). This makes the tool
+   usable outside the web page and protects the 489 tests on every change.
+2. **Deployment hardening and Docker** (about 1 day), if it will be hosted.
+3. **More languages for analysis** (about 2 days for 8), starting with
+   TypeScript, which reuses the JavaScript work.
+4. **Length-bias fix and extra seeds**, if the model's numbers are going into a
+   paper.
+5. Research items only if the original graph-model contribution is still the
+   goal.
+
+---
+
+## 7. Risks
+
+- **GPU stability:** earlier CUDA crashes happened on battery power (30 W
+  limit). Long training runs need AC power; checkpoints every 250 batches and
+  the supervisor make a crash cost minutes, not hours.
+- **New-language work** often exposes gaps in the shared graph code, so the
+  per-language estimates may run over for the first one or two.
+- **Datasets for other languages** are smaller and noisier than PrimeVul;
+  models trained on them may score lower than the C/C++ model.
+
+---
+
+## 8. Evidence
+
+| Document | Contents |
+|---|---|
+| `reports/FINAL_EVALUATION.md` | all model and baseline results |
+| `reports/COMPLETION_AUDIT.md` | every requirement with status and evidence |
+| `reports/REPRODUCIBILITY.md` | environment and exact commands |
+| `reports/EXPERIMENT_PROTOCOL.md` | the protocol and its three recorded deviations |
+| `reports/DATASET_CARD.md` | dataset, leakage audit, imbalance |
+| `reports/RESEARCH_CONTRIBUTION.md` | proposed vs built; measured claims |
+| `PROJECT_STATUS.md` | phase-by-phase status |
+| `artifacts/test_evaluations.jsonl` | the one-shot test ledger (local, not in git) |
