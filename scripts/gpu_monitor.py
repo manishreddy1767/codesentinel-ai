@@ -20,7 +20,7 @@ import argparse
 import json
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # nvidia-smi clocks_throttle_reasons.active bitmask.
@@ -127,7 +127,7 @@ def sample_checkpoint(checkpoint_dir: Path) -> dict:
     try:
         stat = path.stat()
         return {
-            "ckpt_mtime": datetime.fromtimestamp(stat.st_mtime, timezone.utc).isoformat(),
+            "ckpt_mtime": datetime.fromtimestamp(stat.st_mtime, UTC).isoformat(),
             "ckpt_age_s": round(time.time() - stat.st_mtime, 1),
             "ckpt_mib": round(stat.st_size / 1024**2, 1),
         }
@@ -148,7 +148,7 @@ def main() -> None:
     print(f"sampling every {args.interval}s -> {args.out}")
 
     for _ in range(args.max_samples):
-        record = {"time": datetime.now(timezone.utc).isoformat()}
+        record = {"time": datetime.now(UTC).isoformat()}
         record.update(sample_gpu())
         record.update(sample_process())
         record.update(sample_checkpoint(args.checkpoint_dir))

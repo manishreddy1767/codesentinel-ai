@@ -275,7 +275,7 @@ def main() -> None:
         "languages": {},
     }
     detectors = ("rules", "taint", "rules_taint")
-    for language in sorted(by_language, key=lambda l: -len(by_language[l])):
+    for language in sorted(by_language, key=lambda lang: -len(by_language[lang])):
         group = by_language[language]
         report["languages"][language] = {
             "pairs": len(group),

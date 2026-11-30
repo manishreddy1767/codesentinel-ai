@@ -138,7 +138,7 @@ jobs:
         run: docker logs cs || true
 
   lint:
-    name: ruff (errors only)
+    name: ruff
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -147,6 +147,5 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m pip install ruff
-      # Syntax errors, undefined names and invalid comparisons. Style rules
-      # are not enforced yet (see reports/COMPLETION_GUIDE.md, phase 1.2).
-      - run: ruff check backend scripts conftest.py --select E9,F63,F7,F82 --output-format github
+      # Rules and per-file exceptions live in pyproject.toml [tool.ruff].
+      - run: ruff check . --output-format github

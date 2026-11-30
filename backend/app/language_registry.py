@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache
 
 
 @dataclass(frozen=True)
@@ -116,7 +116,7 @@ def _looks_like_jsx(code: str) -> bool:
     return bool(re.search(r"</[A-Za-z][\w.]*\s*>|<[A-Za-z][\w.]*(\s[^<>]*)?/>", code))
 
 
-@lru_cache(maxsize=None)
+@cache
 def load_grammar(module: str, function: str):
     """Import a grammar package and build its tree_sitter.Language (cached)."""
 

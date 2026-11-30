@@ -31,9 +31,10 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from app.config import settings
 
@@ -409,6 +410,8 @@ def score_code(code: str, language: str) -> dict[str, Any]:
 
         raw = [float(p) for p in model.predict([unit.code for unit in units])]
         scores = model.calibrate(raw) if model.calibrate else raw
+        if len(scores) != len(units):
+            raise ValueError(f"model returned {len(scores)} scores for {len(units)} functions")
     except Exception as error:  # noqa: BLE001
         logger.exception("ML scoring failed")
         return _unavailable(f"scoring failed: {error}", language)
@@ -421,7 +424,7 @@ def score_code(code: str, language: str) -> dict[str, Any]:
             "score": round(score, 6),
             "flagged": score >= model.threshold,
         }
-        for unit, score in zip(units, scores)
+        for unit, score in zip(units, scores, strict=True)
     ]
 
     top = max(functions, key=lambda item: item["score"])

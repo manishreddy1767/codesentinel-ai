@@ -2,7 +2,6 @@ import re
 
 from app.services.language_rules import INTERPOLATION, TAINT_PROFILES
 
-
 # =========================================================
 # COMMON SANITIZERS
 # =========================================================

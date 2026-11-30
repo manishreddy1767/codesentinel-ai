@@ -48,3 +48,22 @@ Repository = "https://github.com/manishreddy1767/codesentinel-ai"
 [tool.setuptools.packages.find]
 where = ["backend"]
 include = ["app", "app.*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["legacy", "artifacts", "data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Path setup has to run before these imports (two import roots, see conftest.py).
+"conftest.py" = ["E402"]
+"scripts/*.py" = ["E402"]
+"backend/ml/**/*.py" = ["E402"]
+# Test data is written as it appears in source files, long lines included.
+"backend/tests/**/*.py" = ["E402", "E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "backend"]

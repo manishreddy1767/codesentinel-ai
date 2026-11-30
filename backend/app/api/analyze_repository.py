@@ -24,18 +24,17 @@ Safety rules
 from __future__ import annotations
 
 import io
+import logging
 import stat
+import time
 import zipfile
 from pathlib import PurePosixPath
 from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from app.language_registry import EXTENSION_TO_LANGUAGE
 from app.config import settings
-import logging
-import time
-
+from app.language_registry import EXTENSION_TO_LANGUAGE
 from app.services.analyzer import analyze_code
 from app.services.ml_service import ML_LANGUAGES, score_code
 from app.services.result_service import build_response

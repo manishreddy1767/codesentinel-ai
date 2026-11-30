@@ -12,9 +12,8 @@ Also detects whether identical code has conflicting labels.
 """
 
 import json
-from pathlib import Path
 from collections import defaultdict
-
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -55,7 +54,6 @@ def load_dataset(name, path):
 
     with open(
         path,
-        "r",
         encoding="utf-8",
     ) as file:
 
@@ -235,7 +233,7 @@ def main():
     max_examples = 10
 
     for index, (
-        signature,
+        _signature,
         records,
     ) in enumerate(
         overlaps[:max_examples],

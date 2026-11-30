@@ -26,10 +26,11 @@ import hashlib
 import json
 import sqlite3
 import threading
+from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS analyses (
@@ -104,7 +105,7 @@ class AnalysisStore:
         if not result.get("analysis_id"):
             raise ValueError("result must carry an analysis_id")
 
-        created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        created_at = datetime.now(UTC).isoformat(timespec="seconds")
         stored = {**result, "created_at": created_at}
         risk = stored.get("security_risk") or {}
         summary = stored.get("vulnerability_summary") or {}

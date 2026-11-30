@@ -32,16 +32,16 @@ one dataset.
 
 import argparse
 import json
-from collections import Counter, defaultdict
-from pathlib import Path
-
-import numpy as np
 
 # Allow the documented invocation (`python scripts/<name>.py`) to work: running a
 # script by path puts *its own* directory on sys.path, not the repository root,
 # so `import backend...` would fail. Prepending the root keeps the form printed
 # in the docstring above honest without requiring PYTHONPATH to be set.
 import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 

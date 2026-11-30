@@ -434,3 +434,12 @@ def test_real_checkpoint_scores_code(monkeypatch):
     assert result["available"] is True, result["reason"]
     assert [f["name"] for f in result["functions"]] == ["add", "copy"]
     assert all(0.0 <= f["score"] <= 1.0 for f in result["functions"])
+
+
+def test_a_model_returning_the_wrong_number_of_scores_is_reported():
+    ml_service.set_scorer(MLScorer(lambda: LoadedModel(lambda sources: [0.9], 0.5, None, {})))
+
+    result = score_code(TWO_FUNCTIONS_C, "c")  # two functions, one score
+
+    assert result["available"] is False
+    assert "1 scores for 2 functions" in result["reason"]

@@ -12,9 +12,10 @@ import pytest
 
 pytest.importorskip("fastapi")
 
+from fastapi.testclient import TestClient
+
 from app.config import settings
 from app.main import app
-from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_JS = REPO_ROOT / "frontend" / "assets" / "js"

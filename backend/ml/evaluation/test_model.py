@@ -15,6 +15,7 @@ is deliberately not provided.
 
 import argparse
 import json
+from datetime import UTC
 from pathlib import Path
 
 from backend.ml import config
@@ -36,7 +37,7 @@ def _record_test_evaluation(args, metrics) -> None:
     """
 
     import hashlib
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     ledger_path = config.ARTIFACTS_DIR / "test_evaluations.jsonl"
 
@@ -46,7 +47,7 @@ def _record_test_evaluation(args, metrics) -> None:
         digest = "unknown"
 
     entry = {
-        "time": datetime.now(timezone.utc).isoformat(),
+        "time": datetime.now(UTC).isoformat(),
         "checkpoint": str(args.checkpoint),
         "checkpoint_sha256_16": digest,
         "threshold": metrics.threshold,

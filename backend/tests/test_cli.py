@@ -136,8 +136,9 @@ def test_languages_command_lists_all(capsys):
 
 
 def test_scan_never_writes_the_analysis_database(project, capsys):
-    from app.config import settings
     from pathlib import Path
+
+    from app.config import settings
 
     run(capsys, "scan", ".")
 

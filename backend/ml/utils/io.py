@@ -1,14 +1,15 @@
 """JSONL helpers shared by every stage of the ML pipeline."""
 
 import json
+from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, Tuple
+from typing import Any
 
 
 def read_jsonl(
     path: str | Path,
     skip_invalid: bool = True,
-) -> Iterator[Tuple[int, Dict[str, Any]]]:
+) -> Iterator[tuple[int, dict[str, Any]]]:
     """
     Yield ``(line_number, record)`` pairs from a JSONL file.
 
@@ -35,7 +36,7 @@ def read_jsonl(
                     raise
 
 
-def write_jsonl(path: str | Path, records: Iterable[Dict[str, Any]]) -> int:
+def write_jsonl(path: str | Path, records: Iterable[dict[str, Any]]) -> int:
     """Write records as JSONL, creating parent directories. Returns the count."""
 
     path = Path(path)
@@ -60,7 +61,7 @@ def count_lines(path: str | Path) -> int:
         return sum(1 for line in handle if line.strip())
 
 
-def detect_field(record: Dict[str, Any], candidates: Iterable[str]) -> str | None:
+def detect_field(record: dict[str, Any], candidates: Iterable[str]) -> str | None:
     """Return the first candidate key present in ``record``."""
 
     for candidate in candidates:

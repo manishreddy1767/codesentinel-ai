@@ -1,12 +1,12 @@
+from app.services.confidence_service import assign_confidence
+from app.services.cpg_service import build_cpg
+from app.services.cpg_vulnerability_service import link_vulnerabilities_to_cpg
+from app.services.deduplication_service import deduplicate_vulnerabilities
 from app.services.language_service import detect_language
 from app.services.parser_service import get_parser
-from app.services.cpg_service import build_cpg
-from app.services.vulnerability_service import detect_vulnerabilities
-from app.services.cpg_vulnerability_service import link_vulnerabilities_to_cpg
-from app.services.taint_service import detect_taint_flows
 from app.services.risk_service import calculate_security_risk
-from app.services.confidence_service import assign_confidence
-from app.services.deduplication_service import deduplicate_vulnerabilities
+from app.services.taint_service import detect_taint_flows
+from app.services.vulnerability_service import detect_vulnerabilities
 
 
 def analyze_code(code: str, language: str | None = None):

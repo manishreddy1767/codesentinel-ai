@@ -1,13 +1,11 @@
 from fastapi import APIRouter, HTTPException
 
 from app.api.errors import internal_error
-
 from app.schemas.request import AnalyzeRequest
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
 from app.services.ml_service import score_code
 from app.services.result_service import build_response, persist
-
 
 router = APIRouter(tags=["Analysis"])
 

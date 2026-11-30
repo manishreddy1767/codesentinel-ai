@@ -22,7 +22,7 @@ import platform
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.ml import config
@@ -61,7 +61,7 @@ def environment_snapshot() -> dict:
     """Everything about the machine that could change a number."""
 
     snapshot = {
-        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "timestamp_utc": datetime.now(UTC).isoformat(),
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "git": _git_metadata(),
@@ -144,7 +144,7 @@ class RunRecorder:
         """Append one event. Never raises: logging must not kill a run."""
 
         record = {
-            "time": datetime.now(timezone.utc).isoformat(),
+            "time": datetime.now(UTC).isoformat(),
             "elapsed_seconds": round(time.time() - self.started, 3),
             "event": event,
         }

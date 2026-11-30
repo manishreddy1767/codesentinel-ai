@@ -8,7 +8,6 @@ same code runs unchanged on a laptop CPU, a single GPU box, or CI.
 import os
 from pathlib import Path
 
-
 # ----------------------------------------------------------------------
 # Paths
 # ----------------------------------------------------------------------
