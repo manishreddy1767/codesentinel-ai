@@ -1,0 +1,24 @@
+# docker compose up --build   ->  web UI at http://localhost:8000/ui/
+#                                   API docs at http://localhost:8000/docs
+services:
+  codesentinel:
+    build:
+      context: .
+      args:
+        # 1 = also install CPU PyTorch so C/C++ functions get model scores
+        # (needs the checkpoint and decision policy in the data volume).
+        WITH_ML: "0"
+    image: codesentinel-ai:local
+    ports:
+      - "8000:8000"
+    environment:
+      DEBUG: "false"
+      ML_ENABLED: "true"
+    volumes:
+      # Stored analyses, and optionally checkpoints/best_codebert.pt +
+      # checkpoints/decision_policy.json for model scores.
+      - codesentinel-data:/srv/data
+    restart: unless-stopped
+
+volumes:
+  codesentinel-data:

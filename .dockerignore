@@ -1,0 +1,18 @@
+# Keep the build context small and free of data, models and secrets.
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+data
+artifacts
+legacy
+reports
+docs
+scripts
+backend/tests
+*.pt
+*.db
+.env
+.env.*

@@ -92,6 +92,21 @@ cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 80
 cd frontend && ../.venv/Scripts/python -m http.server 5500
 ```
 
+### With Docker
+
+```bash
+docker compose up --build
+# web UI:   http://localhost:8000/ui/
+# API docs: http://localhost:8000/docs
+```
+
+One container serves the API and the web UI, runs as a non-root user, and
+keeps analyses in the `codesentinel-data` volume. Model scores are off in the
+default image; build with `WITH_ML=1` (in `docker-compose.yml`) and put
+`checkpoints/best_codebert.pt` and `checkpoints/decision_policy.json` in the
+volume to enable them. `DEBUG` is off by default: unexpected errors return a
+generic message with an error id that matches the server log.
+
 Interactive API docs: <http://127.0.0.1:8000/docs>. Analyses are stored in
 `data/codesentinel.db`; set `DATABASE_PATH` to move it. Source code is never
 stored — only findings and a SHA-256 of the input.

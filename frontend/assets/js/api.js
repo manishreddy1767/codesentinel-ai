@@ -9,7 +9,12 @@
  * have to parse an error message string to decide what to render.
  */
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:8000";
+// Served by the API itself at /ui/ (the Docker image): call the same origin.
+// Otherwise (local development, frontend on :5500): the API on :8000.
+const DEFAULT_BASE_URL =
+  typeof window !== "undefined" && window.location.pathname.startsWith("/ui/")
+    ? window.location.origin
+    : "http://127.0.0.1:8000";
 const DEFAULT_TIMEOUT_MS = 60000;
 
 /** Error with a machine-readable `kind`, so callers never regex a message. */

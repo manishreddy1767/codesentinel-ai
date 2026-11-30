@@ -45,6 +45,11 @@ class Settings(BaseSettings):
         Path(__file__).resolve().parents[2] / "data" / "codesentinel.db"
     )
 
+    # Directory of the static frontend to serve at /ui/ from this same
+    # process (set in the Docker image). Unset: the API serves no pages and
+    # the frontend is served separately, as in local development.
+    serve_frontend: str | None = None
+
     # CodeBERT scoring (app/services/ml_service.py). Relative paths are
     # resolved against the repository root. The model is loaded lazily on the
     # first C/C++ analysis; if anything is missing the API reports the ML

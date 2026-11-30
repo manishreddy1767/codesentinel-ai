@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.analyses import router as analyses_router
 from app.api.analyze import router as analyze_router
@@ -38,3 +41,22 @@ async def root():
         "version": settings.app_version,
         "status": "running",
     }
+
+
+def mount_frontend(application: FastAPI, directory: str | None) -> bool:
+    """Serve the static frontend at /ui/ when `directory` is set.
+
+    Mounted after every API route, under its own prefix, so a page can never
+    shadow an endpoint. Returns whether anything was mounted.
+    """
+
+    if not directory:
+        return False
+    path = Path(directory)
+    if not (path / "index.html").is_file():
+        raise RuntimeError(f"SERVE_FRONTEND={directory!r} has no index.html")
+    application.mount("/ui", StaticFiles(directory=path, html=True), name="ui")
+    return True
+
+
+mount_frontend(app, settings.serve_frontend)
