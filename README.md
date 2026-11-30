@@ -2,9 +2,46 @@
 
 Source-code vulnerability detection: a FastAPI service that parses C, C++,
 Java, JavaScript and Python with tree-sitter, builds a code property graph
-(AST + CFG + DFG), runs rule-based and taint analysis, stores results, and
-serves a static web frontend. A separate CodeBERT classifier pipeline is
-trained and evaluated on PrimeVul.
+(AST + CFG + DFG), runs rule-based and taint analysis, scores C/C++ functions
+with a CodeBERT classifier trained on PrimeVul, stores results, and serves a
+static web frontend.
+
+## Status (30 Nov 2026)
+
+| Area | State |
+|---|---|
+| Backend API — analyze snippet / file / ZIP repository, history, stats, reports, delete, health | complete, tested |
+| AST, CFG, DFG, code property graph — C, C++, Java, JavaScript, Python | complete, tested per language |
+| Rule and taint detectors — 5 languages | complete; measured on real data for C/C++ |
+| Frontend — dashboard, analyze, results, details, history, reports, repository | complete, every page on the live API |
+| CodeBERT model — trained 6 epochs, test split evaluated once | complete (results below) |
+| Model scores in the API, results page and reports | complete (C/C++, advisory) |
+| Tests | **489 passing**, 1 opt-in |
+| CLI, CI/CD, more languages | not started — see [Roadmap](#roadmap) |
+
+## Results
+
+PrimeVul **test** split (25,911 functions, 695 vulnerable), scored once, at the
+threshold frozen on validation:
+
+| Detector | Precision | Recall | **F1** | **PR-AUC** |
+|---|---|---|---|---|
+| **CodeBERT (this project)** | 0.1739 | 0.3540 | **0.2332** | **0.1632** |
+| Rules engine | 0.1213 | 0.0950 | 0.1065 | 0.0378 |
+| Taint engine | 0.0000 | 0.0000 | 0.0000 | 0.0268 |
+| CodeBERT, PrimeVul paper (Ding et al.) | — | — | 0.2086 | — |
+| Chance (always positive) | 0.0268 | 1.0000 | 0.0522 | 0.0268 |
+
+- The model more than doubles the rules engine's F1 and reaches 6.1× chance
+  PR-AUC; it is at or slightly above the published CodeBERT result.
+- About **one alert in six is a real vulnerability** (246 found, 1,169 false
+  alarms, 449 missed).
+- **Main limitation: length bias.** Recall is 0 for functions under 360
+  characters and 0.57 for the longest tenth, so short vulnerable functions are
+  rarely flagged. This is why the model's score is shown beside the rule
+  findings and never changes the security score.
+
+Full results, protocol and error analysis: [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md).
 
 ## Layout
 
@@ -16,8 +53,8 @@ backend/
 └── tests/      pytest suite (API, graphs, detectors, ML pipeline)
 frontend/       static pages + ES modules talking to the API
 data/           datasets, checkpoints, the analysis DB (gitignored) -> data/README.md
-reports/        dataset card, protocol, reproducibility, completion audit
-scripts/        training supervisor, checkpoint verification, analysis tools
+reports/        final evaluation, dataset card, protocol, reproducibility, audit
+scripts/        data rebuild, training supervisor, checkpoint verification, analysis tools
 ```
 
 ## Setup
@@ -53,9 +90,9 @@ stored — only findings and a SHA-256 of the input.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | status, version, storage and per-language parser checks |
+| GET | `/health` | status, version, storage, per-language parser and ML-model checks |
 | GET | `/supported-languages` | languages, extensions, parser availability |
-| POST | `/analyze` | analyze a code snippet (JSON) |
+| POST | `/analyze` | analyze a code snippet (JSON); C/C++ also get per-function model scores |
 | POST | `/analyze/file` | analyze one uploaded source file (≤ 1 MB) |
 | POST | `/analyze/repository` | analyze every source file in a ZIP (≤ 20 MB, 500 files); never extracted or executed |
 | GET | `/analyses` | stored analyses, newest first; `limit`, `offset`, `language`, `risk_level` |
@@ -121,3 +158,32 @@ and gives every test its own throwaway analysis database):
 No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
 one test that scores with the real checkpoint runs only with
 `CODESENTINEL_ML_E2E=1`. 489 tests pass on a CPU-only install.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md) | test results, epoch trend, threshold and calibration, hybrids, error analysis |
+| [reports/COMPLETION_AUDIT.md](reports/COMPLETION_AUDIT.md) | every requirement with status and evidence |
+| [reports/REPRODUCIBILITY.md](reports/REPRODUCIBILITY.md) | environment and the exact commands, data to test evaluation |
+| [reports/EXPERIMENT_PROTOCOL.md](reports/EXPERIMENT_PROTOCOL.md) | the evaluation protocol, fixed in advance, and its recorded deviations |
+| [reports/DATASET_CARD.md](reports/DATASET_CARD.md) | PrimeVul as used here: leakage audit, splits, imbalance |
+| [reports/RESEARCH_CONTRIBUTION.md](reports/RESEARCH_CONTRIBUTION.md) | what was proposed vs built, and which claims are measured |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | phase-by-phase status |
+| [backend/ml/README.md](backend/ml/README.md) | the ML pipeline in detail |
+
+## Roadmap
+
+Not implemented yet. Estimates are rough and assume the same pace as the
+work so far.
+
+| Item | What it involves | Estimate |
+|---|---|---|
+| **CLI** | `codesentinel scan <path>` with JSON / SARIF / Markdown output, `--fail-on <severity>` exit codes, optional model scores; `pyproject.toml` packaging | ~0.5 day |
+| **CI** | GitHub Actions running the test suite and linting on every push and pull request (CPU only) | ~2 hours |
+| **CD / PR scanning** | an Action that scans pull requests and uploads SARIF to GitHub Code Scanning; pre-commit hook; optional Docker image | ~0.5–1 day |
+| **More languages — analysis** | per language (Go, PHP, Ruby, C#, TypeScript, Rust, Kotlin…): grammar, CFG/DFG mapping, rules, taint, tests | ~2–4 hours each |
+| **More languages — model** | a labelled dataset per language (PrimeVul is C/C++ only), leakage audit, training (~12 h GPU each), evaluation | ~1–2 weeks for 3–4 languages |
+
+Also not implemented: GraphCodeBERT and GATv2 graph models, multi-seed training
+runs, and a fix for the model's length bias.
