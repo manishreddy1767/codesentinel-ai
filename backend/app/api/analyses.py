@@ -15,7 +15,7 @@ import json
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.schemas.request import SUPPORTED_LANGUAGES
+from app.language_registry import SUPPORTED_LANGUAGES
 from app.services.report_service import render_markdown
 from app.services.storage_service import MAX_PAGE_SIZE, get_store
 

@@ -1,13 +1,6 @@
 from pydantic import BaseModel, Field, field_validator
 
-
-SUPPORTED_LANGUAGES = {
-    "python",
-    "javascript",
-    "java",
-    "c",
-    "cpp",
-}
+from app.language_registry import SUPPORTED_LANGUAGES, normalize_language
 
 
 class AnalyzeRequest(BaseModel):
@@ -34,23 +27,13 @@ class AnalyzeRequest(BaseModel):
     @classmethod
     def validate_language(cls, value: str):
 
-        language = value.strip().lower()
-
-        aliases = {
-            "js": "javascript",
-            "py": "python",
-            "c++": "cpp",
-        }
-
-        language = aliases.get(
-            language,
-            language,
-        )
+        language = normalize_language(value)
 
         if language not in SUPPORTED_LANGUAGES:
             raise ValueError(
                 "Unsupported language. Supported languages are: "
-                "python, javascript, java, c, cpp."
+                + ", ".join(sorted(SUPPORTED_LANGUAGES))
+                + "."
             )
 
         return language

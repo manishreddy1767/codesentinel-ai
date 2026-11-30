@@ -31,7 +31,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from app.api.analyze_file import EXTENSION_TO_LANGUAGE
+from app.language_registry import EXTENSION_TO_LANGUAGE
 from app.config import settings
 from app.services.analyzer import analyze_code
 from app.services.result_service import build_response

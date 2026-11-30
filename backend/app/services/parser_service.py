@@ -1,39 +1,18 @@
-from tree_sitter import Language, Parser
-import tree_sitter_c
-import tree_sitter_cpp
-import tree_sitter_python
-import tree_sitter_javascript
-import tree_sitter_java
+from tree_sitter import Parser
+
+from app.language_registry import grammar_for, load_grammar
 
 
-def get_parser(language: str) -> Parser:
+def get_parser(language: str, code: str | None = None) -> Parser:
     """
     Returns a Tree-sitter parser for the requested language.
+
+    `code` lets a language pick a grammar variant for the text being parsed
+    (see `language_registry.grammar_for`). Raises ValueError for an unknown
+    language and ImportError when its grammar package is not installed.
     """
 
-    parser = Parser()
-
-    if language == "c":
-        parser.language = Language(tree_sitter_c.language())
-
-    elif language == "cpp":
-        parser.language = Language(tree_sitter_cpp.language())
-
-    elif language == "python":
-        parser.language = Language(tree_sitter_python.language())
-
-    elif language == "javascript":
-        parser.language = Language(tree_sitter_javascript.language())
-
-    elif language == "java":
-        parser.language = Language(tree_sitter_java.language())
-
-    else:
-        raise ValueError(
-            f"Unsupported parser language: {language}"
-        )
-
-    return parser
+    return Parser(load_grammar(*grammar_for(language, code)))
 
 
 def validate_source_code(code: str) -> bool:

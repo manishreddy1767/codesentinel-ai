@@ -23,24 +23,18 @@ from pathlib import PurePosixPath
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from app.api.languages import LANGUAGE_INFO
 from app.config import settings
-from app.schemas.request import SUPPORTED_LANGUAGES
+from app.language_registry import (
+    EXTENSION_TO_LANGUAGE,
+    SUPPORTED_LANGUAGES,
+    normalize_language,
+)
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
 from app.services.ml_service import score_code
 from app.services.result_service import build_response, persist
 
 router = APIRouter(tags=["Analysis"])
-
-# extension -> language, built from the same table the metadata endpoint serves
-# so the two can never disagree.
-EXTENSION_TO_LANGUAGE = {
-    extension: language
-    for language, info in LANGUAGE_INFO.items()
-    for extension in info["extensions"]
-}
-
 
 def _safe_basename(filename: str | None) -> str:
     """Strip any directory component from a client-supplied filename."""
@@ -70,10 +64,7 @@ async def analyze_file(
 
     # ---- resolve the language ------------------------------------------
     if language:
-        resolved = language.strip().lower()
-        resolved = {"js": "javascript", "py": "python", "c++": "cpp"}.get(
-            resolved, resolved
-        )
+        resolved = normalize_language(language)
 
         if resolved not in SUPPORTED_LANGUAGES:
             raise HTTPException(

@@ -33,7 +33,7 @@ CLEAN_C = "int add(int a, int b) { return a + b; }"
 def test_supported_languages_lists_every_validator_language():
     """The selector must offer exactly what the request validator accepts."""
 
-    from app.schemas.request import SUPPORTED_LANGUAGES
+    from app.language_registry import SUPPORTED_LANGUAGES
 
     payload = client.get("/supported-languages").json()
     returned = {language["id"] for language in payload["languages"]}

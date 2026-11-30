@@ -13,23 +13,15 @@ it would make a real installation problem look like an intentional limitation.
 
 from fastapi import APIRouter
 
-from app.schemas.request import SUPPORTED_LANGUAGES
+from app.language_registry import ALIASES, LANGUAGES, SUPPORTED_LANGUAGES
 
 router = APIRouter(tags=["Metadata"])
 
-# Display metadata. Kept next to the endpoint because it is presentation
-# detail, not analysis behaviour.
+# Kept for importers: label and extensions per language, from the registry.
 LANGUAGE_INFO = {
-    "c": {"label": "C", "extensions": [".c", ".h"]},
-    "cpp": {"label": "C++", "extensions": [".cpp", ".cc", ".cxx", ".hpp", ".hh"]},
-    "python": {"label": "Python", "extensions": [".py"]},
-    "javascript": {"label": "JavaScript", "extensions": [".js", ".mjs", ".cjs"]},
-    "java": {"label": "Java", "extensions": [".java"]},
+    spec.id: {"label": spec.label, "extensions": list(spec.extensions)}
+    for spec in LANGUAGES.values()
 }
-
-# Aliases accepted by the request validator, surfaced so the UI can accept the
-# same spellings a user might type.
-ALIASES = {"js": "javascript", "py": "python", "c++": "cpp"}
 
 
 def _parser_available(language: str) -> bool:

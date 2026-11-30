@@ -12,7 +12,7 @@ from fastapi import APIRouter
 
 from app.api.languages import _parser_available
 from app.config import settings
-from app.schemas.request import SUPPORTED_LANGUAGES
+from app.language_registry import SUPPORTED_LANGUAGES
 from app.services.ml_service import ml_status
 from app.services.storage_service import get_store
 

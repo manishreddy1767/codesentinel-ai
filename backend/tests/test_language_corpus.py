@@ -115,7 +115,7 @@ def test_safe_sample_has_no_findings(language, name, code):
 
 
 def test_corpus_covers_every_supported_language():
-    from app.schemas.request import SUPPORTED_LANGUAGES
+    from app.language_registry import SUPPORTED_LANGUAGES
 
     assert {s[0] for s in VULNERABLE} == SUPPORTED_LANGUAGES
     assert {s[0] for s in SAFE} == SUPPORTED_LANGUAGES
