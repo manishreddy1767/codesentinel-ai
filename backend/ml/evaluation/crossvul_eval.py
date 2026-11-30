@@ -116,7 +116,21 @@ def _analyze(task):
 NAME = re.compile(r"^dataset_final_sorted/(CWE-[^/]+|None)/([^/]+)/(bad|good)_(\d+)_(\d+)$")
 
 
-def load_tasks(zip_path: Path, limit_per_language: int | None):
+def split_of(commit: int) -> str:
+    """'test' for about a quarter of CVE-fix commits, 'dev' for the rest.
+
+    Split by commit, so every file of one fix lands on the same side, and by a
+    fixed hash, so the split never changes. Detector rules are tuned on 'dev';
+    'test' is scored only to report the result.
+    """
+
+    import zlib
+
+    return "test" if zlib.crc32(str(commit).encode()) % 4 == 0 else "dev"
+
+
+def load_tasks(zip_path: Path, limit_per_language: int | None,
+               split: str = "all", languages: set[str] | None = None):
     """Pairs whose both halves exist, mapped to an analyzer language."""
 
     archive = zipfile.ZipFile(zip_path)
@@ -143,6 +157,10 @@ def load_tasks(zip_path: Path, limit_per_language: int | None):
             continue
         if info.file_size > MAX_BYTES or good.file_size > MAX_BYTES:
             skipped["over 1 MB"] += 1
+            continue
+        if split != "all" and split_of(int(commit)) != split:
+            continue
+        if languages and language not in languages:
             continue
         if limit_per_language and seen_per_language[language] >= limit_per_language:
             continue
@@ -283,6 +301,9 @@ def main() -> None:
     parser.add_argument("--zip", type=Path, default=DEFAULT_ZIP)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--limit-per-language", type=int, default=None)
+    parser.add_argument("--split", choices=["all", "dev", "test"], default="all",
+                        help="dev: tune on these; test: held out, report only (split by commit)")
+    parser.add_argument("--languages", default="", help="comma-separated analyzer languages (default: all)")
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
 
@@ -295,7 +316,9 @@ def main() -> None:
     from app.services.language_rules import LANGUAGE_RULES  # noqa: F401  (import check)
 
     started = time.time()
-    pairs, tasks, skipped = load_tasks(args.zip, args.limit_per_language)
+    languages = {x.strip() for x in args.languages.split(",") if x.strip()} or None
+    pairs, tasks, skipped = load_tasks(args.zip, args.limit_per_language, args.split, languages)
+    print(f"split: {args.split}  languages: {sorted(languages) if languages else 'all'}")
     print(f"pairs: {len(pairs)}  files: {len(tasks)}  skipped: {dict(skipped)}")
 
     results, errors, slowest = {}, [], []
@@ -316,6 +339,8 @@ def main() -> None:
 
     report = {
         "dataset": "CrossVul v2.0 (Zenodo 4734050, CC-BY-4.0)",
+        "split": args.split,
+        "languages_filter": sorted(languages) if languages else None,
         "archive_md5": digest,
         "pairs_evaluated": len(ok_pairs),
         "skipped": dict(skipped),
