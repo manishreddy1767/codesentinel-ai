@@ -687,7 +687,9 @@
   const container = document.getElementById("threejs-container");
 
   if (!container || typeof THREE === "undefined") {
-    console.error("CodeSentinel-AI: Three.js failed to initialize.");
+    // Decorative background only (Three.js comes from a CDN and is absent
+    // offline); the page works without it, so this is not an error.
+    console.info("CodeSentinel-AI: background animation unavailable (Three.js not loaded).");
     return;
   }
 

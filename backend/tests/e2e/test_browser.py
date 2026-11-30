@@ -91,6 +91,20 @@ def browser():
 @pytest.fixture
 def page(browser):
     context = browser.new_context(accept_downloads=True)
+    # Hermetic: only the local test server is reachable. The pages also load
+    # Tailwind and fonts from CDNs; a slow network used to stall the "load"
+    # event, and styling is not what these tests check.
+    def route(route):
+        url = route.request.url
+        if url.startswith("http://127.0.0.1:"):
+            route.continue_()
+        elif "cdn.tailwindcss.com" in url:
+            # Pages assign tailwind.config inline; a stub keeps that working.
+            route.fulfill(content_type="application/javascript", body="window.tailwind = window.tailwind || {};")
+        else:
+            route.abort()
+
+    context.route("**/*", route)
     page = context.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))

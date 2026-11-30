@@ -202,7 +202,7 @@ These are not missing features but limits of the finished parts.
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 1 | ~~CLI~~ | **DONE 30 Nov** — `codesentinel scan` (file / directory / zip; text, JSON, SARIF 2.1.0, Markdown; `--fail-on`, `--min-severity`); `pip install .`; checked in CI | — |
-| 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, browser e2e, CLI, Docker smoke test, errors-only lint; all green | — |
+| 2 | ~~CI~~ | **DONE 30 Nov** — GitHub Actions: tests on Ubuntu and Windows, browser e2e, CLI, Docker smoke test, full ruff lint (E, F, W, B, I, UP); all green | — |
 | 3 | ~~CD / pull-request scanning~~ | **DONE 30 Nov** — `action.yml` (composite), self-scan workflow uploading SARIF to Code Scanning, pre-commit hook, `--exclude` and `codesentinel: ignore` | — |
 | 4 | ~~Docker image~~ | **DONE 30 Nov** — one non-root container serving API + UI at `/ui/`, `docker compose up`, model optional | — |
 | 5 | ~~Deployment hardening~~ | **DONE 30 Nov** — debug off with generic 500s, optional `API_KEY`, per-IP rate limit, CORS without credentials, settings-page connection panel | — |

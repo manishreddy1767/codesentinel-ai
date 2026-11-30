@@ -85,7 +85,7 @@ Status vocabulary, used strictly. No other words are used.
 | Settings: API connection | VERIFIED | base URL + API key saved and tested against the server | other settings controls are not wired yet |
 | **Tooling and deployment** |
 | CLI (`codesentinel scan`) | VERIFIED | file/dir/zip; text, JSON, SARIF 2.1.0, Markdown; `--fail-on`, `--exclude`, inline suppression; 16 tests; pip install checked in CI | `--ml` needs a source checkout |
-| CI | VERIFIED | GitHub Actions: pytest Ubuntu + Windows, browser e2e, CLI, Docker smoke test, lint; all green | style lint not enforced |
+| CI | VERIFIED | GitHub Actions: pytest Ubuntu + Windows, browser e2e, CLI, Docker smoke test, full ruff lint; all green | — |
 | PR scanning | VERIFIED | `action.yml`; self-scan uploads SARIF to Code Scanning; pre-commit hook | — |
 | Docker | VERIFIED | one non-root container, API + UI at `/ui/`; built and smoke-tested in CI | not built on this laptop (no Docker) |
 | Hardening | VERIFIED | debug off, generic 500s with error ids, optional API key, per-IP rate limit, CORS without credentials; 20 tests | rate limit per socket address (use the proxy's behind a proxy) |
