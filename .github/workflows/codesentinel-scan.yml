@@ -1,0 +1,43 @@
+# Scans this repository with its own action and uploads the SARIF report to
+# GitHub code scanning (Security -> Code scanning). Pull requests get the
+# alerts on their changed lines.
+#
+# The scanner's rule-definition files are excluded: they contain the very
+# patterns the rules look for (e.g. "exec(", "MD5") as data. Test fixtures are
+# deliberately vulnerable and are not scanned.
+name: codesentinel-scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: CodeSentinel-AI
+        id: scan
+        uses: ./
+        with:
+          paths: backend/app frontend scripts
+          exclude: >-
+            backend/app/services/vulnerability_service.py
+            backend/app/services/taint_service.py
+            backend/app/services/language_rules.py
+          fail-on: HIGH
+
+      - name: Upload to code scanning
+        if: always() && hashFiles('codesentinel.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif-file }}
+          category: codesentinel

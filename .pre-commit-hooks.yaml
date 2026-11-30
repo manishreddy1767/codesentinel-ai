@@ -1,0 +1,18 @@
+# pre-commit hook: block commits that add HIGH or CRITICAL findings.
+#
+#   # .pre-commit-config.yaml in your repository
+#   repos:
+#     - repo: https://github.com/manishreddy1767/codesentinel-ai
+#       rev: main
+#       hooks:
+#         - id: codesentinel
+#
+# Only staged files with a supported extension are scanned. Silence a
+# reviewed line with a `codesentinel: ignore` comment.
+- id: codesentinel
+  name: CodeSentinel-AI
+  description: Scan staged source files for vulnerabilities (13 languages).
+  entry: codesentinel scan --fail-on HIGH
+  language: python
+  files: '\.(c|cc|cjs|cpp|cs|cts|cxx|go|h|hh|hpp|java|js|kt|kts|mjs|mts|php|py|rb|rs|swift|ts|tsx)$'
+  require_serial: true

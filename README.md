@@ -110,6 +110,42 @@ the report without changing the `--fail-on` gate. Vendored directories
 and counted. Nothing is stored or executed. `--ml` adds CodeBERT scores for
 C/C++ when run from a source checkout with torch and a trained checkpoint.
 
+### In CI and before each commit
+
+GitHub Action — scans and uploads SARIF to the repository's
+Security → Code scanning tab, with alerts on pull-request diffs:
+
+```yaml
+permissions: { contents: read, security-events: write }
+steps:
+  - uses: actions/checkout@v4
+  - id: scan
+    uses: manishreddy1767/codesentinel-ai@main
+    with:
+      paths: src
+      exclude: "tests/* vendor/*"
+      fail-on: HIGH          # optional: fail the job
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()
+    with: { sarif_file: "${{ steps.scan.outputs.sarif-file }}" }
+```
+
+This repository scans itself the same way
+(`.github/workflows/codesentinel-scan.yml`).
+
+pre-commit hook — blocks commits that add HIGH or CRITICAL findings:
+
+```yaml
+repos:
+  - repo: https://github.com/manishreddy1767/codesentinel-ai
+    rev: main
+    hooks:
+      - id: codesentinel
+```
+
+A reviewed line can be silenced with a `codesentinel: ignore` comment; such
+lines are counted in every report.
+
 ### With Docker
 
 ```bash
