@@ -111,10 +111,12 @@ repository root:
 
 It prints progress in the terminal and requests a Windows desktop balloon
 notification every interval, including the latest validation PR-AUC and an
-ETA when enough progress has been observed. It stops when the training log or
-supervisor summary reports completion. Windows notification settings may
-suppress desktop balloons; terminal output remains available while the
-watcher is running.
+ETA when enough progress has been observed. It also prevents idle system
+sleep while monitoring, but does not prevent sleep when the lid is closed or
+the system is manually put to sleep. The sleep request is released when the
+watcher stops. It stops when the training log or supervisor summary reports
+completion. Windows notification settings may suppress desktop balloons;
+terminal output remains available while the watcher is running.
 
 The selected checkpoint was also measured by length on validation using its
 validation-selected threshold of 0.05. For functions under 360 characters,

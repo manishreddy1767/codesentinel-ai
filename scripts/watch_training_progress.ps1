@@ -22,6 +22,28 @@ if (-not (Test-Path -LiteralPath $LogPath -PathType Leaf)) {
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+
+public static class CodeSentinelPowerManagement
+{
+    private const uint EsContinuous = 0x80000000;
+    private const uint EsSystemRequired = 0x00000001;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern uint SetThreadExecutionState(uint executionState);
+
+    public static uint KeepSystemAwake()
+    {
+        return SetThreadExecutionState(EsContinuous | EsSystemRequired);
+    }
+
+    public static uint AllowSystemSleep()
+    {
+        return SetThreadExecutionState(EsContinuous);
+    }
+}
+'@
 
 $notifyIcon = New-Object System.Windows.Forms.NotifyIcon
 $notifyIcon.Icon = [System.Drawing.SystemIcons]::Information
@@ -92,6 +114,12 @@ function Send-ProgressNotification {
 }
 
 try {
+    $executionStateResult = [CodeSentinelPowerManagement]::KeepSystemAwake()
+    if ($executionStateResult -eq 0) {
+        $errorCode = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        throw "Could not prevent idle sleep while monitoring (Win32 error $errorCode)."
+    }
+
     $lastSnapshot = Get-TrainingSnapshot
     $lastSampleTime = Get-Date
     $totalBatches = 0
@@ -107,6 +135,12 @@ try {
 
     while ($true) {
         Start-Sleep -Seconds ($IntervalMinutes * 60)
+        $executionStateResult = [CodeSentinelPowerManagement]::KeepSystemAwake()
+        if ($executionStateResult -eq 0) {
+            $errorCode = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+            throw "Could not refresh the idle-sleep prevention request (Win32 error $errorCode)."
+        }
+
         $snapshot = Get-TrainingSnapshot
         $now = Get-Date
 
@@ -167,6 +201,7 @@ try {
     }
 }
 finally {
+    [CodeSentinelPowerManagement]::AllowSystemSleep() | Out-Null
     $notifyIcon.Visible = $false
     $notifyIcon.Dispose()
 }
