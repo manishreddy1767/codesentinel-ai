@@ -21,13 +21,19 @@
 >
 > **Length-bias experiment prepared (2 Dec):** a train-only length-stratified
 > 10:1 sampling candidate is available. The project-disjoint baseline is
-> complete; the candidate is not yet trained, so no improvement claim is made.
+> complete and the candidate was trained on 3 Dec. It increased short-function
+> validation recall but lost about 20.4% overall PR-AUC, so it misses the
+> acceptance target; no held-out test evaluation has been done.
 >
 > **Project-disjoint baseline complete (2 Dec):** seed 42 completed six epochs
 > without crashes. Validation selected epoch 3 (PR-AUC 0.1480); the held-out
-> test remains unscored and the length-stratified candidate is not yet trained.
+> test remains unscored.
 > At threshold 0.05, validation recall was 0.9% below 360 characters versus
 > 13.2% at/above 360.
+>
+> **Length-stratified candidate complete (3 Dec):** selected epoch 3 scored
+> validation PR-AUC 0.1179; short/long recall was 13.9% / 14.7% at threshold
+> 0.05. The baseline was 0.1480 PR-AUC with 0.9% / 13.2% recall.
 >
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,

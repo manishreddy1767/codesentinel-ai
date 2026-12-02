@@ -125,6 +125,26 @@ at least 360 characters, recall was 0.1322 (53/401) and PR-AUC 0.1715
 (4,855 functions). This documents the validation-set baseline gap; the
 project-held-out test remains reserved.
 
+## Length-stratified candidate run — 3 Dec 2026
+
+The seed-42 candidate completed six epochs without crashes. Epoch 3 was
+selected with validation PR-AUC 0.1179 and threshold 0.05. Compared with the
+global-sampling baseline on the same validation split and threshold:
+
+| Metric | Baseline | Length-stratified |
+|---|---:|---:|
+| Overall PR-AUC | 0.1480 | 0.1179 |
+| Overall F1 | 0.1442 | 0.1555 |
+| Recall, `<360` chars | 0.0093 (1/108) | 0.1389 (15/108) |
+| Recall, `>=360` chars | 0.1322 (53/401) | 0.1471 (59/401) |
+| PR-AUC, `<360` chars | 0.0556 | 0.0535 |
+| PR-AUC, `>=360` chars | 0.1715 | 0.1623 |
+
+The short-function recall increased substantially, but overall PR-AUC fell by
+about 20.4%, exceeding the stated maximum 5% loss. This candidate therefore
+does **not** meet the acceptance target. Results are validation-only; the
+project-held-out test remains unscored.
+
 ---
 
 ## 1. Where the project stands

@@ -244,15 +244,22 @@ without crashes using global 10:1 undersampling. Best validation PR-AUC was
 0.1480 at epoch 3 (always-positive baseline 0.0542); epochs 4–6 scored lower.
 At threshold 0.05, validation recall was 0.9% for `<360` characters and 13.2%
 for `>=360` characters, confirming a length-bucket gap on this validation
-split. The held-out test remains untouched. Next, train the length-stratified
-candidate and compare validation PR-AUC and recall by length bucket.
+split.
+
+**Length-stratified candidate complete (3 Dec).** Seed 42 completed six
+epochs without crashes; epoch 3 was selected (validation PR-AUC 0.1179). At
+threshold 0.05, short/long recall increased to 13.9% / 14.7%, from 0.9% /
+13.2%. Overall PR-AUC declined from 0.1480 to 0.1179 (about 20.4%), exceeding
+the 5% loss allowance. The candidate fails the acceptance target, and the
+held-out test remains untouched. A moderated rebalancing strategy or a
+different mitigation is needed before the frozen test evaluation.
 
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 9 | **Model for other languages** | **DONE 2 Dec** — six-language CrossVul model trained for six epochs with zero crashes; epoch 3 selected; one test evaluation: F1 0.2335, PR-AUC 0.1643; Go F1 0.3095, Java 0.2365, JavaScript 0.1395, PHP 0.2427, Python 0.2018, Ruby 0.2516 | optional API enablement and per-language policy review remain |
-| 10 | **Reduce the length bias** | baseline seed 42 complete (best validation PR-AUC 0.1480 at epoch 3); train the length-stratified candidate and compare validation PR-AUC and length-bucket recall before frozen held-out evaluation | candidate training pending |
+| 10 | **Reduce the length bias** | seed-42 length-stratified candidate completed; short recall rose to 13.9% but overall PR-AUC fell 20.4%, failing the 5% allowance; try moderated rebalancing or another mitigation before frozen held-out evaluation | further validation experiments needed |
 | 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
 | 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |
 

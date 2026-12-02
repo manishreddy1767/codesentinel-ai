@@ -140,11 +140,19 @@ were 0.1349, 0.1439, 0.1480, 0.1215, 0.1311 and 0.1301. Use this as the
 validation-only reference for the length-stratified candidate. Do not score
 the reserved project-disjoint test until the experiment choices are frozen.
 
-On validation, the selected checkpoint's threshold was 0.05. Recall was 1/108
+On validation, the baseline checkpoint's threshold was 0.05. Recall was 1/108
 (0.0093) and PR-AUC 0.0556 for functions under 360 characters, versus 53/401
 (0.1322) and PR-AUC 0.1715 for functions at least 360 characters. These are
 validation-only diagnostics and establish the baseline for the candidate; they
 are not held-out test results.
+
+The seed-42 length-stratified candidate completed six epochs without crashes;
+epoch 3 was selected with overall validation PR-AUC 0.1179 (baseline 0.1480).
+At threshold 0.05, recall changed to 15/108 (0.1389) for `<360` and 59/401
+(0.1471) for `>=360`; per-bin PR-AUC was 0.0535 and 0.1623 respectively. The
+short-function recall improved, but the 20.4% overall PR-AUC loss exceeds the
+5% allowance. This candidate fails the validation acceptance target. The
+held-out test remains unused.
 
 ## Reproduce
 
