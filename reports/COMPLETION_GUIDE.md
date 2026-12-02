@@ -1,12 +1,76 @@
 # CodeSentinel-AI — Guide to Completing the Project
 
-**Date:** 30 Nov 2026 · **State of `main`:** 122 commits, 899 tests passing · **Phase 1 done**
+## Step 1 progress — 2 Dec 2026
+
+**Environment and dataset preparation complete.**
+
+- Recreated `.venv` with Python 3.14.3.
+- PyTorch 2.14.1+cu130 installed; a real CUDA 13.0 matmul verified successfully.
+- CrossVul v2.0 archive downloaded from Zenodo, with all 28,653 ZIP entries
+  readable and MD5 `aa95465e9dc98ce222ab2f3aa7af5997` verified.
+- Rebuilt the multi-language function dataset for PHP, JavaScript, Python,
+  Java, Ruby and Go.
+- Raw audit found 165 training records overlapping validation/test on
+  normalized code. Those records were removed only from training.
+- Cleaned train/valid/test totals are 34,786 / 13,772 / 14,158 functions.
+- The cleaned training split contains 1,741 vulnerable and 33,045 benign
+  functions.
+- Chunking produced 50,574 train chunks, 20,408 valid chunks and 20,815 test
+  chunks.
+- The 10:1 training file retains all 1,741 positives and 17,410 negatives.
+- GPU memory probe passed on the RTX 4050: batch 2 / chunk micro-batch 2 /
+  gradient accumulation 4 is the largest verified worst-case configuration,
+  measured at 3,679 MiB peak with an effective batch of 8.
+- A 48-sample balanced GPU overfit gate passed: loss fell 91.4% and train F1
+  reached 1.0000, confirming gradients, optimiser updates and label alignment.
+- Run 2 completed in one attempt with zero crashes across six epochs.
+- The best checkpoint was epoch 3: validation PR-AUC 0.1479 and tuned validation
+  F1 0.2273.
+- The epoch-3 checkpoint passed all 16 integrity checks in a fresh process.
+- Validation-only threshold selection froze F1 threshold 0.1200 and adopted
+  Platt calibration.
+- The untouched test split was scored exactly once. Overall F1 was 0.2335,
+  PR-AUC 0.1643 and ROC-AUC 0.7354.
+- Per-language test F1 / PR-AUC:
+  Go 0.3095 / 0.1871, Java 0.2365 / 0.1657,
+  JavaScript 0.1395 / 0.1719, PHP 0.2427 / 0.1977,
+  Python 0.2018 / 0.1079, Ruby 0.2516 / 0.1652.
+- The test result is stored in
+  `artifacts/reports/multilang/test_report.json` and recorded once in
+  `artifacts/test_evaluations.jsonl`.
+
+**Status:** Step 1 complete. **Next:** evaluate remaining detector/model work
+with a fresh project-disjoint protocol.
+
+**Date:** 2 Dec 2026 · **State of `main`:** 122 commits, 899 tests passing · **Phase 1 done**
 **Written for:** whoever finishes the project — the owner, a teammate, or a reviewer checking what "complete" means here
 
 This guide lists every remaining piece of work, in the order it should be
 done, with the files to touch, the commands to run, and how to know each step
 is finished. What is already done is summarised first so the remaining work
 has a clear starting point.
+
+## Follow-up evaluation data — 2 Dec 2026
+
+The original six-language run used commit-based splits with projects shared
+across train, validation and test. To avoid reusing its already-scored test
+set, a separate project-disjoint dataset was built for the remaining model
+experiments:
+
+- 828 projects assigned once: train 574, validation 129, test 125.
+- After duplicate/conflicting-label removal: train 43,306 functions
+  (2,273 vulnerable), validation 9,383 (509 vulnerable), test 9,396
+  (501 vulnerable).
+- Strict leakage audit passed: no code, normalized-code, identity, commit or
+  project overlap between splits.
+- Chunking and a train-only 10:1 undersampled training file are prepared.
+- The new test split has **not** been scored. It is reserved for the frozen
+  follow-up protocol.
+
+Implementation: `backend/ml/preprocessing/project_disjoint_split.py`;
+summary and audit: `data/multilang/project_split/processed/project_split_summary.json`
+and `artifacts/reports/multilang/project_split_leakage.json` (local,
+git-ignored artifacts). Tests: 3 passed; Ruff passed.
 
 ---
 
@@ -243,10 +307,11 @@ dataset card `reports/MULTILANG_DATASET_CARD.md`.*
    file, so no repository appears in two splits.
 3. Write a dataset card like `reports/DATASET_CARD.md`.
 
-### 3.2 Train and evaluate (~1 week, ~12 h GPU per run) — IN PROGRESS 30 Nov
+### 3.2 Train and evaluate (~1 week, ~12 h GPU per run) — DONE 2 Dec
 
 *Run 1 (class weight 19:1) collapsed to a constant score by epoch 2 and was stopped. Run 2
-(undersampled to 10:1): epoch 1 validation PR-AUC 0.1310 (2.2× chance), ROC-AUC 0.716.*
+(undersampled to 10:1) completed six epochs, selected epoch 3, and was evaluated once:
+test F1 0.2335, PR-AUC 0.1643.*
 
 1. Start from the PrimeVul checkpoint (continued fine-tuning) and from base
    CodeBERT; compare on validation only.
@@ -260,6 +325,11 @@ dataset card `reports/MULTILANG_DATASET_CARD.md`.*
    `app/services/ml_service.py` and per-language policies.
 
 **Run training on AC power** (`reports/REPRODUCIBILITY.md` §1).
+
+**Follow-up protocol:** the original commit-split test is spent. Remaining
+length-bias, chunking/pooling and seed experiments must use the new
+project-disjoint split above, select checkpoints and thresholds on validation,
+and report the held-out test only after all choices are frozen.
 
 ### 3.3 Length bias (~2–3 days incl. GPU)
 
@@ -316,13 +386,16 @@ The project is complete when every box is ticked:
 - [x] Debug off, API key and rate limit available, documented *(30 Nov)*
 - [x] Browser e2e tests pass in CI *(30 Nov; 10 Playwright tests)*
 - [x] Line-level CrossVul evaluation exists *(30 Nov; diffs computed locally — located 3.4% of pairs, 7.3x chance line precision)*
-- [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby *(30 Nov, held-out: PHP 0.045, Ruby 0.032, Python 0.014, JS 0.011)*
+- [ ] Detector net discrimination ≥ 0.05 in PHP, JS, Python, Ruby *(prior held-out split scored; fresh project-disjoint evaluation required)*
 - [x] Model scores in repository scans *(30 Nov; time-budgeted)*
-- [ ] Model trained and tested once for at least Go, Java, JS, PHP, Python,
-      Ruby, with a dataset card and a ledger entry
+- [x] Model trained and tested once for Go, Java, JavaScript, PHP, Python,
+      Ruby, with a dataset card and a ledger entry *(2 Dec; commit-based split)*
+- [x] Fresh project-disjoint multi-language follow-up split created and
+      leakage-audited *(2 Dec; held-out test remains unused)*
 - [ ] Length bias reduced (non-zero recall below 360 characters)
 - [ ] Results with ≥ 3 seeds
-- [ ] Docs updated; reproduced on a second machine; release tagged *(v1.0.0 tagged 30 Nov; second machine pending)*
+- [ ] Final documentation updated; release v1.0.0 already tagged *(30 Nov)*
+- [ ] Reproduced on a second machine *(requires access to another host)*
 - [ ] (optional) GATv2 / GraphCodeBERT / explainability
 
 ---

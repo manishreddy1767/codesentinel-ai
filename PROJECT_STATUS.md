@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Project Status
 
-**Last updated:** 30 Nov 2026
+**Last updated:** 2 Dec 2026
 
 > ## 29 NOV 2026 — COMPLETE: APPLICATION, TRAINED MODEL AND FINAL EVALUATION
 >
@@ -10,10 +10,14 @@
 > languages** (TypeScript, Go, Rust, C#, PHP, Ruby, Kotlin and Swift added
 > 30 Nov). **899 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser).
 >
-> **Phase 3 (30 Nov, in progress):** multi-language CodeBERT for PHP, JavaScript,
-> Python, Java, Ruby and Go. Dataset built from CrossVul and audited; first run
-> (19:1) collapsed and was stopped; second run (10:1) at epoch 1 has validation
-> PR-AUC 0.1310 (2.2× chance). Test split not read yet.
+> **Phase 3 (2 Dec, complete):** multi-language CodeBERT for PHP, JavaScript,
+> Python, Java, Ruby and Go. The six-epoch Run 2 selected epoch 3 by validation
+> PR-AUC 0.1479, froze threshold 0.1200 and Platt calibration, then scored the
+> test split once: F1 0.2335, PR-AUC 0.1643.
+>
+> **Follow-up evaluation prepared (2 Dec):** a new project-disjoint split for
+> the six languages passed strict leakage audit. Its test split is unscored and
+> reserved for length-bias, ablation and seed experiments.
 >
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
@@ -158,4 +162,4 @@ The brief specifies GraphCodeBERT; the implementation uses
 2. Address the length bias (length-stratified or length-matched sampling).
 3. Chunking/pooling ablations (attention pooling is already implemented).
 4. GATv2 / GraphCodeBERT, which remain NOT IMPLEMENTED.
-5. A labelled non-C/C++ dataset, so the other four languages can be measured.
+5. A labelled non-C/C++ dataset, so languages outside CrossVul/C/C++ can be measured.

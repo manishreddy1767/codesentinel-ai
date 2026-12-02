@@ -1,6 +1,6 @@
 # CodeSentinel-AI — Progress Report
 
-**Date:** 30 Nov 2026
+**Date:** 2 Dec 2026
 **Repository:** `manishreddy1767/codesentinel-ai`, branch `main`
 **Prepared for:** the project owner and anyone reviewing the project's state
 
@@ -13,28 +13,27 @@ output in this repository; the detailed evidence is in the documents linked in
 
 ## 1. Summary
 
-The project has **two halves, and both are finished at the level planned**:
+The application and first-round model evaluations are complete. Required
+follow-up experiments remain:
 
-1. **A working vulnerability-scanning application** — API, code analysis for
-   five languages, rule and taint detectors, result storage, reports, and a
-   web frontend with every page on live data.
-2. **A trained and evaluated ML model** — CodeBERT trained on PrimeVul, its
-   decision threshold fixed on validation data, the test split scored exactly
-   once, and the model served by the application.
+1. **The application** — API, analysis for 13 languages, detectors, result
+   storage, reports, and a frontend backed by the live API.
+2. **Baseline ML** — the PrimeVul C/C++ model and six-language CrossVul model
+   have each completed their documented one-time test evaluation.
 
-Headline result on the PrimeVul test split: **CodeBERT F1 0.2332, PR-AUC
-0.1632**, against **0.0625 / 0.0305 for the rule engine** (re-measured 30 Nov), and 0.2086 F1 for
-CodeBERT in the PrimeVul paper.
+PrimeVul test: **F1 0.2332, PR-AUC 0.1632**. The six-language commit-split
+test: **F1 0.2335, PR-AUC 0.1643**. These are different datasets and are not
+directly comparable.
 
 **Update, 30 Nov 2026:** analysis for eight more languages — TypeScript, Go,
 Rust, C#, PHP, Ruby, Kotlin and Swift — is done (item 6 in §5), so the analyzer
 now covers 13 languages.
 
-**Still left:** a command-line tool, CI/CD, deployment hardening, and the
-research items that were never built (GraphCodeBERT, GATv2). §5 lists them
-with estimates. Taken together, the remaining product-facing items come to
-roughly **2–4 working days**; the ML items for new languages and the research
-items are measured in **weeks**.
+**Still required:** meet the detector discrimination target, address model
+length bias, complete chunking/pooling ablations and multi-seed evaluation,
+and reproduce on a second machine if one is available. Optional graph research
+is deferred. A fresh project-disjoint multi-language split is prepared; its
+test remains unscored.
 
 ### By the numbers
 
@@ -225,14 +224,21 @@ PHP, JavaScript, Python, Java, Ruby and Go (train 1,741 vulnerable / 33,045 beni
 (`reports/MULTILANG_DATASET_CARD.md`). The first training run used the raw 19:1 class weight and
 collapsed — by epoch 2 it scored every function the same (validation ROC-AUC 0.500) — so it was
 stopped. The second run uses the PrimeVul recipe (benign functions undersampled to 10:1): epoch 1
-reached validation PR-AUC 0.1310 against a 0.0596 chance rate, ROC-AUC 0.716. The test split has
-not been read.
+reached validation PR-AUC 0.1310 against a 0.0596 chance rate, ROC-AUC 0.716. The
+final six-epoch run selected epoch 3 and scored the original commit-based test
+once (F1 0.2335, PR-AUC 0.1643).
+
+**Follow-up evaluation data (2 Dec).** A separate project-disjoint split was
+created from the cleaned functions and passed the strict leakage audit. It has
+574/129/125 projects in train/validation/test; the test set has 9,396 functions
+and remains unscored. Chunking and a train-only 10:1 file are ready for
+controlled follow-up experiments.
 
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
-| 9 | **Model for other languages** | **IN PROGRESS 30 Nov** — dataset built and audited (6 languages, 1,741 vulnerable training functions); run 1 (class weight 19:1) collapsed and was stopped after 2 epochs; run 2 (10:1, as for PrimeVul) in progress — epoch 1 validation PR-AUC 0.1310 (2.2× chance), ROC-AUC 0.716 | rest of run 2 (~3 h), then threshold + one test evaluation |
+| 9 | **Model for other languages** | **DONE 2 Dec** — six-language CrossVul model trained for six epochs with zero crashes; epoch 3 selected; one test evaluation: F1 0.2335, PR-AUC 0.1643; Go F1 0.3095, Java 0.2365, JavaScript 0.1395, PHP 0.2427, Python 0.2018, Ruby 0.2516 | optional API enablement and per-language policy review remain |
 | 10 | **Reduce the length bias** | length-stratified or length-matched training, then retrain and re-evaluate | ~2–3 days including ~12 h GPU |
 | 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
 | 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |

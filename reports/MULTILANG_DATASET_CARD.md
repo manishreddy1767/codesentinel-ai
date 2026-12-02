@@ -49,7 +49,24 @@ Class ratio about 19:1; the trainer's `pos_weight` is 18.98. Chunking:
 - **Run 2** uses the PrimeVul recipe: all 1,741 vulnerable functions, benign
   undersampled to 10:1 (19,151 functions, `pos_weight` 10.0;
   `undersample_chunked --ratio 10`). Validation and test keep the real 19:1
-  balance. Epoch 1: validation PR-AUC 0.1310 (chance 0.0596), ROC-AUC 0.716.
+  balance. It completed six epochs with zero crashes. Epoch 3 was selected:
+  validation PR-AUC 0.1479 (chance 0.0596), validation ROC-AUC 0.7435,
+  tuned validation F1 0.2273.
+
+## Final test result
+
+The test split was read once after validation-only threshold and calibration
+selection.
+
+| Language | Precision | Recall | F1 | PR-AUC | ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| Go | 0.2241 | 0.5000 | 0.3095 | 0.1871 | 0.7598 |
+| Java | 0.1818 | 0.3383 | 0.2365 | 0.1657 | 0.6905 |
+| JavaScript | 0.1915 | 0.1098 | 0.1395 | 0.1719 | 0.7897 |
+| PHP | 0.1859 | 0.3498 | 0.2427 | 0.1977 | 0.7408 |
+| Python | 0.1388 | 0.3697 | 0.2018 | 0.1079 | 0.7439 |
+| Ruby | 0.2128 | 0.3077 | 0.2516 | 0.1652 | 0.6876 |
+| **All** | **0.1799** | **0.3325** | **0.2335** | **0.1643** | **0.7354** |
 
 ## Leakage audit after cleaning
 
@@ -77,6 +94,32 @@ by commit), so held-out results partly measure within-project generalisation.
    a near-copy with the opposite label, in the same split. This is
    intentional (it teaches the difference) but makes the task hard.
 
+## Project-disjoint follow-up split
+
+Built 2 Dec 2026 with
+`backend.ml.preprocessing.project_disjoint_split`. This is a separate
+evaluation protocol; it does not change or replace the commit-based split used
+for the model results above.
+
+All records from the existing cleaned splits were regrouped by repository.
+Projects were assigned once to train/validation/test (70/15/15), with a
+deterministic language/label-aware assignment. Conflicting normalized-code
+labels were discarded, and repeated normalized code was retained in only one
+split. The strict leakage audit found no cross-split code, identity, commit or
+project overlap.
+
+| Split | Projects | Functions | Vulnerable | Benign |
+|---|---:|---:|---:|---:|
+| Train | 574 | 43,306 | 2,273 | 41,033 |
+| Validation | 129 | 9,383 | 509 | 8,874 |
+| Test | 125 | 9,396 | 501 | 8,895 |
+
+After chunking, train/validation/test contain 63,207 / 14,071 / 13,562 chunks.
+The training-only 10:1 file contains 25,003 functions. The new test split has
+not been scored and is reserved for preregistered follow-up experiments.
+Generated files and audit JSON are git-ignored; the deterministic builder and
+its unit tests are tracked.
+
 ## Reproduce
 
 ```bash
@@ -84,4 +127,11 @@ python -m backend.ml.preprocessing.build_crossvul_functions
 python -m backend.ml.preprocessing.audit_splits --dir data/multilang/processed --json artifacts/reports/multilang/leakage_raw.json
 python -m backend.ml.preprocessing.clean_split_duplicates --in-dir data/multilang/processed --out-dir data/multilang/processed_clean --dimensions exact_code normalized_code hash idx commit_id
 python -m backend.ml.preprocessing.chunk_dataset --in-dir data/multilang/processed_clean --out-dir data/multilang/chunked
+
+# Independent project-held-out evaluation protocol (does not overwrite the
+# commit-based dataset or its test result).
+python -m backend.ml.preprocessing.project_disjoint_split
+python -m backend.ml.preprocessing.audit_splits --dir data/multilang/project_split/processed --strict --json artifacts/reports/multilang/project_split_leakage.json
+python -m backend.ml.preprocessing.chunk_dataset --in-dir data/multilang/project_split/processed --out-dir data/multilang/project_split/chunked
+python -m backend.ml.preprocessing.undersample_chunked --input data/multilang/project_split/chunked/primevul_train_chunked.jsonl --output data/multilang/project_split/chunked/primevul_train_chunked_under10.jsonl --ratio 10 --seed 42
 ```

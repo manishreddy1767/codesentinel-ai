@@ -19,7 +19,7 @@ static web frontend.
 | Frontend — dashboard, analyze, results, details, history, reports, repository | complete, every page on the live API |
 | CodeBERT model — trained 6 epochs, test split evaluated once | complete (results below) |
 | Model scores in the API, results page and reports | complete (C/C++, advisory) |
-| Multi-language model (PHP, JS, Python, Java, Ruby, Go) | **in training** — see `reports/MULTILANG_DATASET_CARD.md` |
+| Multi-language model (PHP, JS, Python, Java, Ruby, Go) | **complete, tested once** — F1 0.2335, PR-AUC 0.1643; see `reports/MULTILANG_DATASET_CARD.md` |
 | Command line (`codesentinel scan`, SARIF), GitHub Action, pre-commit hook | complete, checked in CI |
 | CI (Ubuntu + Windows, Docker, CLI, browser tests, lint) · Docker image | complete, green |
 | Security: debug off, optional API key, rate limit, CORS without credentials | complete, tested |
@@ -309,7 +309,7 @@ Not implemented yet — estimates are rough:
 | Item | What it involves | Estimate |
 |---|---|---|
 | **Detector trust** | line-level CrossVul scoring against the fix diffs, sanitizer-aware rules, more taint sources and sinks | ~4–6 days |
-| **More languages — model** | dataset built and audited (6 languages, 1,741 vulnerable training functions); run 1 (class weight 19:1) collapsed and was stopped after 2 epochs; run 2 (10:1, as for PrimeVul) in progress — epoch 1 validation PR-AUC 0.1310 (2.2× chance), ROC-AUC 0.716 | finishing ~30 Nov evening; then threshold, one test evaluation, API |
+| **More languages — model** | dataset built and audited (6 languages, 1,741 vulnerable training functions); six-epoch Run 2 completed; epoch 3 selected; test PR-AUC 0.1643, F1 0.2335 | per-language API integration and confidence work remain |
 
 Also not implemented: GraphCodeBERT and GATv2 graph models, multi-seed training
 runs, and a fix for the model's length bias.
