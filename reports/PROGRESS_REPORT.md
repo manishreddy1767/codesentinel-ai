@@ -239,12 +239,18 @@ controlled follow-up experiments.
 separately below and above 360 characters. The candidate contains all 2,273
 positives and 22,730 sampled negatives. Efficacy has not yet been measured.
 
+**Project-disjoint baseline complete (2 Dec).** Seed 42 finished six epochs
+without crashes using global 10:1 undersampling. Best validation PR-AUC was
+0.1480 at epoch 3 (always-positive baseline 0.0542); epochs 4–6 scored lower.
+The held-out test remains untouched. Next, train the length-stratified
+candidate and compare validation PR-AUC and recall by length bucket.
+
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 9 | **Model for other languages** | **DONE 2 Dec** — six-language CrossVul model trained for six epochs with zero crashes; epoch 3 selected; one test evaluation: F1 0.2335, PR-AUC 0.1643; Go F1 0.3095, Java 0.2365, JavaScript 0.1395, PHP 0.2427, Python 0.2018, Ruby 0.2516 | optional API enablement and per-language policy review remain |
-| 10 | **Reduce the length bias** | candidate prepared: 10:1 negative sampling within `<360` / `≥360` character bins; baseline and length-aware runs need validation comparison and held-out evaluation | GPU run in progress |
+| 10 | **Reduce the length bias** | baseline seed 42 complete (best validation PR-AUC 0.1480 at epoch 3); train the length-stratified candidate and compare validation PR-AUC and length-bucket recall before frozen held-out evaluation | candidate training pending |
 | 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
 | 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |
 

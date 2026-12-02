@@ -86,6 +86,20 @@ negatives (25,003 records total). This is an experiment candidate, **not an
 improvement claim**. The baseline run and length-aware run must be compared on
 validation before the reserved test is used.
 
+## Project-disjoint baseline run — 2 Dec 2026
+
+The seed-42 baseline completed six epochs without crashes using global 10:1
+negative undersampling. Epoch 3 was selected by validation PR-AUC (0.1480;
+always-positive baseline 0.0542). At its F1-tuned threshold of 0.05, validation
+F1 was 0.1442, precision 0.2250 and recall 0.1061. Epoch validation PR-AUCs
+were 0.1349, 0.1439, 0.1480, 0.1215, 0.1311 and 0.1301.
+
+This is the reference for the length-stratified candidate, not evidence that
+length bias has been reduced. The project-disjoint test set remains unscored.
+Run history and the selected checkpoint are local, git-ignored outputs under
+`data/multilang/project_split/checkpoints/baseline_seed42/`; the run log is
+`artifacts/logs/project_split_baseline_seed42.log`.
+
 ---
 
 ## 1. Where the project stands

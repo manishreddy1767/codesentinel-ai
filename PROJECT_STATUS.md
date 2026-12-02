@@ -23,6 +23,10 @@
 > 10:1 sampling candidate is available; baseline training is underway and no
 > improvement claim has been made.
 >
+> **Project-disjoint baseline complete (2 Dec):** seed 42 completed six epochs
+> without crashes. Validation selected epoch 3 (PR-AUC 0.1480); the held-out
+> test remains unscored and the length-stratified candidate is not yet trained.
+>
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
 > Docker image, CI on Ubuntu and Windows (all jobs green), optional API key

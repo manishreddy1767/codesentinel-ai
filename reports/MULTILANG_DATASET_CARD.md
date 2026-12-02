@@ -131,6 +131,15 @@ in both bins. This retains all 2,273 positives and samples 5,710 short plus
 yet; the baseline and candidate are to be compared on validation only before
 the held-out test is opened.
 
+### Project-disjoint baseline
+
+Seed 42 completed six epochs on the globally undersampled training file with
+zero crashes. Validation selected epoch 3 (PR-AUC 0.1480; always-positive
+baseline 0.0542; F1-tuned threshold 0.05). The six epoch validation PR-AUCs
+were 0.1349, 0.1439, 0.1480, 0.1215, 0.1311 and 0.1301. Use this as the
+validation-only reference for the length-stratified candidate. Do not score
+the reserved project-disjoint test until the experiment choices are frozen.
+
 ## Reproduce
 
 ```bash
