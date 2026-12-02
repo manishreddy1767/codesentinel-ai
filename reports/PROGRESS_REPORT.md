@@ -242,7 +242,9 @@ positives and 22,730 sampled negatives. Efficacy has not yet been measured.
 **Project-disjoint baseline complete (2 Dec).** Seed 42 finished six epochs
 without crashes using global 10:1 undersampling. Best validation PR-AUC was
 0.1480 at epoch 3 (always-positive baseline 0.0542); epochs 4–6 scored lower.
-The held-out test remains untouched. Next, train the length-stratified
+At threshold 0.05, validation recall was 0.9% for `<360` characters and 13.2%
+for `>=360` characters, confirming a length-bucket gap on this validation
+split. The held-out test remains untouched. Next, train the length-stratified
 candidate and compare validation PR-AUC and recall by length bucket.
 
 ### 5.2 ML work

@@ -100,6 +100,13 @@ Run history and the selected checkpoint are local, git-ignored outputs under
 `data/multilang/project_split/checkpoints/baseline_seed42/`; the run log is
 `artifacts/logs/project_split_baseline_seed42.log`.
 
+The selected checkpoint was also measured by length on validation using its
+validation-selected threshold of 0.05. For functions under 360 characters,
+recall was 0.0093 (1/108) and PR-AUC 0.0556 (4,528 functions); for functions
+at least 360 characters, recall was 0.1322 (53/401) and PR-AUC 0.1715
+(4,855 functions). This documents the validation-set baseline gap; the
+project-held-out test remains reserved.
+
 ---
 
 ## 1. Where the project stands

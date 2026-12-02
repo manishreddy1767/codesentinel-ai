@@ -20,12 +20,14 @@
 > reserved for length-bias, ablation and seed experiments.
 >
 > **Length-bias experiment prepared (2 Dec):** a train-only length-stratified
-> 10:1 sampling candidate is available; baseline training is underway and no
-> improvement claim has been made.
+> 10:1 sampling candidate is available. The project-disjoint baseline is
+> complete; the candidate is not yet trained, so no improvement claim is made.
 >
 > **Project-disjoint baseline complete (2 Dec):** seed 42 completed six epochs
 > without crashes. Validation selected epoch 3 (PR-AUC 0.1480); the held-out
 > test remains unscored and the length-stratified candidate is not yet trained.
+> At threshold 0.05, validation recall was 0.9% below 360 characters versus
+> 13.2% at/above 360.
 >
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
