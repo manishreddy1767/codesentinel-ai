@@ -234,12 +234,17 @@ created from the cleaned functions and passed the strict leakage audit. It has
 and remains unscored. Chunking and a train-only 10:1 file are ready for
 controlled follow-up experiments.
 
+**Length-bias experiment preparation (2 Dec).** The new training data includes
+`char_length`; a train-only sampler can now preserve a 10:1 negative ratio
+separately below and above 360 characters. The candidate contains all 2,273
+positives and 22,730 sampled negatives. Efficacy has not yet been measured.
+
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 9 | **Model for other languages** | **DONE 2 Dec** — six-language CrossVul model trained for six epochs with zero crashes; epoch 3 selected; one test evaluation: F1 0.2335, PR-AUC 0.1643; Go F1 0.3095, Java 0.2365, JavaScript 0.1395, PHP 0.2427, Python 0.2018, Ruby 0.2516 | optional API enablement and per-language policy review remain |
-| 10 | **Reduce the length bias** | length-stratified or length-matched training, then retrain and re-evaluate | ~2–3 days including ~12 h GPU |
+| 10 | **Reduce the length bias** | candidate prepared: 10:1 negative sampling within `<360` / `≥360` character bins; baseline and length-aware runs need validation comparison and held-out evaluation | GPU run in progress |
 | 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
 | 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |
 

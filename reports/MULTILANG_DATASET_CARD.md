@@ -120,6 +120,17 @@ not been scored and is reserved for preregistered follow-up experiments.
 Generated files and audit JSON are git-ignored; the deterministic builder and
 its unit tests are tracked.
 
+### Length-stratified training candidate
+
+The project-held-out training data has 571 vulnerable / 20,822 benign
+functions below 360 characters and 1,702 vulnerable / 20,211 benign
+functions at or above 360 characters. New chunked records carry `char_length`,
+and `undersample_chunked` can enforce the same 10:1 negative ratio separately
+in both bins. This retains all 2,273 positives and samples 5,710 short plus
+17,020 long negatives. No model result from this sampling strategy is available
+yet; the baseline and candidate are to be compared on validation only before
+the held-out test is opened.
+
 ## Reproduce
 
 ```bash
@@ -132,6 +143,6 @@ python -m backend.ml.preprocessing.chunk_dataset --in-dir data/multilang/process
 # commit-based dataset or its test result).
 python -m backend.ml.preprocessing.project_disjoint_split
 python -m backend.ml.preprocessing.audit_splits --dir data/multilang/project_split/processed --strict --json artifacts/reports/multilang/project_split_leakage.json
-python -m backend.ml.preprocessing.chunk_dataset --in-dir data/multilang/project_split/processed --out-dir data/multilang/project_split/chunked
-python -m backend.ml.preprocessing.undersample_chunked --input data/multilang/project_split/chunked/primevul_train_chunked.jsonl --output data/multilang/project_split/chunked/primevul_train_chunked_under10.jsonl --ratio 10 --seed 42
+python -m backend.ml.preprocessing.chunk_dataset --in-dir data/multilang/project_split/processed --out-dir data/multilang/project_split/chunked_length
+python -m backend.ml.preprocessing.undersample_chunked --input data/multilang/project_split/chunked_length/primevul_train_chunked.jsonl --output data/multilang/project_split/chunked_length/primevul_train_chunked_length10.jsonl --ratio 10 --seed 42 --length-boundaries 360
 ```

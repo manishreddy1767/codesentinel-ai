@@ -19,6 +19,10 @@
 > the six languages passed strict leakage audit. Its test split is unscored and
 > reserved for length-bias, ablation and seed experiments.
 >
+> **Length-bias experiment prepared (2 Dec):** a train-only length-stratified
+> 10:1 sampling candidate is available; baseline training is underway and no
+> improvement claim has been made.
+>
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
 > Docker image, CI on Ubuntu and Windows (all jobs green), optional API key

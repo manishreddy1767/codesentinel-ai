@@ -176,6 +176,7 @@ def process_split(split: str, input_path: Path, output_path: Path, tokenizer):
                 "num_chunks": len(chunks),
                 "chunks": chunks,
                 "truncated": truncated,
+                "char_length": len(code),
             }
 
             for field in ("project", "cwe", "idx", "hash"):

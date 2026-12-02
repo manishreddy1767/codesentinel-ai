@@ -41,8 +41,10 @@ this automatically from whichever dataset it is handed.
 """
 
 import argparse
+import bisect
 import json
 import random
+from collections import defaultdict
 from pathlib import Path
 
 from backend.ml import config
@@ -54,35 +56,96 @@ def undersample(
     ratio: float,
     seed: int,
     dry_run: bool,
+    length_boundaries: tuple[int, ...] | None = None,
 ) -> dict:
     """Two passes: count and choose, then write. Never loads the file into RAM."""
 
-    positives = []
-    negatives = []
+    if ratio <= 0:
+        raise ValueError("ratio must be positive")
+    if length_boundaries and (
+        any(boundary <= 0 for boundary in length_boundaries)
+        or tuple(sorted(set(length_boundaries))) != length_boundaries
+    ):
+        raise ValueError("length boundaries must be positive, unique and increasing")
+
+    positives_by_stratum = defaultdict(list)
+    negatives_by_stratum = defaultdict(list)
 
     with input_path.open("r", encoding="utf-8") as handle:
         for offset, line in enumerate(handle):
             stripped = line.strip()
             if stripped:
-                target = json.loads(stripped).get("target", 0)
-                (positives if int(target) == 1 else negatives).append(offset)
+                record = json.loads(stripped)
+                target = int(record.get("target", 0))
+                stratum = None
+                if length_boundaries:
+                    try:
+                        char_length = int(record["char_length"])
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise ValueError(
+                            "length-stratified sampling requires char_length "
+                            "in every chunked record"
+                        ) from exc
+                    stratum = bisect.bisect_right(length_boundaries, char_length)
+                destination = positives_by_stratum if target == 1 else negatives_by_stratum
+                destination[stratum].append(offset)
 
-    wanted_negative = min(len(negatives), round(len(positives) * ratio))
+    strata = sorted(
+        set(positives_by_stratum) | set(negatives_by_stratum),
+        key=lambda value: -1 if value is None else value,
+    )
+    positives = [
+        offset
+        for stratum in strata
+        for offset in positives_by_stratum[stratum]
+    ]
+    negatives = [
+        offset
+        for stratum in strata
+        for offset in negatives_by_stratum[stratum]
+    ]
 
     rng = random.Random(seed)
-    chosen_negatives = set(rng.sample(negatives, wanted_negative))
+    chosen_negatives = set()
+    stratum_stats = {}
+    for stratum in strata:
+        positive_offsets = positives_by_stratum[stratum]
+        negative_offsets = negatives_by_stratum[stratum]
+        wanted = min(len(negative_offsets), round(len(positive_offsets) * ratio))
+        chosen_negatives.update(rng.sample(negative_offsets, wanted))
+
+        if stratum is None:
+            name = "all"
+        elif stratum == 0:
+            name = f"<{length_boundaries[0]}"
+        elif stratum == len(length_boundaries):
+            name = f"{length_boundaries[-1]}+"
+        else:
+            name = f"{length_boundaries[stratum - 1]}-{length_boundaries[stratum]}"
+        stratum_stats[name] = {
+            "input_positive": len(positive_offsets),
+            "input_negative": len(negative_offsets),
+            "kept_positive": len(positive_offsets),
+            "kept_negative": wanted,
+        }
+
+    positive_count = len(positives)
+    negative_count = len(negatives)
+    wanted_negative = len(chosen_negatives)
     keep = set(positives) | chosen_negatives
 
     stats = {
-        "input_records": len(positives) + len(negatives),
-        "input_positive": len(positives),
-        "input_negative": len(negatives),
-        "kept_positive": len(positives),
+        "input_records": positive_count + negative_count,
+        "input_positive": positive_count,
+        "input_negative": negative_count,
+        "kept_positive": positive_count,
         "kept_negative": wanted_negative,
-        "kept_total": len(positives) + wanted_negative,
+        "kept_total": positive_count + wanted_negative,
         "requested_ratio": ratio,
-        "achieved_ratio": wanted_negative / max(1, len(positives)),
+        "achieved_ratio": wanted_negative / max(1, positive_count),
         "seed": seed,
+        "length_boundaries": list(length_boundaries or ()),
+        "strata": stratum_stats,
     }
 
     if dry_run:
@@ -118,6 +181,12 @@ def main() -> None:
     )
     parser.add_argument("--ratio", type=float, default=10.0)
     parser.add_argument("--seed", type=int, default=config.SEED)
+    parser.add_argument(
+        "--length-boundaries",
+        type=int,
+        nargs="+",
+        help="Also undersample negatives separately within each character-length bin",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -145,7 +214,12 @@ def main() -> None:
         raise SystemExit(2)
 
     stats = undersample(
-        args.input, args.output, args.ratio, args.seed, args.dry_run
+        args.input,
+        args.output,
+        args.ratio,
+        args.seed,
+        args.dry_run,
+        tuple(args.length_boundaries) if args.length_boundaries else None,
     )
 
     print("\n" + "-" * 74)
@@ -158,6 +232,13 @@ def main() -> None:
     print(f"  dropped    : {stats['input_records'] - stats['kept_total']:>8} negatives")
     print(f"  ALL {stats['kept_positive']} positives retained")
     print(f"\n  implied pos_weight for the new file: {stats['achieved_ratio']:.4f}")
+    if args.length_boundaries:
+        print("  length strata:")
+        for name, counts in stats["strata"].items():
+            print(
+                f"    {name:<12} {counts['kept_positive']} positive / "
+                f"{counts['kept_negative']} negative"
+            )
 
     if args.dry_run:
         print("\nDRY RUN: nothing written.")

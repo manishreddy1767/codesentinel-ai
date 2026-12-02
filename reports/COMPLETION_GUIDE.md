@@ -72,6 +72,20 @@ summary and audit: `data/multilang/project_split/processed/project_split_summary
 and `artifacts/reports/multilang/project_split_leakage.json` (local,
 git-ignored artifacts). Tests: 3 passed; Ruff passed.
 
+## Length-bias experiment preparation — 2 Dec 2026
+
+The fresh training split contains 571 vulnerable and 20,822 benign functions
+under 360 characters, versus 1,702 vulnerable and 20,211 benign longer
+functions. The existing global 10:1 undersampling does not preserve that ratio
+within each length group.
+
+Chunked records now carry `char_length`; the undersampler supports a 10:1
+negative ratio independently below and above 360 characters. The candidate
+training file retains all 2,273 positives, with 5,710 short and 17,020 long
+negatives (25,003 records total). This is an experiment candidate, **not an
+improvement claim**. The baseline run and length-aware run must be compared on
+validation before the reserved test is used.
+
 ---
 
 ## 1. Where the project stands
@@ -336,6 +350,13 @@ and report the held-out test only after all choices are frozen.
 Retrain with length-stratified sampling (equal positive/negative share per
 length decile) or a length feature removed by adversarial debiasing; target:
 non-zero recall in deciles D1–D4 without losing more than ~5% PR-AUC.
+
+**Candidate prepared:** use
+`undersample_chunked.py --ratio 10 --length-boundaries 360` on chunk records
+that include `char_length`. The short and long strata each retain their
+positives and sample negatives separately. This does not count as complete
+until validation confirms recall below 360 improves without an unacceptable
+PR-AUC loss, followed by the frozen project-held-out evaluation.
 
 ### 3.4 Confidence intervals (~12 h GPU per seed)
 
