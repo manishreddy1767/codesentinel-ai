@@ -100,6 +100,22 @@ Run history and the selected checkpoint are local, git-ignored outputs under
 `data/multilang/project_split/checkpoints/baseline_seed42/`; the run log is
 `artifacts/logs/project_split_baseline_seed42.log`.
 
+### Progress notifications
+
+For the length-stratified training run, start the PowerShell watcher from the
+repository root:
+
+```powershell
+.\scripts\watch_training_progress.ps1 -IntervalMinutes 15
+```
+
+It prints progress in the terminal and requests a Windows desktop balloon
+notification every interval, including the latest validation PR-AUC and an
+ETA when enough progress has been observed. It stops when the training log or
+supervisor summary reports completion. Windows notification settings may
+suppress desktop balloons; terminal output remains available while the
+watcher is running.
+
 The selected checkpoint was also measured by length on validation using its
 validation-selected threshold of 0.05. For functions under 360 characters,
 recall was 0.0093 (1/108) and PR-AUC 0.0556 (4,528 functions); for functions
