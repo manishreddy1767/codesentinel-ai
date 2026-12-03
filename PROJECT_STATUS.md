@@ -35,6 +35,10 @@
 > validation PR-AUC 0.1179; short/long recall was 13.9% / 14.7% at threshold
 > 0.05. The baseline was 0.1480 PR-AUC with 0.9% / 13.2% recall.
 >
+> **Seed-43 baseline repeat paused (3 Dec):** safely stopped after the epoch 2,
+> batch 11,250 checkpoint. All 26 resume-checkpoint checks passed; resume it
+> later from `baseline_seed43/latest_checkpoint.pt`.
+>
 > **Tooling (30 Nov):** `codesentinel` CLI (text/JSON/SARIF/Markdown,
 > `--fail-on`), GitHub Action with Code Scanning upload, pre-commit hook,
 > Docker image, CI on Ubuntu and Windows (all jobs green), optional API key

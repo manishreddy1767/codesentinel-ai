@@ -145,6 +145,21 @@ about 20.4%, exceeding the stated maximum 5% loss. This candidate therefore
 does **not** meet the acceptance target. Results are validation-only; the
 project-held-out test remains unscored.
 
+## Seed-43 baseline repeat paused — 3 Dec 2026
+
+The global-sampling baseline repeat used sampling seed 43 and training seed 43.
+It was paused at the user's request immediately after saving the checkpoint
+for epoch 2, batch 11,250. The resume checkpoint passed all 26 checks in
+`scripts/verify_checkpoint.py`; the supervisor and progress watcher were
+stopped. This partial run is not an evaluation result.
+
+To continue later, rerun the same `scripts/train_supervised.py` command with
+checkpoint directory
+`data/multilang/project_split/checkpoints/baseline_seed43/`, log
+`artifacts/logs/project_split_baseline_seed43.log`, train file
+`data/multilang/project_split/chunked/primevul_train_chunked_under10_seed43.jsonl`,
+and training seed 43. The supervisor resumes from `latest_checkpoint.pt`.
+
 ---
 
 ## 1. Where the project stands

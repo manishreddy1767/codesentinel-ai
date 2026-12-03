@@ -254,13 +254,18 @@ the 5% loss allowance. The candidate fails the acceptance target, and the
 held-out test remains untouched. A moderated rebalancing strategy or a
 different mitigation is needed before the frozen test evaluation.
 
+**Seed-43 baseline repeat paused (3 Dec).** Sampling and training used seed
+43. Training was stopped after the saved epoch-2, batch-11,250 checkpoint;
+the resume checkpoint passed all 26 integrity checks. No final metrics are
+available yet. Rerunning the same supervisor command resumes this run.
+
 ### 5.2 ML work
 
 | # | Item | What it involves | Estimate |
 |---|---|---|---|
 | 9 | **Model for other languages** | **DONE 2 Dec** — six-language CrossVul model trained for six epochs with zero crashes; epoch 3 selected; one test evaluation: F1 0.2335, PR-AUC 0.1643; Go F1 0.3095, Java 0.2365, JavaScript 0.1395, PHP 0.2427, Python 0.2018, Ruby 0.2516 | optional API enablement and per-language policy review remain |
 | 10 | **Reduce the length bias** | seed-42 length-stratified candidate completed; short recall rose to 13.9% but overall PR-AUC fell 20.4%, failing the 5% allowance; try moderated rebalancing or another mitigation before frozen held-out evaluation | further validation experiments needed |
-| 11 | **Confidence intervals** | repeat training with 2–3 more seeds | ~12 h GPU per seed |
+| 11 | **Confidence intervals** | seed-43 baseline repeat is paused at a verified epoch-2 checkpoint; resume it, then repeat with seed 44 and report spread | ~5 h GPU per remaining seed |
 | 12 | **Chunking/pooling ablations** | attention pooling is already implemented; needs runs | ~1–2 days of GPU |
 
 Note: a new evaluation of a retrained model needs a fresh protocol entry. The
