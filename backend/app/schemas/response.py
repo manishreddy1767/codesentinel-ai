@@ -44,6 +44,7 @@ class MLFunctionScore(BaseModel):
     end_line: int
     score: float = Field(..., ge=0.0, le=1.0)
     flagged: bool
+    truncated: bool = False
 
 
 class MLPrediction(BaseModel):
@@ -58,6 +59,7 @@ class MLPrediction(BaseModel):
     flagged_count: int | None = None
     functions: list[MLFunctionScore] = []
     functions_skipped: int = 0
+    functions_truncated: int = 0
     model: dict | None = None
     note: str | None = None
 

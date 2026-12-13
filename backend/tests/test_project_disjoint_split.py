@@ -99,6 +99,41 @@ def test_build_project_split_drops_conflicting_and_normalized_duplicates(tmp_pat
     assert sum(summary["records"][split]["total"] for split in SPLITS) == output_count
 
 
+def test_primevul_project_split(tmp_path):
+    source = tmp_path / "raw"
+    source.mkdir()
+    rows = [
+        {"project": f"p{i}", "commit_id": f"commit{i}", "target": label, "func": f"code {i} {label}"}
+        for i in range(30) for label in (0, 1)
+    ]
+    rows[2]["commit_id"] = "commit0"
+    rows[4]["commit_id"] = "commit1"
+    rows.extend([dict(rows[6], func="code   3 0"), dict(rows[7], target=0)])
+    for i, split in enumerate(SPLITS):
+        (source / f"primevul_{split}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[i::3]))
+    first, second = tmp_path / "a", tmp_path / "b"
+    summary = build_project_split(source, first, primevul=True)
+    assert summary == build_project_split(source, second, primevul=True)
+    assert summary["dropped_records"] == 3
+    assert summary["conflicting_code_groups_dropped"] == 1
+    owners = {}
+    codes = set()
+    for split, expected in zip(SPLITS, (24, 3, 3), strict=True):
+        name = f"primevul_{split}.jsonl"
+        assert (first / name).read_bytes() == (second / name).read_bytes()
+        counts = Counter()
+        for line in (first / name).read_text().splitlines():
+            row = json.loads(line)
+            counts[row["target"]] += 1
+            for field in ("project", "commit_id"):
+                assert owners.setdefault((field, row[field]), split) == split
+            code = " ".join(row["func"].split())
+            assert code not in codes
+            codes.add(code)
+        for label in (0, 1):
+            assert abs(counts[label] - expected) <= 1
+
+
 def test_build_refuses_to_overwrite_nonempty_output(tmp_path):
     source = tmp_path / "source"
     output = tmp_path / "output"

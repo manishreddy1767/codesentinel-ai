@@ -23,13 +23,13 @@ def _zip(files):
     return {"file": ("repo.zip", buffer.getvalue(), "application/zip")}
 
 
-def _fake(score, calls=None):
+def _fake(score, calls=None, languages=("c", "cpp")):
     def predict(sources):
         if calls is not None:
             calls.append(len(sources))
         return [score] * len(sources)
 
-    return MLScorer(lambda: LoadedModel(predict, 0.5, None, {"model": "fake"}))
+    return MLScorer(lambda: LoadedModel(predict, 0.5, None, {"model": "fake", "supported_languages": languages}))
 
 
 def test_c_files_get_model_scores_and_a_summary():
@@ -87,11 +87,20 @@ def test_unavailable_model_is_reported_once_and_not_retried():
     assert all(f["ml_prediction"] is None for f in body["files"])
 
 
-def test_archive_without_c_files_says_so():
+def test_incompatible_file_does_not_block_later_supported_language():
+    ml_service.set_scorer(_fake(0.9, languages=["python"]))
+    body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE, "b.py": "print(1)"})).json()
+    assert body["ml_summary"]["files_scored"] == 1
+    assert body["files"][0]["ml_prediction"] is None
+    assert body["files"][1]["ml_prediction"]["available"]
+
+
+def test_archive_without_compatible_files_says_so():
+    ml_service.set_scorer(_fake(0.9))
     body = client.post("/analyze/repository", files=_zip({"app.py": "eval(input())\n"})).json()
 
     assert body["ml_summary"]["available"] is False
-    assert "no C/C++" in body["ml_summary"]["reason"]
+    assert "no compatible" in body["ml_summary"]["reason"]
 
 
 def test_per_file_failures_do_not_leak_internals(monkeypatch):

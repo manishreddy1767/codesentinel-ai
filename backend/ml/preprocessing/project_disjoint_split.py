@@ -1,6 +1,7 @@
-"""Create a leakage-clean, project-disjoint split from processed CrossVul data.
+"""Create project-disjoint splits from processed CrossVul or raw PrimeVul.
 
     python -m backend.ml.preprocessing.project_disjoint_split
+    python -m backend.ml.preprocessing.project_disjoint_split --primevul
 
 The source train/valid/test records are merged, then assigned by project using
 a deterministic, label- and language-aware greedy split. Normalized-code
@@ -21,6 +22,7 @@ from backend.ml.utils.io import read_jsonl, write_jsonl
 
 SPLITS = ("train", "valid", "test")
 DEFAULT_FRACTIONS = {"train": 0.70, "valid": 0.15, "test": 0.15}
+PRIMEVUL_FRACTIONS = {"train": 0.80, "valid": 0.10, "test": 0.10}
 SPLIT_PRIORITY = {"test": 0, "valid": 1, "train": 2}
 
 
@@ -56,6 +58,7 @@ def assign_projects(
 
     rng = random.Random(seed)
     tie_breakers = {project: rng.random() for project in sorted(project_counts)}
+
     ordered_projects = sorted(
         project_counts,
         key=lambda project: (-sum(project_counts[project].values()), tie_breakers[project]),
@@ -106,7 +109,72 @@ def _read_sources(in_dir: Path) -> list[dict]:
     return records
 
 
-def build_project_split(in_dir: Path, out_dir: Path, seed: int = 42) -> dict:
+def _assign_primevul(rows: list[dict], seed: int) -> dict[str, str]:
+    """Keep projects linked by shared commits together, including transitive links."""
+    parent = {}
+    owners = {}
+
+    def root(project):
+        parent.setdefault(project, project)
+        while parent[project] != project:
+            parent[project] = parent[parent[project]]
+            project = parent[project]
+        return project
+
+    for row in rows:
+        project = row["project"]
+        commit = row["commit_id"].strip().lower()
+        owner = owners.setdefault(commit, project)
+        parent[root(project)] = root(owner)
+
+    counts = defaultdict(Counter)
+    for row in rows:
+        counts[root(row["project"])][("C/C++", int(row["target"]))] += 1
+    if len(counts) < len(SPLITS):
+        raise ValueError("too few independent project groups for three splits")
+    assignment = assign_projects(counts, PRIMEVUL_FRACTIONS, seed)
+    # Refine the greedy assignment with whole-group moves. Give both classes
+    # equal weight despite the large excess of benign functions.
+    totals = Counter()
+    assigned = {split: Counter() for split in SPLITS}
+    sizes = Counter(assignment.values())
+    for group, labels in counts.items():
+        totals.update(labels)
+        assigned[assignment[group]].update(labels)
+
+    def change(split, labels, sign):
+        delta = 0.0
+        for key, count in labels.items():
+            before = assigned[split][key] / totals[key] - PRIMEVUL_FRACTIONS[split]
+            delta += (before + sign * count / totals[key]) ** 2 - before ** 2
+        return delta
+
+    while True:
+        best = -1e-15
+        move = None
+        for group, labels in counts.items():
+            source = assignment[group]
+            if sizes[source] <= 1:
+                continue
+            removal = change(source, labels, -1)
+            for dest in SPLITS:
+                if dest == source:
+                    continue
+                delta = removal + change(dest, labels, 1)
+                if delta < best:
+                    best, move = delta, (group, source, dest)
+        if move is None:
+            break
+        group, source, dest = move
+        assigned[source].subtract(counts[group])
+        assigned[dest].update(counts[group])
+        sizes[source] -= 1
+        sizes[dest] += 1
+        assignment[group] = dest
+    return {project: assignment[root(project)] for project in parent}
+
+
+def build_project_split(in_dir: Path, out_dir: Path, seed: int = 42, *, primevul: bool = False) -> dict:
     """Write a fresh project-held-out dataset without altering source splits."""
 
     if in_dir.resolve() == out_dir.resolve():
@@ -127,18 +195,23 @@ def build_project_split(in_dir: Path, out_dir: Path, seed: int = 42) -> dict:
             raise ValueError(f"record {record.get('idx')} has an invalid target") from exc
         if target not in (0, 1):
             raise ValueError(f"record {record.get('idx')} has an invalid target: {target}")
-        language = record.get("language")
+        if primevul:
+            commit = record.get("commit_id")
+            if not isinstance(commit, str) or not commit.strip() or commit.strip().lower() == "unknown":
+                raise ValueError(f"record {record.get('idx')} has no usable commit_id")
+        language = "C/C++" if primevul else record.get("language")
         if not isinstance(language, str) or not language:
             raise ValueError(f"record {record.get('idx')} has no language")
         if not isinstance(record.get("func"), str) or not record["func"].strip():
             raise ValueError(f"record {record.get('idx')} has no function text")
         project_counts[project][(language, target)] += 1
 
-    assignment = assign_projects(project_counts, seed=seed)
+    # PrimeVul balances the surviving rows, so no split has priority during deduplication.
+    assignment = {} if primevul else assign_projects(project_counts, seed=seed)
     candidates = []
     for record in records:
         item = dict(record)
-        item["_split"] = assignment[item["project"]]
+        item["_split"] = None if primevul else assignment[item["project"]]
         item["_normalized_code"] = _normalized_hash(item.get("func", ""))
         candidates.append(item)
 
@@ -147,6 +220,7 @@ def build_project_split(in_dir: Path, out_dir: Path, seed: int = 42) -> dict:
         records_by_code[record["_normalized_code"]].append(record)
 
     kept = {split: [] for split in SPLITS}
+    unique = []
     conflicting_code_groups = 0
     duplicate_records_removed = 0
     for group in records_by_code.values():
@@ -157,33 +231,37 @@ def build_project_split(in_dir: Path, out_dir: Path, seed: int = 42) -> dict:
             continue
         group.sort(
             key=lambda record: (
-                SPLIT_PRIORITY[record["_split"]],
+                0 if primevul else SPLIT_PRIORITY[record["_split"]],
                 record["project"],
                 str(record.get("commit_id", "")),
                 str(record.get("idx", "")),
             )
         )
         winner = group[0]
-        kept[winner["_split"]].append(
-            {key: value for key, value in winner.items() if not key.startswith("_")}
-        )
+        destination = unique if primevul else kept[winner["_split"]]
+        destination.append({key: value for key, value in winner.items() if not key.startswith("_")})
         duplicate_records_removed += len(group) - 1
+
+    if primevul:
+        assignment = _assign_primevul(unique, seed)
+        for row in unique:
+            kept[assignment[row["project"]]].append(row)
 
     for split in SPLITS:
         kept[split].sort(key=lambda record: (str(record.get("idx", "")), record["project"]))
         write_jsonl(out_dir / f"primevul_{split}.jsonl", kept[split])
 
     summary = {
-        "protocol": "project-disjoint-v1",
+        "protocol": "primevul-project-disjoint-v1" if primevul else "project-disjoint-v1",
         "seed": seed,
-        "fractions": DEFAULT_FRACTIONS,
+        "fractions": PRIMEVUL_FRACTIONS if primevul else DEFAULT_FRACTIONS,
         "projects": {split: sum(value == split for value in assignment.values()) for split in SPLITS},
         "records": {
             split: {
                 "total": len(rows),
                 "positive": sum(int(row["target"]) == 1 for row in rows),
                 "negative": sum(int(row["target"]) == 0 for row in rows),
-                "by_language": {
+                "by_language": {} if primevul else {
                     language: {
                         "positive": sum(
                             row["language"] == language and int(row["target"]) == 1
@@ -211,20 +289,25 @@ def build_project_split(in_dir: Path, out_dir: Path, seed: int = 42) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--primevul", action="store_true", help="Split raw PrimeVul 80/10/10 by project and commit")
     parser.add_argument(
         "--in-dir",
         type=Path,
-        default=config.DATA_DIR / "multilang" / "processed_clean",
     )
     parser.add_argument(
         "--out-dir",
         type=Path,
-        default=config.DATA_DIR / "multilang" / "project_split" / "processed",
     )
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    summary = build_project_split(args.in_dir, args.out_dir, seed=args.seed)
+    if args.primevul:
+        args.in_dir = args.in_dir or config.RAW_DIR
+        args.out_dir = args.out_dir or config.DATA_DIR / "primevul" / "project_split"
+    else:
+        args.in_dir = args.in_dir or config.DATA_DIR / "multilang" / "processed_clean"
+        args.out_dir = args.out_dir or config.DATA_DIR / "multilang" / "project_split" / "processed"
+    summary = build_project_split(args.in_dir, args.out_dir, seed=args.seed, primevul=args.primevul)
     print(json.dumps(summary, indent=2))
     print(f"\nProject-disjoint splits written to {args.out_dir}")
 

@@ -36,7 +36,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from app.config import settings
 from app.language_registry import EXTENSION_TO_LANGUAGE
 from app.services.analyzer import analyze_code
-from app.services.ml_service import ML_LANGUAGES, score_code
+from app.services.ml_service import score_code
 from app.services.result_service import build_response
 from app.services.risk_service import calculate_security_risk
 from app.services.storage_service import get_store
@@ -105,11 +105,11 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     def skip(reason: str) -> None:
         skipped[reason] = skipped.get(reason, 0) + 1
 
-    # Model scores for C/C++ files, within a total time budget so a large
+    # Model scores for compatible files, within a total time budget so a large
     # archive cannot hold the request for minutes. Files left when the
     # budget runs out are counted, not silently dropped.
     ml_summary = {
-        "available": False, "reason": "no C/C++ files in the archive",
+        "available": False, "reason": "no compatible files scored",
         "files_scored": 0, "files_flagged": 0, "files_skipped_for_time": 0,
         "budget_seconds": settings.ml_repository_seconds, "threshold": None,
     }
@@ -179,7 +179,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                 continue
 
             ml_prediction = None
-            if language in ML_LANGUAGES and not ml_broken:
+            if not ml_broken:
                 if ml_spent >= settings.ml_repository_seconds:
                     ml_summary["files_skipped_for_time"] += 1
                 else:
@@ -191,6 +191,8 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                                           threshold=ml_prediction["threshold"])
                         ml_summary["files_scored"] += 1
                         ml_summary["files_flagged"] += bool(ml_prediction["flagged"])
+                    elif ml_prediction.get("unsupported_language"):
+                        ml_prediction = None
                     else:
                         # Same reason for every file (no checkpoint, no torch):
                         # stop asking, report it once.

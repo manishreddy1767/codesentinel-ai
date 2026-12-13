@@ -40,6 +40,7 @@ in the right context.
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -102,7 +103,10 @@ def main() -> None:
         raise SystemExit(1)
 
     device = resolve_device(prefer_cuda=not args.cpu)
-    model, payload = load_model_from_checkpoint(args.checkpoint, device)
+    with args.checkpoint.open("rb") as stream:
+        checkpoint_sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
+        stream.seek(0)
+        model, payload = load_model_from_checkpoint(stream, device)
 
     print(f"  checkpoint : {args.checkpoint}")
     print(f"  device     : {device}")
@@ -269,6 +273,7 @@ def main() -> None:
 
     policy = {
         "checkpoint": str(args.checkpoint),
+        "checkpoint_sha256": checkpoint_sha256,
         "selected_on": "validation",
         "objective": args.objective,
         "beta": args.beta,

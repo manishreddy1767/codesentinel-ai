@@ -14,9 +14,7 @@ API without letting it change anything else:
   checkpoint or decision policy is missing, or loading fails, the section
   says so (`available: false` with a reason) and the analysis still
   succeeds.
-* It is **in-distribution only**. The model was trained on PrimeVul, which
-  is C and C++. Other languages are reported as not applicable instead of
-  being scored by a model that never saw them.
+* Only languages identified for the loaded checkpoint are scored.
 * It uses the **frozen decision policy** (`decision_policy.json`) written by
   `select_threshold.py` on the validation split: the same threshold and the
   same optional calibration as the reported test evaluation.
@@ -28,20 +26,22 @@ with a training run for the GPU).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from app.config import settings
+from app.language_registry import LANGUAGES, normalize_language
 
 logger = logging.getLogger("codesentinel.ml")
 
-# Languages the model was trained on (PrimeVul is C/C++ only).
-ML_LANGUAGES = {"c", "cpp"}
+# Original PrimeVul checkpoint recorded in reports/FINAL_EVALUATION.md.
+_PRIMEVUL_SHA256_PREFIX = "0ebdf922d637a3bc"
 
 # tree-sitter node types that are function bodies in C and C++.
 _FUNCTION_NODES = {"function_definition"}
@@ -149,7 +149,8 @@ def extract_functions(code: str, language: str) -> list[CodeUnit]:
 
 
 # predict(list_of_function_sources) -> list of raw probabilities in [0, 1].
-PredictFn = Callable[[list[str]], list[float]]
+# Legacy predictors return only probabilities.
+PredictFn = Callable[[list[str]], list[float] | list[tuple[float, bool]]]
 
 
 @dataclass
@@ -162,6 +163,40 @@ class LoadedModel:
 
 class ModelUnavailable(Exception):
     """The model cannot be used; the message is shown to the client."""
+
+
+def _checkpoint_languages(payload: dict, digest: str) -> list[str]:
+    """Require consistent declarations. The backbone and filename are shared across datasets."""
+    declarations = []
+    datasets = set()
+    for section in (payload, payload.get("config", {}), payload.get("extra", {}), payload.get("metadata", {})):
+        if not isinstance(section, dict):
+            raise ModelUnavailable("invalid checkpoint metadata")
+        for key in ("supported_languages", "training_languages", "languages", "language"):
+            if key not in section:
+                continue
+            values = section[key]
+            if isinstance(values, str):
+                values = values.split(",")
+            if not isinstance(values, (list, tuple, set)) or not values or not all(isinstance(v, str) for v in values):
+                raise ModelUnavailable("invalid checkpoint language metadata")
+            names = {normalize_language(v) for v in values}
+            if not names.issubset(LANGUAGES):
+                raise ModelUnavailable("unknown checkpoint language")
+            declarations.append(names)
+        for key in ("dataset", "dataset_name"):
+            if key in section:
+                datasets.add(str(section[key]).strip().lower())
+
+    if declarations:
+        if any(names != declarations[0] for names in declarations):
+            raise ModelUnavailable("conflicting checkpoint language metadata")
+        return sorted(declarations[0])
+    if datasets == {"primevul"}:
+        return ["c", "cpp"]
+    if not datasets and digest.startswith(_PRIMEVUL_SHA256_PREFIX):
+        return ["c", "cpp"]
+    raise ModelUnavailable("checkpoint training languages are unknown")
 
 
 def _resolve(path_text: str) -> Path:
@@ -198,8 +233,12 @@ def _load_policy(path: Path) -> dict:
     return policy
 
 
-def _build_torch_predictor(checkpoint: Path, device_name: str):
+def _build_torch_predictor(checkpoint: BinaryIO, device_name: str):
     """Load the checkpoint and return (predict_fn, payload)."""
+
+    tokenizer_dir = _resolve(settings.ml_tokenizer_path) if settings.ml_tokenizer_path else None
+    if tokenizer_dir is not None and not tokenizer_dir.is_dir():
+        raise ModelUnavailable("local tokenizer directory not found; check ML_TOKENIZER_PATH")
 
     try:
         import torch
@@ -226,23 +265,33 @@ def _build_torch_predictor(checkpoint: Path, device_name: str):
         device_name = "cpu"
     device = torch.device(device_name)
 
-    model, payload = load_model_from_checkpoint(checkpoint, device)
+    model, payload = load_model_from_checkpoint(checkpoint, device, local_files_only=settings.ml_offline)
     model.eval()
 
     model_name = payload.get("config", {}).get("model_name", ml_config.MODEL_NAME)
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(
+            str(tokenizer_dir) if tokenizer_dir is not None else model_name,
+            local_files_only=tokenizer_dir is not None or settings.ml_offline,
+        )
+    except (OSError, ValueError, TypeError, RuntimeError) as error:
+        raise ModelUnavailable(
+            "tokenizer files unavailable or invalid; check ML_TOKENIZER_PATH or the Hugging Face cache"
+        ) from error
     collate = make_collate_fn(tokenizer.pad_token_id)
     batch_size = max(1, settings.ml_batch_size)
 
     @torch.no_grad()
-    def predict(sources: list[str]) -> list[float]:
-        scores: list[float] = []
+    def predict(sources: list[str]) -> list[tuple[float, bool]]:
+        predictions: list[tuple[float, bool]] = []
 
         for start in range(0, len(sources), batch_size):
-            items = [
-                {"chunks": chunk_function(source, tokenizer)[0], "target": 0}
-                for source in sources[start:start + batch_size]
-            ]
+            items = []
+            truncated = []
+            for source in sources[start:start + batch_size]:
+                chunks, was_truncated = chunk_function(source, tokenizer)
+                items.append({"chunks": chunks, "target": 0})
+                truncated.append(was_truncated)
             batch = collate(items)
             logits = model(
                 input_ids=batch["input_ids"].to(device),
@@ -250,9 +299,10 @@ def _build_torch_predictor(checkpoint: Path, device_name: str):
                 function_index=batch["function_index"].to(device),
                 batch_size=len(items),
             )
-            scores.extend(torch.sigmoid(logits.float()).cpu().tolist())
+            scores = torch.sigmoid(logits.float()).cpu().tolist()
+            predictions.extend(zip(scores, truncated, strict=True))
 
-        return scores
+        return predictions
 
     return predict, payload
 
@@ -267,17 +317,21 @@ def _load() -> LoadedModel:
 
     policy = _load_policy(policy_path())
 
-    # The threshold (and any calibrator) is fitted to one checkpoint's score
-    # distribution. A policy older than the checkpoint belongs to an earlier
-    # model, and applying it would put the operating point somewhere nobody
-    # chose - so refuse rather than score with it.
-    if policy_path().stat().st_mtime < checkpoint.stat().st_mtime:
+    expected = policy.get("checkpoint_sha256")
+    if not isinstance(expected, str) or len(expected) != 64 or any(c not in "0123456789abcdefABCDEF" for c in expected):
         raise ModelUnavailable(
-            "decision policy is older than the checkpoint; "
-            "re-run select_threshold.py on the current model"
+            "decision policy lacks a valid full checkpoint SHA-256; "
+            "regenerate it with select_threshold.py on validation data"
         )
 
-    predict, payload = _build_torch_predictor(checkpoint, settings.ml_device)
+    # Load from the verified handle even if the checkpoint path is replaced.
+    with checkpoint.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != expected.lower():
+            raise ModelUnavailable("decision policy checkpoint SHA-256 mismatch")
+        stream.seek(0)
+        predict, payload = _build_torch_predictor(stream, settings.ml_device)
+    languages = _checkpoint_languages(payload, digest)
 
     calibrate = None
     calibration = policy.get("calibration") or {}
@@ -293,6 +347,7 @@ def _load() -> LoadedModel:
             return [float(v) for v in calibrator.predict(np.asarray(values))]
 
     info = {
+        "supported_languages": languages,
         "model": payload.get("config", {}).get("model_name", "microsoft/codebert-base"),
         "trained_epochs": payload.get("epoch"),
         "calibrated": calibrate is not None,
@@ -390,17 +445,21 @@ def score_code(code: str, language: str) -> dict[str, Any]:
     if not settings.ml_enabled:
         return _unavailable("ML scoring is disabled (ML_ENABLED=false)", language)
 
-    if language not in ML_LANGUAGES:
-        return _unavailable(
-            "the model was trained on C/C++ (PrimeVul) only; "
-            f"{language} is outside its training distribution",
-            language,
-        )
-
     try:
         model = get_scorer().get()
     except ModelUnavailable as error:
         return _unavailable(str(error), language)
+
+    supported = model.info.get("supported_languages", [])
+    if not supported:
+        return _unavailable("checkpoint training languages are unknown", language)
+    language = normalize_language(language) or language
+    if language not in supported:
+        labels = "/".join(LANGUAGES[name].label for name in supported)
+        return {
+            **_unavailable(f"{language} is unsupported by this checkpoint (supports {labels})", language),
+            "unsupported_language": True,
+        }
 
     try:
         units = extract_functions(code, language)
@@ -408,9 +467,14 @@ def score_code(code: str, language: str) -> dict[str, Any]:
         skipped = max(0, len(units) - limit)
         units = units[:limit]
 
-        raw = [float(p) for p in model.predict([unit.code for unit in units])]
+        raw = []
+        truncated = []
+        for prediction in model.predict([unit.code for unit in units]):
+            probability, was_truncated = prediction if isinstance(prediction, tuple) else (prediction, False)
+            raw.append(float(probability))
+            truncated.append(was_truncated)
         scores = model.calibrate(raw) if model.calibrate else raw
-        if len(scores) != len(units):
+        if len(raw) != len(units) or len(scores) != len(units):
             raise ValueError(f"model returned {len(scores)} scores for {len(units)} functions")
     except Exception as error:  # noqa: BLE001
         logger.exception("ML scoring failed")
@@ -423,8 +487,9 @@ def score_code(code: str, language: str) -> dict[str, Any]:
             "end_line": unit.end_line,
             "score": round(score, 6),
             "flagged": score >= model.threshold,
+            "truncated": was_truncated,
         }
-        for unit, score in zip(units, scores, strict=True)
+        for unit, score, was_truncated in zip(units, scores, truncated, strict=True)
     ]
 
     top = max(functions, key=lambda item: item["score"])
@@ -439,6 +504,7 @@ def score_code(code: str, language: str) -> dict[str, Any]:
         "flagged_count": sum(item["flagged"] for item in functions),
         "functions": functions,
         "functions_skipped": skipped,
+        "functions_truncated": sum(truncated),
         "model": model.info,
         "note": (
             "Ranking signal for review, not a verdict: scores are compared "

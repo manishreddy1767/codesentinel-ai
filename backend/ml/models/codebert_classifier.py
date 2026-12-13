@@ -32,6 +32,7 @@ class HierarchicalCodeBERTClassifier(nn.Module):
         gradient_checkpointing: bool = False,
         chunk_micro_batch: int = config.CHUNK_MICRO_BATCH,
         encoder=None,
+        local_files_only: bool = False,
     ):
         super().__init__()
 
@@ -55,9 +56,9 @@ class HierarchicalCodeBERTClassifier(nn.Module):
             self.encoder = encoder
             self.encoder_config = encoder.config
         else:
-            self.encoder_config = AutoConfig.from_pretrained(model_name)
+            self.encoder_config = AutoConfig.from_pretrained(model_name, local_files_only=local_files_only)
             self.encoder = AutoModel.from_pretrained(
-                model_name, config=self.encoder_config
+                model_name, config=self.encoder_config, local_files_only=local_files_only
             )
 
         hidden_size = self.encoder_config.hidden_size

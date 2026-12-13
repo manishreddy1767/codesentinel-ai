@@ -4,7 +4,7 @@ Training loop for the hierarchical CodeBERT vulnerability classifier.
 Responsibilities:
   * AdamW + linear-warmup schedule, gradient clipping, mixed precision
   * BCEWithLogitsLoss with a pos_weight derived from the training split
-  * per-epoch validation, F1-based early stopping, best-model selection
+  * per-epoch validation, configurable early stopping, best-model selection
   * validation-only threshold optimisation
   * periodic checkpointing and exact mid-epoch resume
   * bounded, observable GPU memory
@@ -319,7 +319,7 @@ class Trainer:
         self.start_epoch = payload.get("epoch", 0)
         self.start_batch = payload.get("batch_in_epoch", 0)
         self.global_step = payload.get("global_step", 0)
-        self.best_f1 = payload.get("best_f1", -1.0)
+        self.monitor, self.best_score = ckpt.monitored_score(payload, default=-1.0)
         self.best_threshold = payload.get("best_threshold", config.DEFAULT_THRESHOLD)
         self.epochs_without_improvement = payload.get(
             "epochs_without_improvement", 0
@@ -802,7 +802,7 @@ class Trainer:
         print("TRAINING COMPLETE")
         print("=" * 70)
         print(f"  monitored metric   : {self.monitor}")
-        print(f"  best validation    : {self.best_score:.4f} (epoch {self.best_epoch})")
+        print(f"  best validation {self.monitor}: {self.best_score:.4f} (epoch {self.best_epoch})")
         print(f"  selected threshold : {self.best_threshold:.4f}")
         print(f"  best checkpoint    : {self.best_path}")
         print(
@@ -811,8 +811,7 @@ class Trainer:
         )
 
         result = {
-            # Historical key name; holds the monitored score, see best_f1 alias.
-            "best_f1": self.best_score,
+            f"best_{self.monitor}": self.best_score,
             "best_score": self.best_score,
             "monitor": self.monitor,
             "best_epoch": self.best_epoch,

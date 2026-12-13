@@ -52,7 +52,7 @@ include = ["app", "app.*"]
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-extend-exclude = ["legacy", "artifacts", "data"]
+extend-exclude = ["artifacts", "data"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP"]

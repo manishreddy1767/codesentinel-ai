@@ -8,7 +8,13 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Test cache
+# Test and analysis output
+.ruff_cache/
+.mypy_cache/
+.coverage.*
+coverage.xml
+playwright-report/
+test-results/
 .pytest_cache/
 .coverage
 htmlcov/
@@ -46,15 +52,17 @@ huggingface/
 .DS_Store
 Thumbs.db
 
-# Cloned external datasets/repositories
-data/PrimeVul/
+# Local crash and debug output
+hs_err_pid*.log
+*.dmp
+npm-debug.log*
 
 # Experiment artifacts: tuning trials, run records, per-run checkpoints,
-# frozen decision policies and the test-evaluation ledger. All regenerable,
-# and the checkpoints are far too large to commit.
+# frozen decision policies and the test-evaluation ledger. Preserve locally.
 artifacts/
 *.jsonl.gz
 
 # Python packaging output
 build/
+/dist/
 *.egg-info/

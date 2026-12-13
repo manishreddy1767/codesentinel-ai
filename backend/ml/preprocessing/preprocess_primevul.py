@@ -10,7 +10,7 @@ Guarantees about the output:
   * every record has a non-empty ``func`` string and an int ``target`` in {0, 1}
   * field names are normalised regardless of what the raw export called them
   * malformed JSON, empty code and invalid labels are dropped and counted
-  * exact duplicate functions are dropped from the TRAIN split only
+  * TRAIN keeps the first copy per function unless labels conflict, then drops all copies
 
 Why duplicates are dropped only from train: validation and test must stay a
 faithful sample of the real distribution. De-duplicating them would change
@@ -98,14 +98,12 @@ def process_split(split: str, input_path: Path, output_path: Path, dedupe: bool)
 
     stats = Counter()
     labels = Counter()
-    seen = set()
+    dedupe = dedupe and split == "train"
+    code_field = label_field = None
 
-    code_field = None
-    label_field = None
-
-    with output_path.open("w", encoding="utf-8") as out:
-        import json
-
+    def valid_rows(stats):
+        nonlocal code_field, label_field
+        code_field = label_field = None
         for _, record in read_jsonl(input_path, skip_invalid=True):
             stats["read"] += 1
 
@@ -148,14 +146,30 @@ def process_split(split: str, input_path: Path, output_path: Path, dedupe: bool)
                 stats["dropped_bad_label"] += 1
                 continue
 
+            yield record, code, target
+
+    # A later conflict invalidates even the first copy. Index only hashes
+    # and labels, then stream the original rows again in input order.
+    groups = {}
+    if dedupe:
+        for _, code, target in valid_rows(Counter()):
+            digest = _code_hash(code)
+            if groups.setdefault(digest, target) != target:
+                groups[digest] = None
+
+    with output_path.open("w", encoding="utf-8") as out:
+        import json
+
+        for record, code, target in valid_rows(stats):
             if dedupe:
                 digest = _code_hash(code)
-
-                if digest in seen:
+                if digest not in groups:
                     stats["dropped_duplicate"] += 1
                     continue
-
-                seen.add(digest)
+                if groups[digest] is None:
+                    stats["dropped_conflict"] += 1
+                    continue
+                del groups[digest]
 
             processed = {
                 "func": code,
@@ -181,6 +195,8 @@ def process_split(split: str, input_path: Path, output_path: Path, dedupe: bool)
     print(f"  dropped empty code  : {stats['dropped_empty_code']}")
     print(f"  dropped bad label   : {stats['dropped_bad_label']}")
     print(f"  dropped duplicates  : {stats['dropped_duplicate']}")
+    if dedupe:
+        print(f"  dropped conflicts   : {stats['dropped_conflict']}")
     if stats["skipped_before_schema_detected"]:
         print(
             f"  skipped pre-schema  : {stats['skipped_before_schema_detected']}"

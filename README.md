@@ -1,4 +1,4 @@
-# codesentinel-ai
+c# codesentinel-ai
 
 [![tests](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml)
 

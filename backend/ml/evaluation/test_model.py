@@ -154,14 +154,15 @@ def main() -> None:
     print(f"\nLoading best model: {args.checkpoint}")
 
     from backend.ml.evaluation.evaluator import load_model_from_checkpoint
+    from backend.ml.training.checkpoint import monitored_score
 
     model, payload = load_model_from_checkpoint(args.checkpoint, device)
 
     saved_threshold = payload.get("best_threshold", config.DEFAULT_THRESHOLD)
-    saved_f1 = payload.get("best_f1", float("nan"))
+    monitor, best_score = monitored_score(payload)
 
     print(f"  trained to epoch      : {payload.get('epoch')}")
-    print(f"  best validation F1    : {saved_f1:.4f}")
+    print(f"  best validation {monitor.upper().replace('_', '-')}    : {best_score:.4f}")
     print(f"  validation threshold  : {saved_threshold:.4f}")
     print(f"  architecture          : {payload.get('config', {})}")
 
@@ -319,7 +320,8 @@ def main() -> None:
             "checkpoint": str(args.checkpoint),
             "validation_selected_threshold": threshold,
             "threshold": threshold,
-            "best_validation_f1": saved_f1,
+            "monitor": monitor,
+            f"best_validation_{monitor}": best_score,
             "policy": str(args.policy) if args.policy else None,
             "calibration_applied": bool(calibration.get("adopt")),
             "n_samples": int(targets.size),

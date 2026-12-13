@@ -85,7 +85,7 @@ def evaluate_at_threshold(probabilities, targets, threshold: float, title: str):
     return metrics
 
 
-def load_model_from_checkpoint(path, device, chunk_micro_batch=None):
+def load_model_from_checkpoint(path, device, chunk_micro_batch=None, *, local_files_only=False):
     """
     Rebuild the classifier and load weights from a checkpoint.
 
@@ -100,6 +100,7 @@ def load_model_from_checkpoint(path, device, chunk_micro_batch=None):
     saved = payload.get("config", {})
 
     model = HierarchicalCodeBERTClassifier(
+        local_files_only=local_files_only,
         model_name=saved.get("model_name", config.MODEL_NAME),
         chunk_pooling=saved.get("chunk_pooling", config.CHUNK_POOLING),
         function_pooling=saved.get("function_pooling", config.FUNCTION_POOLING),

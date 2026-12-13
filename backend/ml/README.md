@@ -10,6 +10,12 @@ is vulnerable.
 
 Backbone: [`microsoft/codebert-base`](https://huggingface.co/microsoft/codebert-base).
 
+The baseline uses `utils/io.py` for JSONL loading and `models/collate.py` for
+dynamic padding and function indices. The earlier parallel implementation
+from commit `81a2c12` is retired. For split leakage checks, use
+`preprocessing/audit_splits.py` for aggregate counts and
+`preprocessing/inspect_split_overlap.py` for individual exact matches.
+
 ---
 
 ## 1. Pipeline overview

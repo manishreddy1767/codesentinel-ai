@@ -7,7 +7,7 @@
 .pytest_cache
 data
 artifacts
-legacy
+.ruff_cache
 reports
 docs
 scripts

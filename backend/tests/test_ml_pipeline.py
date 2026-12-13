@@ -290,6 +290,24 @@ def test_preprocess_never_modifies_raw(raw_dir, tmp_path):
     assert before == after, "raw dataset files were modified"
 
 
+@pytest.mark.parametrize("first", [0, 1])
+def test_preprocess_conflicting_groups(tmp_path, first):
+    from backend.ml.preprocessing.preprocess_primevul import process_split
+
+    rows = [("a", first), ("b", 1), ("a", first), ("c", 0), ("a", 1 - first), ("b", 1), ("a", first)]
+    raw = tmp_path / "raw.jsonl"
+    raw.write_text("".join(json.dumps({"func": code, "target": label}) + "\n" for code, label in rows))
+    for split, dedupe in [("train", True), ("valid", True), ("test", True), ("train", False)]:
+        out = tmp_path / f"{split}.jsonl"
+        result = process_split(split, raw, out, dedupe)
+        kept = [json.loads(line) for line in out.read_text().splitlines()]
+        filtered = split == "train" and dedupe
+        expected = [("b", 1), ("c", 0)] if filtered else rows
+        assert [(row["func"], row["target"]) for row in kept] == expected
+        assert result["stats"]["dropped_conflict"] == (4 if filtered else 0)
+        assert result["stats"]["dropped_duplicate"] == (1 if filtered else 0)
+
+
 def test_preprocess_deduplicates_train_only(tmp_path):
     directory = tmp_path / "raw"
     directory.mkdir()
@@ -803,6 +821,15 @@ def test_gpu_memory_does_not_grow_across_batches(chunked_file):
 # ======================================================================
 
 
+@pytest.mark.parametrize("monitor", ["pr_auc", "roc_auc", "mcc", "f1"])
+def test_checkpoint_monitor_labels(monitor):
+    payload = {"best_f1": 0.75, "best_threshold": 0.5, "extra": {"monitor": monitor, "best_score": 0.25}}
+    assert ckpt.monitored_score(payload) == (monitor, 0.25)
+    assert f"best_{monitor}=0.2500" in ckpt.describe_checkpoint(payload)
+    del payload["extra"]["best_score"]
+    assert ckpt.monitored_score(payload) == (monitor, 0.75)
+
+
 def test_checkpoint_roundtrip(tmp_path, chunked_file):
     model = tiny_model()
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
@@ -839,6 +866,7 @@ def test_checkpoint_roundtrip(tmp_path, chunked_file):
     assert payload["global_step"] == 123
     assert payload["batch_in_epoch"] == 45
     assert payload["best_f1"] == pytest.approx(0.6789)
+    assert ckpt.monitored_score(payload) == ("f1", 0.6789)
     assert payload["best_threshold"] == pytest.approx(0.37)
     assert payload["epochs_without_improvement"] == 1
     assert payload["config"]["max_length"] == config.MAX_LENGTH
@@ -986,13 +1014,13 @@ def test_trainer_full_loop_produces_checkpoints(trainable_chunked_file, tmp_path
     assert trainer.best_path.exists()
 
     assert len(trainer.history) == 2
-    assert result["best_f1"] >= 0.0
+    assert result[f"best_{result['monitor']}"] == result["best_score"] >= 0.0
     assert 0.0 < result["best_threshold"] < 1.0
 
     # The best checkpoint must carry the validation-selected threshold.
     payload = torch.load(trainer.best_path, map_location="cpu", weights_only=False)
     assert payload["best_threshold"] == pytest.approx(result["best_threshold"])
-    assert payload["best_f1"] == pytest.approx(result["best_f1"])
+    assert payload["best_f1"] == pytest.approx(result["best_score"])
 
     # "best_f1" is a legacy key holding whatever metric `monitor` names, which
     # now defaults to PR-AUC. The saved metrics block must agree with it on

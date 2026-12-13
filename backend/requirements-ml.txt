@@ -7,7 +7,6 @@ scikit-learn==1.9.1
 transformers==5.24.1
 optuna==5.1.0
 tqdm==4.70.1
-psutil==7.2.2
 
 # PyTorch is NOT pinned here: the right wheel depends on the GPU / CUDA
 # version, and CUDA builds are only on the PyTorch index. Install it first:

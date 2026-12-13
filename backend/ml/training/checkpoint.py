@@ -239,12 +239,21 @@ def load_checkpoint(
     return payload
 
 
+def monitored_score(payload: dict, default: float = float("nan")) -> tuple[str, float]:
+    """Checkpoints predating configurable monitoring used F1 exclusively."""
+    extra = payload.get("extra") or {}
+    monitor = extra.get("monitor") or payload.get("monitor") or "f1"
+    score = extra.get("best_score", payload.get("best_score", payload.get("best_f1", default)))
+    return monitor, score
+
+
 def describe_checkpoint(payload: dict) -> str:
+    monitor, score = monitored_score(payload)
     return (
         f"epoch={payload.get('epoch')}  "
         f"batch_in_epoch={payload.get('batch_in_epoch')}  "
         f"global_step={payload.get('global_step')}  "
-        f"best_f1={payload.get('best_f1'):.4f}  "
+        f"best_{monitor}={score:.4f}  "
         f"best_threshold={payload.get('best_threshold'):.4f}  "
         f"epochs_without_improvement={payload.get('epochs_without_improvement')}"
     )
