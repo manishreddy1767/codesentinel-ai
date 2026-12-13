@@ -1,6 +1,44 @@
+from bisect import bisect_left
+
 from app.services.ast_service import build_ast_graph
 from app.services.cfg_service import build_cfg
 from app.services.dfg_service import build_dfg
+
+
+def _containing_spans(ast_by_span, missing):
+    """Resolve non-exact CFG spans in one sweep, preserving AST preorder ties."""
+    if not missing:
+        return {}
+
+    # Sweep by decreasing end byte. Every inserted AST span already covers
+    # the query's right boundary. A Fenwick tree finds the shortest span
+    # starting at or before its left boundary in O(log Q) per update/query.
+    starts = sorted({start for start, _ in missing})
+    tree = [None] * (len(starts) + 1)
+    candidates = sorted(
+        ((end, start, order) for order, (start, end) in enumerate(ast_by_span)
+         if start is not None and end is not None),
+    )
+    matches = {}
+    for left, right in sorted(missing, key=lambda span: span[1], reverse=True):
+        while candidates and candidates[-1][0] >= right:
+            end, start, order = candidates.pop()
+            rank = (end - start, order, start, end)
+            i = bisect_left(starts, start) + 1
+            while i < len(tree):
+                if tree[i] is None or rank < tree[i]:
+                    tree[i] = rank
+                i += i & -i
+
+        best = None
+        i = bisect_left(starts, left) + 1
+        while i:
+            if tree[i] is not None and (best is None or tree[i] < best):
+                best = tree[i]
+            i -= i & -i
+        if best is not None:
+            matches[left, right] = ast_by_span[best[2], best[3]]
+    return matches
 
 
 def build_cpg(root_node):
@@ -29,9 +67,7 @@ def build_cpg(root_node):
         root_node
     )
 
-    dfg_graph = build_dfg(
-        root_node
-    )
+    dfg_graph = build_dfg(root_node, cfg=cfg_graph)
 
     ast_nodes = ast_graph["nodes"]
     ast_edges = ast_graph["edges"]
@@ -197,6 +233,14 @@ def build_cpg(root_node):
         if ast_node.get("type") == "identifier":
             identifier_by_span.setdefault(span, ast_node)
 
+    missing = {
+        (node["start_byte"], node["end_byte"])
+        for node in cfg_nodes
+        if node.get("start_byte") is not None and node.get("end_byte") is not None
+        and (node["start_byte"], node["end_byte"]) not in ast_by_span
+    }
+    ast_by_span.update(_containing_spans(ast_by_span, missing))
+
     for cfg_node in cfg_nodes:
 
         cfg_start = cfg_node.get(
@@ -221,60 +265,9 @@ def build_cpg(root_node):
 
             continue
 
-        best_ast_node = None
-
-        # ------------------------------------------
-        # Find exact source span match
-        # ------------------------------------------
-
         best_ast_node = ast_by_span.get(
             (cfg_start, cfg_end)
         )
-
-        # ------------------------------------------
-        # If no exact match, find smallest AST node
-        # that contains the CFG source range.
-        # ------------------------------------------
-
-        if best_ast_node is None:
-
-            containing_nodes = []
-
-            for ast_node in ast_nodes:
-
-                ast_start = ast_node.get(
-                    "start_byte"
-                )
-
-                ast_end = ast_node.get(
-                    "end_byte"
-                )
-
-                if (
-                    ast_start is None
-                    or ast_end is None
-                ):
-
-                    continue
-
-                if (
-                    ast_start <= cfg_start
-                    and ast_end >= cfg_end
-                ):
-
-                    containing_nodes.append(
-                        ast_node
-                    )
-
-            if containing_nodes:
-
-                best_ast_node = min(
-                    containing_nodes,
-                    key=lambda node: (
-                        node["end_byte"]
-                        - node["start_byte"]
-                    ),
-                )
 
         # ------------------------------------------
         # Create exactly ONE AST_CFG edge

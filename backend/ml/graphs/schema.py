@@ -1,0 +1,133 @@
+"""Validated, tensor-independent graph records for one source function."""
+
+from enum import IntEnum, StrEnum
+from typing import Annotated, Self
+
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+
+NodeId = Annotated[int, Field(strict=True, ge=0)]
+ByteOffset = Annotated[int, Field(strict=True, ge=0)]
+LineNumber = Annotated[int, Field(strict=True, ge=1)]
+
+
+class FunctionLabel(IntEnum):
+    BENIGN = 0
+    VULNERABLE = 1
+
+
+class NodeType(StrEnum):
+    AST = "AST"
+    CFG = "CFG"
+    DFG = "DFG"
+
+
+class EdgeType(StrEnum):
+    AST = "AST"
+    CFG = "CFG"
+    CFG_TRUE = "CFG_TRUE"
+    CFG_FALSE = "CFG_FALSE"
+    CFG_LOOP_BACK = "CFG_LOOP_BACK"
+    CFG_BREAK = "CFG_BREAK"
+    CFG_CONTINUE = "CFG_CONTINUE"
+    CFG_RETURN = "CFG_RETURN"
+    CFG_THROW = "CFG_THROW"
+    CFG_EXCEPTION = "CFG_EXCEPTION"
+    CFG_CASE = "CFG_CASE"
+    CFG_DEFAULT = "CFG_DEFAULT"
+    CFG_FALLTHROUGH = "CFG_FALLTHROUGH"
+    CFG_GOTO = "CFG_GOTO"
+    DEF_USE = "DEF_USE"
+    AST_CFG = "AST_CFG"
+    AST_DFG = "AST_DFG"
+
+
+class _Record(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class SourceSpan(_Record):
+    """Half-open UTF-8 byte offsets and one-based Tree-sitter source lines."""
+
+    start_byte: ByteOffset
+    end_byte: ByteOffset
+    start_line: LineNumber
+    end_line: LineNumber
+
+    @model_validator(mode="after")
+    def ordered(self) -> Self:
+        if self.end_byte < self.start_byte or self.end_line < self.start_line:
+            raise ValueError("source span ends before it starts")
+        return self
+
+
+_SYNTHETIC_CFG_TYPES = {
+    "FUNCTION_EXIT", "MODULE_EXIT", "IF_MERGE", "TRY_MERGE",
+    "SWITCH_EXIT", "WHILE_EXIT", "DO_EXIT", "FOR_EXIT",
+}
+
+
+class GraphNode(_Record):
+    """Graph family plus the original grammar or analysis node type."""
+
+    id: NodeId
+    graph_type: NodeType
+    type: str = Field(min_length=1)
+    span: SourceSpan | None = None
+
+    @model_validator(mode="after")
+    def validate_node(self) -> Self:
+        if not self.type.strip():
+            raise ValueError("node type cannot be blank")
+        if self.span is None and (self.graph_type != NodeType.CFG or self.type not in _SYNTHETIC_CFG_TYPES):
+            raise ValueError("only synthetic CFG nodes may omit their source span")
+        if self.graph_type == NodeType.DFG and self.type not in {"DEF", "USE"}:
+            raise ValueError("DFG node type must be DEF or USE")
+        return self
+
+
+class GraphEdge(_Record):
+    """Directed relation between IDs in the same function graph."""
+
+    source: NodeId
+    target: NodeId
+    type: EdgeType
+
+
+_ENDPOINTS = {
+    **{kind: (NodeType.CFG, NodeType.CFG) for kind in EdgeType if kind.startswith("CFG")},
+    EdgeType.AST: (NodeType.AST, NodeType.AST),
+    EdgeType.AST_CFG: (NodeType.AST, NodeType.CFG),
+    EdgeType.AST_DFG: (NodeType.AST, NodeType.DFG),
+    EdgeType.DEF_USE: (NodeType.DFG, NodeType.DFG),
+}
+
+
+class FunctionGraph(_Record):
+    """One binary label per function. IDs need only be unique within this graph."""
+
+    label: FunctionLabel = Field(validation_alias=AliasChoices("label", "target"))
+    nodes: tuple[GraphNode, ...] = Field(min_length=1)
+    edges: tuple[GraphEdge, ...] = ()
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def binary_label(cls, value):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError("function label must be an integer 0 or 1")
+        return value
+
+    @model_validator(mode="after")
+    def validate_links(self) -> Self:
+        by_id = {node.id: node for node in self.nodes}
+        if len(by_id) != len(self.nodes):
+            raise ValueError("duplicate node ID")
+        for edge in self.edges:
+            if edge.source not in by_id or edge.target not in by_id:
+                raise ValueError(f"{edge.type} references an unknown node ID")
+            source, target = by_id[edge.source], by_id[edge.target]
+            expected = _ENDPOINTS[edge.type]
+            if (source.graph_type, target.graph_type) != expected:
+                raise ValueError(f"incompatible endpoints for {edge.type}")
+            if edge.type == EdgeType.DEF_USE and (source.type, target.type) != ("DEF", "USE"):
+                raise ValueError("DEF_USE must point from DEF to USE")
+        return self

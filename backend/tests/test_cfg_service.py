@@ -80,6 +80,152 @@ def assert_well_formed(graph):
 
 
 # ---------------------------------------------------------------------- #
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_goto_forward_skips_dead_code_and_enters_nested_label(language):
+    graph = cfg_for(language, """int f(int n) {
+        goto done;
+        n++;
+        if (n) { n--; done: return n; }
+        return 0;
+    }""")
+    assert_well_formed(graph)
+    assert [n["id"] for n in graph["nodes"]] == list(range(len(graph["nodes"])))
+    assert types(graph)["IF_CONDITION"] == types(graph)["expression_statement"] == 0
+    assert types(graph)["return_statement"] == 1
+    marker = node_of(graph, "LABEL")
+    assert marker["text"] == "done"
+    assert successors(graph, node_of(graph, "GOTO")["id"]) == [(marker["id"], "CFG_GOTO")]
+    assert successors(graph, marker["id"]) == [(node_of(graph, "return_statement")["id"], "CFG")]
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_goto_backward_and_stacked_labels_preserve_fallthrough(language):
+    graph = cfg_for(language, "int f(int n){ n++; first: again: n--; if(n) goto again; return n; }")
+    assert_well_formed(graph)
+    ids = {node["text"]: node["id"] for node in graph["nodes"]}
+    assert successors(graph, ids["n++;"]) == [(ids["first"], "CFG")]
+    assert successors(graph, ids["first"]) == [(ids["again"], "CFG")]
+    assert successors(graph, ids["again"]) == [(ids["n--;"], "CFG")]
+    assert successors(graph, ids["goto again;"]) == [(ids["again"], "CFG_GOTO")]
+    assert (ids["goto again;"], "CFG_TRUE") in successors(graph, node_of(graph, "IF_CONDITION")["id"])
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_goto_backward_reaches_initially_disconnected_label(language):
+    graph = cfg_for(language, "int f(){goto later; earlier: return 1; later: goto earlier;}")
+    assert_well_formed(graph)
+    ids = {node["text"]: node["id"] for node in graph["nodes"]}
+    for name in ("earlier", "later"):
+        assert successors(graph, ids[f"goto {name};"]) == [(ids[name], "CFG_GOTO")]
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_goto_out_of_switch_and_loop_has_no_fallthrough(language):
+    graph = cfg_for(language, """int f(int n) {
+        while (n) {
+            switch (n) { case 1: goto done; default: break; }
+            n--;
+        }
+        done: return n;
+    }""")
+    assert_well_formed(graph)
+    jump = node_of(graph, "GOTO")["id"]
+    label = node_of(graph, "LABEL")["id"]
+    assert successors(graph, jump) == [(label, "CFG_GOTO")]
+    assert successors(graph, node_of(graph, "WHILE_EXIT")["id"]) == [(label, "CFG")]
+    assert edge_types(graph)["CFG_FALLTHROUGH"] == 0
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_goto_labels_are_function_local_and_unresolved_jumps_stop(language):
+    graph = cfg_for(language, """int f(){goto end; skip(); end: return 1;}
+        int g(){goto end; end: return 2;}
+        int h(){goto end; return 3;}""")
+    jumps = [n["id"] for n in graph["nodes"] if n["type"] == "GOTO"]
+    labels = [n["id"] for n in graph["nodes"] if n["type"] == "LABEL"]
+    assert len(jumps) == 3 and len(labels) == 2
+    assert successors(graph, jumps[0]) == [(labels[0], "CFG_GOTO")]
+    assert successors(graph, jumps[1]) == [(labels[1], "CFG_GOTO")]
+    assert successors(graph, jumps[2]) == []
+    assert types(graph)["return_statement"] == 2
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_switch_dispatch_stacked_labels_and_default_fallthrough(language):
+    graph = cfg_for(language, """int f(int n) {
+        switch (n) {
+            ignored();
+            case 1: case 2: n++;
+            default: { n--; }
+            case 3: break; unreachable();
+        }
+        return n;
+    }""")
+    assert_well_formed(graph)
+    ids = {node["text"]: node["id"] for node in graph["nodes"]}
+    condition = node_of(graph, "SWITCH_CONDITION")["id"]
+    exit_id = node_of(graph, "SWITCH_EXIT")["id"]
+    assert set(successors(graph, condition)) == {
+        (ids["1"], "CFG_CASE"), (ids["2"], "CFG_CASE"), (ids["3"], "CFG_CASE"),
+        (ids["default"], "CFG_DEFAULT"),
+    }
+    assert successors(graph, ids["1"]) == [(ids["2"], "CFG_FALLTHROUGH")]
+    assert successors(graph, ids["n++;"]) == [(ids["default"], "CFG_FALLTHROUGH")]
+    assert successors(graph, ids["n--;"]) == [(ids["3"], "CFG_FALLTHROUGH")]
+    assert successors(graph, ids["break;"]) == [(exit_id, "CFG_BREAK")]
+    assert successors(graph, exit_id) == [(ids["return n;"], "CFG")]
+    assert "ignored();" not in ids and "unreachable();" not in ids
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+@pytest.mark.parametrize("body", ["", "case 1: return 1;", "case 2: n++;"])
+def test_switch_no_default_has_unmatched_path(language, body):
+    graph = cfg_for(language, f"int f(int n) {{ switch(n) {{ {body} }} return 0; }}")
+    assert_well_formed(graph)
+    condition = node_of(graph, "SWITCH_CONDITION")["id"]
+    exit_id = node_of(graph, "SWITCH_EXIT")["id"]
+    assert (exit_id, "CFG_FALSE") in successors(graph, condition)
+    if "n++" in body:
+        assert successors(graph, node_of(graph, "expression_statement")["id"]) == [(exit_id, "CFG")]
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_switch_all_returns_has_no_fallthrough(language):
+    graph = cfg_for(language, "int f(int n){switch(n){case 1: return 1; default: return 2;} return 3;}")
+    assert_well_formed(graph)
+    assert types(graph)["SWITCH_EXIT"] == 0
+    assert edge_types(graph)["CFG_RETURN"] == 2
+    assert edge_types(graph)["CFG_FALLTHROUGH"] == 0
+    assert not any(node["text"] == "return 3;" for node in graph["nodes"])
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_switch_nested_break_and_continue_targets(language):
+    graph = cfg_for(language, """int f(int n) {
+        while (n) {
+            switch (n) {
+                case 1: if (n > 0) break; continue;
+                case 2: while (n > 1) { break; } break;
+                default: switch (n - 1) { default: break; } break;
+            }
+            break;
+        }
+        return n;
+    }""")
+    assert_well_formed(graph)
+    def targets(kind):
+        return [successors(graph, n["id"]) for n in graph["nodes"] if n["type"] == kind]
+
+    inner_loop, outer_loop = [n["id"] for n in graph["nodes"] if n["type"] == "WHILE_EXIT"]
+    inner_switch, outer_switch = [n["id"] for n in graph["nodes"] if n["type"] == "SWITCH_EXIT"]
+    assert targets("BREAK") == [
+        [(target, "CFG_BREAK")]
+        for target in (outer_switch, inner_loop, outer_switch, inner_switch, outer_switch, outer_loop)
+    ]
+    assert targets("CONTINUE") == [[(node_of(graph, "WHILE_CONDITION")["id"], "CFG_CONTINUE")]]
+    assert edge_types(graph)["CFG_FALLTHROUGH"] == 0
+
+
 IF_ELSE = (
     "int x = 0; if (n > 0) { x = 1; } else { x = 2; } return x;",
     "x = 0\nif n > 0:\n    x = 1\nelse:\n    x = 2\nreturn x",

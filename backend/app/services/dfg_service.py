@@ -19,11 +19,10 @@ Model and limitations
   (including tuple/pattern targets), compound assignments and ++/--
   (both USE and DEF), function parameters, and loop variables of range-style
   for loops.
-* Each USE is linked to the most recent definition *in source order* within
-  the same function. This is flow-insensitive across branches: after
-  `if (c) x = 1; else x = 2; use(x)` only the `x = 2` definition reaches the
-  use. A reaching-definitions analysis over the CFG would be needed to link
-  both; this is a documented approximation.
+* C/C++ functions use forward may-reaching definitions over the statement
+  CFG. Joins union definitions and assignments kill earlier definitions of
+  the same binding. Pointer aliasing and expression-level branches are not
+  modelled. Other languages retain source-order linking.
 * Function bodies get a fresh scope; nested functions see the enclosing
   scope's definitions (closures) but their own definitions do not leak out.
 * Callee names, member/attribute names, keyword-argument names, type names
@@ -33,6 +32,10 @@ Model and limitations
 """
 
 from __future__ import annotations
+
+from collections import defaultdict, deque
+
+from app.services.cfg_service import build_cfg
 
 FUNCTION_TYPES = {
     "function_definition", "method_declaration", "constructor_declaration",
@@ -110,12 +113,99 @@ RANGE_FOR_TYPES = {"for_in_statement", "enhanced_for_statement", "foreach_statem
                    "for_expression", "for"}
 
 
-def build_dfg(root_node):
+def _reaching_edges(entry, events, successors, nodes, first_local):
+    """Solve one function using local bit positions for definition IDs."""
+    definitions = []
+    masks = defaultdict(int)
+    bits = {}
+
+    def register(node_id, binding):
+        bit = 1 << len(definitions)
+        definitions.append(node_id)
+        bits[node_id] = bit
+        masks[binding] |= bit
+
+    initial = 0
+    for block in events.values():
+        for node_id, binding in block:
+            # An enclosing declaration is available on entry, before any
+            # assignment in this function. Unbound names have string keys.
+            if isinstance(binding, int) and binding < first_local and binding not in bits:
+                register(binding, binding)
+                initial |= bits[binding]
+            if nodes[node_id]["type"] == "DEF":
+                register(node_id, binding)
+
+    # Preserve expression evaluation order inside each statement, including
+    # the read before the write in x = x + 1 and compound updates.
+    def transfer(block, state):
+        for node_id, binding in events.get(block, ()):
+            if node_id in bits:
+                state = (state & ~masks[binding]) | bits[node_id]
+        return state
+
+    incoming = {entry: initial}
+    queue = deque([entry])
+    queued = {entry}
+    while queue:
+        block = queue.popleft()
+        queued.remove(block)
+        outgoing = transfer(block, incoming[block])
+        for target in successors[block]:
+            merged = incoming.get(target, 0) | outgoing
+            # Visit even empty states on first arrival: the next block may
+            # generate the first definition in the function.
+            if incoming.get(target) != merged:
+                incoming[target] = merged
+                if target not in queued:
+                    queue.append(target)
+                    queued.add(target)
+
+    for block, block_events in events.items():
+        if block not in incoming:
+            continue
+        state = incoming[block]
+        for node_id, binding in block_events:
+            if node_id in bits:
+                state = (state & ~masks[binding]) | bits[node_id]
+                continue
+            reaching = state & masks[binding]
+            while reaching:
+                bit = reaching & -reaching
+                yield {"source": definitions[bit.bit_length() - 1], "target": node_id, "type": "DEF_USE"}
+                reaching ^= bit
+
+
+def build_dfg(root_node, *, cfg=None):
     nodes: list[dict] = []
     edges: list[dict] = []
 
-    # Stack of scopes; each maps variable -> latest DEF node id.
+    # C/C++ locals map to stable declaration IDs. Other languages track the latest DEF.
     scopes: list[dict[str, int]] = [{}]
+    is_c_family = root_node.type == "translation_unit"
+    functions = []
+    blocks = {}
+    successors = defaultdict(list)
+    if is_c_family:
+        if cfg is None:
+            cfg = build_cfg(root_node)
+        for block in cfg["nodes"]:
+            if block["start_byte"] is not None and block["text"]:
+                blocks[block["start_byte"], block["end_byte"]] = block["id"]
+        for edge in cfg["edges"]:
+            successors[edge["source"]].append(edge["target"])
+
+    def record_event(identifier, node_id, binding):
+        body, events = functions[-1]
+        current = identifier
+        while current is not None:
+            if current == body:
+                return  # no enclosing CFG statement: unreachable code
+            block = blocks.get((current.start_byte, current.end_byte))
+            if block is not None:
+                events[block].append((node_id, binding))
+                return
+            current = current.parent
 
     # ------------------------------------------------------------------ #
     def text_of(node) -> str:
@@ -150,13 +240,23 @@ def build_dfg(root_node):
         variable = text_of(identifier)
         use_id = create_node(variable, "USE", identifier)
         definition = lookup(variable)
-        if definition is not None:
+        if functions:
+            record_event(identifier, use_id, definition if definition is not None else variable)
+        elif definition is not None:
             edges.append({"source": definition, "target": use_id, "type": "DEF_USE"})
         return use_id
 
-    def define(identifier):
+    def define(identifier, *, assignment=False):
         variable = text_of(identifier)
         def_id = create_node(variable, "DEF", identifier)
+        if functions:
+            # Bind declarations lexically. Assignments refer to that binding
+            # without changing it based on which branch was visited last.
+            if not assignment:
+                scopes[-1][variable] = def_id
+            binding = lookup(variable)
+            record_event(identifier, def_id, binding if binding is not None else variable)
+            return def_id
         # Assignment to a name from an enclosing scope updates that binding;
         # otherwise it is a new local.
         for scope in reversed(scopes):
@@ -222,7 +322,7 @@ def build_dfg(root_node):
         """Bind names in a target, or record uses for a mutated location."""
         if is_binding_target(node):
             for identifier in target_identifiers(node):
-                define(identifier)
+                define(identifier, assignment=True)
         else:
             visit(node)  # a[i] = v uses a and i
 
@@ -355,12 +455,21 @@ def build_dfg(root_node):
 
     def visit_function(node):
         scopes.append({})
+        entry = blocks.get((node.start_byte, node.end_byte))
+        if entry is not None:
+            first_local = len(nodes)
+            events = defaultdict(list)
+            functions.append((node.child_by_field_name("body"), events))
         try:
             define_parameters(node)
             for body in function_body_nodes(node):
                 visit(body)
         finally:
             scopes.pop()
+            if entry is not None:
+                functions.pop()
+        if entry is not None:
+            edges.extend(_reaching_edges(entry, events, successors, nodes, first_local))
 
     def visit_declarator(node):
         """`name = value` inside a declaration: value is used before name is bound."""
@@ -494,7 +603,7 @@ def build_dfg(root_node):
             c for c in node.named_children if is_variable(c)
         ]:
             use(identifier)
-            define(identifier)
+            define(identifier, assignment=True)
 
     def visit_children(node):
         for index, child in enumerate(node.children):
@@ -504,6 +613,31 @@ def build_dfg(root_node):
     def visit(node):
         kind = node.type
 
+        if functions and kind in {
+            "compound_statement", "for_statement", "if_statement", "switch_statement",
+            "while_statement", "for_range_loop",
+        }:
+            scopes.append({})
+            try:
+                if kind == "for_range_loop":
+                    # The CFG uses the iterable span for the range header.
+                    # Read the iterable before introducing the iteration variable.
+                    iterable = node.child_by_field_name("right")
+                    if iterable is not None:
+                        visit(iterable)
+                        header = blocks.get((iterable.start_byte, iterable.end_byte))
+                        for identifier in target_identifiers(node.child_by_field_name("declarator")):
+                            if header is not None:
+                                blocks[identifier.start_byte, identifier.end_byte] = header
+                            define(identifier)
+                    body = node.child_by_field_name("body")
+                    if body is not None:
+                        visit(body)
+                else:
+                    visit_children(node)
+            finally:
+                scopes.pop()
+            return
         if kind in OPAQUE_TYPES:
             return
         if kind in IDENTIFIER_TYPES:

@@ -62,6 +62,12 @@ npm-debug.log*
 artifacts/
 *.jsonl.gz
 
+# Offline ML graph stores
+graph-shard-*.jsonl
+graph-shard-*.idx
+graph-manifest.json
+graph-manifest.json.tmp
+
 # Python packaging output
 build/
 /dist/

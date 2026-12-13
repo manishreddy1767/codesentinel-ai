@@ -1,0 +1,82 @@
+"""Synthetic single-function and offline JSONL extraction checks."""
+
+import json
+
+import pytest
+
+from backend.ml.graphs import EdgeType, FunctionGraph, NodeType
+from backend.ml.graphs.extraction import ExtractedFunction, ExtractionFailure, extract_function, extract_jsonl
+
+
+@pytest.mark.parametrize("language,code", [
+    ("c", "/* π */ int f(int x) { if (x) x = 2; return x; }"),
+    ("C++", "int f(const int& x) { if (x) return x; return 2; }"),
+])
+def test_function_graph_preserves_spans_and_relations(language, code):
+    result = extract_function(code, language, 1)
+    assert isinstance(result, ExtractedFunction)
+    graph = result.graph
+    assert graph.label == 1
+    assert {node.graph_type for node in graph.nodes} == set(NodeType)
+    assert {EdgeType.AST, EdgeType.CFG_TRUE, EdgeType.CFG_RETURN, EdgeType.DEF_USE,
+            EdgeType.AST_CFG, EdgeType.AST_DFG} <= {edge.type for edge in graph.edges}
+    for node in graph.nodes:
+        if node.graph_type == NodeType.DFG:
+            assert code.encode()[node.span.start_byte:node.span.end_byte] == b"x"
+        if node.type == "FUNCTION_EXIT":
+            assert node.span is None
+    assert extract_function(code, language, 1) == result
+
+
+def test_auto_grammar_fallback_and_empty_function():
+    assert extract_function("void f(void) {}", None, 0).language == "c"
+    result = extract_function("template<class T> T f(T x){return x;}", "auto", 0)
+    assert isinstance(result, ExtractedFunction)
+    assert result.language == "cpp"
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+@pytest.mark.parametrize("code", [
+    "", "  ", "int f(int x);", "int f(int x) { return x;", "int f( {",
+    "int f(){int n = ;}", "int a(){return 1;} int b(){return 2;}",
+])
+def test_malformed_or_ambiguous_input_is_not_exported(language, code):
+    result = extract_function(code, language, 0)
+    assert isinstance(result, ExtractionFailure)
+    assert result.reason in {"empty_source", "parse_failure"}
+
+
+def test_extraction_records_service_errors(monkeypatch):
+    def fail(root):
+        raise RecursionError("sensitive source")
+
+    monkeypatch.setattr("backend.ml.graphs.extraction.build_cpg", fail)
+    result = extract_function("void f(){}", "cpp", 0)
+    assert result.reason == "cpg_failure"
+    assert result.detail == "RecursionError"
+
+
+def test_stream_records_failures_and_continues_without_overwriting(tmp_path):
+    source = tmp_path / "synthetic.jsonl"
+    rows = [
+        {"idx": 4, "func": "int f(){return 1;}", "target": 0},
+        {"idx": 5, "func": "int unfinished(){", "target": 1},
+        {"idx": 6, "func": "void g(){}", "target": 2},
+        {"idx": 7, "func": "void g(){}", "target": 1, "language": "java"},
+        {"idx": 8, "func": "int g(int& x){return x;}", "target": 1, "language": "cpp"},
+    ]
+    original = b"{broken\n\n" + b"\n".join(json.dumps(row).encode() for row in rows)
+    source.write_bytes(original)
+    output = tmp_path / "results"
+    assert extract_jsonl(source, output) == {"extracted": 2, "failed": 4}
+    graphs = [json.loads(line) for line in (output / "graphs.jsonl").read_text().splitlines()]
+    assert [(row["line"], row["idx"], row["language"]) for row in graphs] == [(3, 4, "c"), (7, 8, "cpp")]
+    assert [FunctionGraph.model_validate(row["graph"]).label for row in graphs] == [0, 1]
+    log = (output / "failures.jsonl").read_text()
+    assert "unfinished" not in log
+    assert [(r["line"], r["reason"]) for r in map(json.loads, log.splitlines())] == [
+        (1, "invalid_record"), (4, "parse_failure"), (5, "invalid_label"), (6, "unsupported_language"),
+    ]
+    with pytest.raises(FileExistsError):
+        extract_jsonl(source, output)
+    assert source.read_bytes() == original

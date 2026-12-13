@@ -19,11 +19,13 @@ Output format (unchanged, consumed by `cpg_service`)
 Synthetic node types: FUNCTION_ENTRY, FUNCTION_EXIT, MODULE_ENTRY,
 MODULE_EXIT, IF_CONDITION, IF_MERGE, WHILE_CONDITION, WHILE_EXIT,
 DO_CONDITION, DO_EXIT, FOR_INITIALIZER, FOR_CONDITION, FOR_UPDATE, FOR_EXIT,
-BREAK, CONTINUE, TRY, TRY_MERGE. Any other statement keeps its tree-sitter
+SWITCH_CONDITION, CASE, DEFAULT, SWITCH_EXIT, GOTO, LABEL, BREAK, CONTINUE, TRY, TRY_MERGE.
+Any other statement keeps its tree-sitter
 type (e.g. `expression_statement`, `return_statement`).
 
 Edge types: CFG (sequential), CFG_TRUE, CFG_FALSE, CFG_LOOP_BACK,
-CFG_BREAK, CFG_CONTINUE, CFG_RETURN, CFG_THROW, CFG_EXCEPTION.
+CFG_BREAK, CFG_CONTINUE, CFG_RETURN, CFG_THROW, CFG_EXCEPTION,
+CFG_CASE, CFG_DEFAULT, CFG_FALLTHROUGH, CFG_GOTO.
 
 Supported constructs: sequences; if / else if / elif / elsif / else (and Ruby
 `unless`, modifier `if`, Swift `guard`); while / until; do-while and
@@ -34,8 +36,8 @@ throw / raise; try / catch / except / rescue / finally / ensure, and Swift
 `do`/`catch` (handlers are modelled as alternative paths from the TRY node,
 not as edges from every statement that could raise).
 
-Known limitations: `switch` / `match` / `when` / `case` are single opaque
-statement nodes; `goto`, labelled break/continue and Python loop `else`
+Known limitations: outside C/C++, `switch` / `match` / `when` / `case` are single opaque
+statement nodes. Only direct C/C++ `goto` is resolved. Labelled break/continue and Python loop `else`
 clauses are not modelled; Go `panic` and Ruby `raise` without parentheses
 are only recognised in their common call forms.
 """
@@ -111,7 +113,7 @@ WHILE_TYPES = {
 INFINITE_LOOP_TYPES = {"loop_expression"}  # Rust `loop`
 DO_TYPES = {"do_statement", "do_while_statement", "repeat_while_statement"}
 FOR_RANGE_TYPES = {
-    "for_in_statement", "enhanced_for_statement", "foreach_statement",
+    "for_in_statement", "enhanced_for_statement", "foreach_statement", "for_range_loop",
     "for_expression", "for",
 }
 TRY_TYPES = {"try_statement", "try_expression", "begin"}
@@ -274,13 +276,28 @@ def build_cfg(root_node):
     # ------------------------------------------------------------------ #
     def process_statements(statements, preds, ctx):
         for statement in statements:
-            if not preds:
+            if not preds and "labels" not in ctx:
                 break  # unreachable code after return/break/throw
             preds = process_statement(statement, preds, ctx)
         return preds
 
     def process_statement(stmt, preds, ctx):
         kind = stmt.type
+
+        if "labels" in ctx and kind in {"goto_statement", "labeled_statement"}:
+            label = field(stmt, "label")
+            if kind == "goto_statement":
+                jump = create_node(stmt, "GOTO")
+                connect(preds, jump)
+                if label is not None:
+                    ctx["gotos"].append((jump, _text(label)))
+                return []
+            if label is not None:
+                marker = create_node(label, "LABEL")
+                ctx["labels"][_text(label)] = marker
+                connect(preds, marker)
+                body = [child for child in named(stmt) if child != label]
+                return process_statements(body, [(marker, "CFG")], ctx)
 
         if kind == "expression_statement" and stmt.named_child_count == 1:
             inner = stmt.named_children[0]
@@ -291,6 +308,8 @@ def build_cfg(root_node):
             return process_statements(statements_of(stmt), preds, ctx)
         if kind in IF_TYPES:
             return process_if(stmt, preds, ctx)
+        if kind == "switch_statement" and root_node.type == "translation_unit":
+            return process_switch(stmt, preds, ctx)
         if kind in WHILE_TYPES:
             return process_while(stmt, preds, ctx)
         if kind in INFINITE_LOOP_TYPES:
@@ -418,15 +437,59 @@ def build_cfg(root_node):
     def loop_ctx(ctx, continue_target):
         return {**ctx, "continue": continue_target, "break": True, "break_sources": []}
 
-    def finish_loop(inner, exit_type, exit_preds):
-        """Create the loop exit node and route break statements to it."""
+    def finish_breakable(inner, exit_type, exit_preds):
+        """Join normal exits and breaks from this loop or switch only."""
         if not exit_preds and not inner["break_sources"]:
-            return []  # infinite loop with no break: nothing falls through
+            return []
         exit_node = create_node(None, exit_type, "")
         connect(exit_preds, exit_node)
         for source in inner["break_sources"]:
             add_edge(source, exit_node, "CFG_BREAK")
         return [(exit_node, "CFG")]
+
+    def process_switch(stmt, preds, ctx):
+        condition = create_node(field(stmt, "condition") or stmt, "SWITCH_CONDITION")
+        connect(preds, condition)
+        inner = {**ctx, "break": True, "break_sources": []}  # inherit enclosing loop continue
+        exits = []
+        has_default = False
+
+        def parts(node):
+            # Flatten only plain braces and case bodies. Nested switches and
+            # loops must keep their own dispatch and break targets.
+            if node.type == "compound_statement":
+                for child in named(node):
+                    yield from parts(child)
+            elif node.type == "case_statement":
+                yield node
+                value = field(node, "value")
+                for child in named(node):
+                    if child != value:
+                        yield from parts(child)
+            else:
+                yield node
+
+        body = field(stmt, "body")
+        for part in parts(body) if body is not None else ():
+            if part.type == "case_statement":
+                value = field(part, "value")
+                if value is None:
+                    has_default = True
+                    label = create_node(part.children[0], "DEFAULT")
+                    add_edge(condition, label, "CFG_DEFAULT")
+                else:
+                    label = create_node(value, "CASE")
+                    add_edge(condition, label, "CFG_CASE")
+                for source, _ in exits:
+                    add_edge(source, label, "CFG_FALLTHROUGH")
+                exits = [(label, "CFG")]
+            elif exits or "labels" in ctx:
+                # A later label can restore reachability after a jump.
+                exits = process_statement(part, exits, inner)
+
+        if not has_default:
+            exits.append((condition, "CFG_FALSE"))
+        return finish_breakable(inner, "SWITCH_EXIT", exits)
 
     def process_while(stmt, preds, ctx):
         condition_ast = field(stmt, "condition")
@@ -441,7 +504,7 @@ def build_cfg(root_node):
         for source, _ in body_exits:
             add_edge(source, condition, "CFG_LOOP_BACK")
 
-        return finish_loop(inner, "WHILE_EXIT", [(condition, "CFG_FALSE")])
+        return finish_breakable(inner, "WHILE_EXIT", [(condition, "CFG_FALSE")])
 
     def process_infinite(stmt, preds, ctx):
         """Rust `loop` / Go `for {}`: only break leaves."""
@@ -451,7 +514,7 @@ def build_cfg(root_node):
         body_exits = process_branch(loop_body(stmt), head, "CFG", inner)
         for source, _ in body_exits:
             add_edge(source, head, "CFG_LOOP_BACK")
-        return finish_loop(inner, "WHILE_EXIT", [])
+        return finish_breakable(inner, "WHILE_EXIT", [])
 
     def process_do(stmt, preds, ctx):
         condition_ast = field(stmt, "condition") or stmt
@@ -470,7 +533,7 @@ def build_cfg(root_node):
             connect(preds, condition)
             add_edge(condition, condition, "CFG_LOOP_BACK")
 
-        return finish_loop(inner, "DO_EXIT", [(condition, "CFG_FALSE")])
+        return finish_breakable(inner, "DO_EXIT", [(condition, "CFG_FALSE")])
 
     def process_for_statement(stmt, preds, ctx):
         """`for_statement` means different loops in different grammars."""
@@ -519,7 +582,7 @@ def build_cfg(root_node):
 
         # `for(;;)` has no condition: the only way out is break.
         exit_preds = [(condition, "CFG_FALSE")] if condition_ast is not None else []
-        return finish_loop(inner, "FOR_EXIT", exit_preds)
+        return finish_breakable(inner, "FOR_EXIT", exit_preds)
 
     def range_iterable(stmt):
         found = field(stmt, "right", "value", "collection")
@@ -543,7 +606,7 @@ def build_cfg(root_node):
         for source, _ in body_exits:
             add_edge(source, condition, "CFG_LOOP_BACK")
 
-        return finish_loop(inner, "FOR_EXIT", [(condition, "CFG_FALSE")])
+        return finish_breakable(inner, "FOR_EXIT", [(condition, "CFG_FALSE")])
 
     # ------------------------------------------------------------------ #
     def try_body(stmt):
@@ -607,6 +670,41 @@ def build_cfg(root_node):
                 return inner[0]  # Kotlin `fun f() = expr`
         return body
 
+    def resolve_gotos(ctx, entry, edge_start):
+        """Link function-local jumps, then discard disconnected statement runs."""
+        for jump, name in ctx["gotos"]:
+            target = ctx["labels"].get(name)
+            if target is not None:
+                add_edge(jump, target, "CFG_GOTO")
+
+        # A later backward jump can reach an earlier label even if it had no
+        # predecessors during the first pass. Only now is reachability final.
+        successors = {}
+        for edge in edges[edge_start:]:
+            successors.setdefault(edge["source"], []).append(edge["target"])
+        reachable = {entry}
+        pending = [entry]
+        while pending:
+            for target in successors.get(pending.pop(), ()):
+                if target not in reachable:
+                    reachable.add(target)
+                    pending.append(target)
+
+        # Keep the exit sentinel even for non-returning functions. CPG offsets
+        # require contiguous IDs, so compact only this function's graph.
+        reachable.add(ctx["exit"])
+        if len(reachable) == len(nodes) - entry:
+            return
+        kept = [node for node in nodes[entry:] if node["id"] in reachable]
+        remap = {node["id"]: i for i, node in enumerate(kept, start=entry)}
+        for node in kept:
+            node["id"] = remap[node["id"]]
+        nodes[entry:] = kept
+        edges[edge_start:] = [
+            {**edge, "source": remap[edge["source"]], "target": remap[edge["target"]]}
+            for edge in edges[edge_start:] if edge["source"] in reachable
+        ]
+
     def process_function(function_node):
         body = function_body(function_node)
         if body is None or body == []:
@@ -615,6 +713,9 @@ def build_cfg(root_node):
         entry = create_node(function_node, "FUNCTION_ENTRY")
         exit_node = create_node(None, "FUNCTION_EXIT", "")
         ctx = {"exit": exit_node}
+        edge_start = len(edges)
+        if root_node.type == "translation_unit":
+            ctx.update(labels={}, gotos=[])
 
         if isinstance(body, list):
             exits = process_statements(body, [(entry, "CFG")], ctx)
@@ -627,6 +728,8 @@ def build_cfg(root_node):
             exits = [(node, "CFG")]
 
         connect(exits, exit_node)
+        if "labels" in ctx:
+            resolve_gotos(ctx, entry, edge_start)
 
     def process_module(root):
         statements = [

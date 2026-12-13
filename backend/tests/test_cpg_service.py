@@ -9,7 +9,7 @@ import pytest
 
 from app.services.analyzer import analyze_code
 from app.services.ast_service import build_ast_graph
-from app.services.cpg_service import build_cpg
+from app.services.cpg_service import _containing_spans, build_cpg
 from app.services.parser_service import get_parser
 
 PROGRAMS = {
@@ -81,6 +81,45 @@ def test_each_located_cfg_node_links_to_exactly_one_ast_node(language):
     for edge in links:
         ast, cfg = nodes[edge["source"]], nodes[edge["target"]]
         assert ast["start_byte"] <= cfg["start_byte"] and ast["end_byte"] >= cfg["end_byte"]
+
+
+def test_indexed_containment_matches_preorder_scan():
+    # Includes crossing equal-length spans, adjacent siblings, empty spans,
+    # shared endpoints, and queries beyond the source boundaries.
+    spans = [(0, 30), (2, 15), (4, 12), (3, 11), (5, 8), (8, 10), (15, 30), (20, 20)]
+    index = {span: i for i, span in enumerate(spans)}
+    missing = {(a, b) for a in range(32) for b in range(a, 32)} - index.keys()
+    expected = {}
+    for left, right in missing:
+        containing = [(a, b) for a, b in spans if a <= left and b >= right]
+        if containing:
+            winner = min(containing, key=lambda span: span[1] - span[0])
+            expected[left, right] = index[winner]
+    assert _containing_spans(index, missing) == expected
+
+
+def test_fallback_edges_keep_cfg_order_offsets_and_preorder_ties(monkeypatch):
+    from app.services import cpg_service
+
+    def graph(spans):
+        return {
+            "nodes": [
+                {"id": i, "type": "statement", "start_byte": a, "end_byte": b}
+                for i, (a, b) in enumerate(spans)
+            ],
+            "edges": [],
+        }
+
+    ast = graph([(0, 30), (2, 15), (2, 15), (5, 9), (9, 13), (None, None)])
+    cfg = graph([(9, 9), (2, 15), (7, 12), (None, None), (7, 12), (31, 32), (1, 20)])
+    monkeypatch.setattr(cpg_service, "build_ast_graph", lambda root: ast)
+    monkeypatch.setattr(cpg_service, "build_cfg", lambda root: cfg)
+    monkeypatch.setattr(cpg_service, "build_dfg", lambda root, **kwargs: graph([]))
+    result = build_cpg(None)
+    assert [(e["source"], e["target"]) for e in result["edges"] if e["type"] == "AST_CFG"] == [
+        (3, 6), (1, 7), (1, 8), (1, 10), (0, 12),
+    ]
+    assert result["metadata"]["ast_cfg_edges"] == 5
 
 
 def test_ast_graph_is_a_tree_matching_tree_sitter():
