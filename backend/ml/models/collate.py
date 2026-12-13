@@ -21,6 +21,26 @@ import torch
 from backend.ml import config
 
 
+def batch_to_device(batch, device):
+    """Ragged DFG metadata stays on the host. Only tensors need a device transfer."""
+    return {
+        key: value.to(device, non_blocking=True) if torch.is_tensor(value) else value
+        for key, value in batch.items()
+    }
+
+
+def forward_batch(model, batch, batch_size):
+    """Forward the collator's encoder inputs, excluding labels and bookkeeping."""
+    kwargs = {"position_idx": batch["position_idx"]} if "position_idx" in batch else {}
+    return model(
+        input_ids=batch["input_ids"],
+        attention_mask=batch["attention_mask"],
+        function_index=batch["function_index"],
+        batch_size=batch_size,
+        **kwargs,
+    )
+
+
 def make_collate_fn(pad_token_id: int, max_length: int = config.MAX_LENGTH):
     """Build a collate_fn bound to a tokenizer's pad id."""
 

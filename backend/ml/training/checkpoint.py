@@ -225,6 +225,14 @@ def load_checkpoint(
     payload = torch.load(path, map_location=map_location, weights_only=False)
 
     if model is not None and payload.get("model_state") is not None:
+        # Both encoders can have identical parameter shapes. Reject a cross-
+        # architecture resume before changing the model or optimizer state.
+        if hasattr(model, "arch_config"):
+            baseline = "HierarchicalCodeBERTClassifier"
+            saved = payload.get("config", {}).get("architecture", baseline)
+            requested = model.arch_config().get("architecture", baseline)
+            if saved != requested:
+                raise ValueError(f"checkpoint architecture {saved} does not match {requested}")
         model.load_state_dict(payload["model_state"])
 
     if optimizer is not None and payload.get("optimizer_state") is not None:

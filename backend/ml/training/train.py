@@ -5,9 +5,11 @@ Training entrypoint.
     python -m backend.ml.training.train --epochs 3 --batch-size 4
     python -m backend.ml.training.train --resume
     python -m backend.ml.training.train --limit-train 200 --limit-valid 100
+    python -m backend.ml.training.train --architecture graphcodebert --chunked-dir data/graphcodebert/chunked
 
-The test split is never loaded here. Run backend.ml.evaluation.test_model
-after training finishes.
+GraphCodeBERT expects primevul_{train,valid}_chunked.jsonl with serialized
+DFGAlignment chunks or func/dfg records. Its defaults use graphcodebert/
+under the configured chunk and checkpoint directories. The test split is never loaded.
 """
 
 import argparse
@@ -17,6 +19,8 @@ from backend.ml import config
 from backend.ml.models.codebert_classifier import HierarchicalCodeBERTClassifier
 from backend.ml.models.collate import make_collate_fn
 from backend.ml.models.dataset import ChunkedFunctionDataset
+from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
+from backend.ml.models.graphcodebert_dataset import GraphCodeBERTDataset, make_graphcodebert_collate_fn
 from backend.ml.training.trainer import Trainer
 from backend.ml.utils.gpu import resolve_device
 from backend.ml.utils.seed import set_seed
@@ -106,13 +110,13 @@ class _Subset:
         return min(negatives / positives, cap or config.MAX_POS_WEIGHT)
 
     def total_chunks(self):
-        return sum(self.chunk_counts)
+        return None if None in self.chunk_counts else sum(self.chunk_counts)
 
 
 def build_argparser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
 
-    parser.add_argument("--chunked-dir", type=Path, default=config.CHUNKED_DIR)
+    parser.add_argument("--chunked-dir", type=Path)
     parser.add_argument(
         "--train-file",
         type=Path,
@@ -143,8 +147,10 @@ def build_argparser() -> argparse.ArgumentParser:
         help="bce = pos_weight-weighted BCE; focal = down-weight easy examples",
     )
     parser.add_argument("--focal-gamma", type=float, default=2.0)
-    parser.add_argument("--checkpoint-dir", type=Path, default=config.CHECKPOINT_DIR)
-    parser.add_argument("--model", default=config.MODEL_NAME)
+    parser.add_argument("--checkpoint-dir", type=Path)
+    parser.add_argument("--architecture", "--model-type", choices=("codebert", "graphcodebert"))
+    parser.add_argument("--model", help="Backbone ID or local path. Defaults to the selected Microsoft encoder.")
+    parser.add_argument("--local-files-only", action="store_true", help="Use only local model and tokenizer files")
 
     parser.add_argument("--epochs", type=int, default=config.EPOCHS)
     parser.add_argument("--batch-size", type=int, default=config.BATCH_SIZE)
@@ -198,13 +204,36 @@ def build_argparser() -> argparse.ArgumentParser:
     return parser
 
 
+def parse_training_args(argv=None):
+    parser = build_argparser()
+    args = parser.parse_args(argv)
+    # Keep --model usable with existing Hugging Face IDs and custom local paths.
+    if args.model in ("codebert", "graphcodebert"):
+        if args.architecture and args.architecture != args.model:
+            parser.error("conflicting --architecture and --model selections")
+        args.architecture, args.model = args.model, None
+    if args.architecture is None:
+        args.architecture = (
+            "graphcodebert" if (args.model or config.MODEL_NAME) == "microsoft/graphcodebert-base" else "codebert"
+        )
+    graph = args.architecture == "graphcodebert"
+    args.model = args.model or ("microsoft/graphcodebert-base" if graph else config.MODEL_NAME)
+    args.chunked_dir = args.chunked_dir or (config.CHUNKED_DIR / "graphcodebert" if graph else config.CHUNKED_DIR)
+    args.checkpoint_dir = args.checkpoint_dir or (
+        config.CHECKPOINT_DIR / "graphcodebert" if graph else config.CHECKPOINT_DIR
+    )
+    return args
+
+
 def main() -> None:
-    args = build_argparser().parse_args()
+    args = parse_training_args()
+    graph = args.architecture == "graphcodebert"
 
     print("=" * 70)
-    print("CODESENTINEL - CODEBERT VULNERABILITY CLASSIFIER TRAINING")
+    print(f"CODESENTINEL - {args.architecture.upper()} VULNERABILITY CLASSIFIER TRAINING")
     print("=" * 70)
-    print(config.describe())
+    print(config.describe(model_name=args.model))
+    print(f"Checkpoint directory: {args.checkpoint_dir}")
 
     set_seed(args.seed)
 
@@ -225,10 +254,26 @@ def main() -> None:
         args.chunked_dir / "primevul_train_chunked.jsonl"
     )
     print(f"  train file: {train_file}")
-    train_dataset = ChunkedFunctionDataset(train_file)
-    valid_dataset = ChunkedFunctionDataset(
-        args.chunked_dir / "primevul_valid_chunked.jsonl"
-    )
+    valid_file = args.chunked_dir / "primevul_valid_chunked.jsonl"
+    for path in (train_file, valid_file):
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing {args.architecture} input: {path}")
+
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=args.local_files_only)
+    if graph:
+        train_dataset = GraphCodeBERTDataset(train_file, tokenizer)
+        valid_dataset = GraphCodeBERTDataset(valid_file, tokenizer)
+        collate_fn = make_graphcodebert_collate_fn(tokenizer)
+        classifier = HierarchicalGraphCodeBERTClassifier
+    else:
+        train_dataset = ChunkedFunctionDataset(train_file)
+        valid_dataset = ChunkedFunctionDataset(valid_file)
+        if tokenizer.pad_token_id is None:
+            raise ValueError(f"{args.model} tokenizer has no pad token id")
+        collate_fn = make_collate_fn(tokenizer.pad_token_id)
+        classifier = HierarchicalCodeBERTClassifier
 
     print(f"  train: {len(train_dataset)} functions")
     print(f"  valid: {len(valid_dataset)} functions")
@@ -241,21 +286,11 @@ def main() -> None:
         valid_dataset = _Subset(valid_dataset, args.limit_valid, seed=args.seed)
         print(f"  valid limited to {len(valid_dataset)} functions")
 
-    # ---- tokenizer / collate -------------------------------------------
-    from transformers import AutoTokenizer
-
-    tokenizer = AutoTokenizer.from_pretrained(args.model)
-    pad_token_id = tokenizer.pad_token_id
-
-    if pad_token_id is None:
-        raise ValueError(f"{args.model} tokenizer has no pad token id")
-
-    collate_fn = make_collate_fn(pad_token_id)
-
     # ---- model ----------------------------------------------------------
     print(f"\nBuilding model from {args.model}...")
 
-    model = HierarchicalCodeBERTClassifier(
+    model = classifier(
+        local_files_only=args.local_files_only,
         model_name=args.model,
         dropout=args.dropout,
         gradient_checkpointing=(
@@ -303,8 +338,9 @@ def main() -> None:
 
     result = trainer.fit()
 
-    print("\nNext step - evaluate the held-out test split:")
-    print("  python -m backend.ml.evaluation.test_model")
+    if not graph:
+        print("\nNext step - evaluate the held-out test split:")
+        print("  python -m backend.ml.evaluation.test_model")
 
     return result
 

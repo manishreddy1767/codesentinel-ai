@@ -19,6 +19,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from backend.ml import config
+from backend.ml.models.collate import batch_to_device, forward_batch
 from backend.ml.training import checkpoint as ckpt
 from backend.ml.training.metrics import compute_metrics, find_best_threshold
 from backend.ml.utils.gpu import memory_report, reset_peak_memory
@@ -286,10 +287,7 @@ class Trainer:
         )
 
     def _to_device(self, batch: dict) -> dict:
-        return {
-            key: value.to(self.device, non_blocking=True)
-            for key, value in batch.items()
-        }
+        return batch_to_device(batch, self.device)
 
     # ------------------------------------------------------------------
     # Resume
@@ -441,12 +439,7 @@ class Trainer:
                     self.model.chunk_micro_batch = micro_batch
 
                 with torch.amp.autocast("cuda", enabled=self.use_amp):
-                    logits = self.model(
-                        input_ids=batch["input_ids"],
-                        attention_mask=batch["attention_mask"],
-                        function_index=batch["function_index"],
-                        batch_size=batch_size,
-                    )
+                    logits = forward_batch(self.model, batch, batch_size)
 
                     # The contract the whole pipeline depends on.
                     assert logits.shape == targets.shape, (
@@ -618,12 +611,7 @@ class Trainer:
             batch_size = batch["targets"].size(0)
 
             with torch.amp.autocast("cuda", enabled=self.use_amp):
-                logits = self.model(
-                    input_ids=batch["input_ids"],
-                    attention_mask=batch["attention_mask"],
-                    function_index=batch["function_index"],
-                    batch_size=batch_size,
-                )
+                logits = forward_batch(self.model, batch, batch_size)
 
             # float() before sigmoid so fp16 autocast cannot saturate the
             # probabilities used for AUC and threshold search.
@@ -648,7 +636,8 @@ class Trainer:
 
         negatives, positives = self.train_dataset.class_counts()
         print(f"  train functions     : {len(self.train_dataset)}")
-        print(f"  train chunks        : {self.train_dataset.total_chunks()}")
+        total_chunks = self.train_dataset.total_chunks()
+        print(f"  train chunks        : {total_chunks if total_chunks is not None else 'computed on demand'}")
         print(f"  train vulnerable    : {positives}")
         print(f"  train benign        : {negatives}")
         print(f"  pos_weight          : {self.pos_weight_value:.4f}")

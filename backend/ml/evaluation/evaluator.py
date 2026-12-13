@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from backend.ml import config
+from backend.ml.models.collate import batch_to_device, forward_batch
 from backend.ml.training.metrics import compute_metrics
 
 
@@ -53,16 +54,11 @@ def predict(
     all_targets = []
 
     for index, batch in enumerate(loader):
-        batch = {key: value.to(device) for key, value in batch.items()}
+        batch = batch_to_device(batch, device)
         function_count = batch["targets"].size(0)
 
         with torch.amp.autocast("cuda", enabled=use_amp):
-            logits = model(
-                input_ids=batch["input_ids"],
-                attention_mask=batch["attention_mask"],
-                function_index=batch["function_index"],
-                batch_size=function_count,
-            )
+            logits = forward_batch(model, batch, function_count)
 
         # Upcast before sigmoid so fp16 does not saturate probabilities.
         probabilities = torch.sigmoid(logits.float())
@@ -99,7 +95,12 @@ def load_model_from_checkpoint(path, device, chunk_micro_batch=None, *, local_fi
     payload = torch.load(path, map_location="cpu", weights_only=False)
     saved = payload.get("config", {})
 
-    model = HierarchicalCodeBERTClassifier(
+    classifier = HierarchicalCodeBERTClassifier
+    if saved.get("architecture") == "HierarchicalGraphCodeBERTClassifier":
+        from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
+
+        classifier = HierarchicalGraphCodeBERTClassifier
+    model = classifier(
         local_files_only=local_files_only,
         model_name=saved.get("model_name", config.MODEL_NAME),
         chunk_pooling=saved.get("chunk_pooling", config.CHUNK_POOLING),

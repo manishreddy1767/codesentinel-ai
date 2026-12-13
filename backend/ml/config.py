@@ -214,12 +214,12 @@ TUNING_DIR = ARTIFACTS_DIR / "tuning"
 REPORTS_DIR = ARTIFACTS_DIR / "reports"
 
 
-def describe() -> str:
+def describe(*, model_name: str | None = None) -> str:
     """Human-readable dump of the active configuration."""
 
     lines = [
         "CodeSentinel ML configuration",
-        f"  model                 : {MODEL_NAME}",
+        f"  model                 : {model_name or MODEL_NAME}",
         f"  max_length            : {MAX_LENGTH}",
         f"  chunk_overlap         : {CHUNK_OVERLAP}",
         f"  max_chunks/function   : {MAX_CHUNKS_PER_FUNCTION}",
