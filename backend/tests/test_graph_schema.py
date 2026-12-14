@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from backend.ml.graphs import EdgeType, FunctionGraph, FunctionLabel, GraphEdge, GraphNode, NodeType, SourceSpan
+from backend.ml.graphs.schema import GraphRecord
 
 SPAN = {"start_byte": 0, "end_byte": 3, "start_line": 1, "end_line": 1}
 NODES = [
@@ -13,6 +14,38 @@ NODES = [
     {"id": 5, "graph_type": "DFG", "type": "DEF", "span": SPAN},
     {"id": 7, "graph_type": "DFG", "type": "USE", "span": SPAN},
 ]
+
+
+@pytest.mark.parametrize("function_id,split", [(0, "train"), ("0007", "valid"), ("π:3", "test")])
+def test_dataset_record_round_trip(function_id, split):
+    record = GraphRecord(idx=function_id, split=split, language="cpp", line=1,
+                         graph={"target": 1, "nodes": NODES})
+    restored = GraphRecord.model_validate_json(record.model_dump_json())
+    assert restored == record
+    assert restored.function_id == function_id and restored.split == split
+    assert restored.graph.label is FunctionLabel.VULNERABLE
+    assert restored.graph.nodes[0].span == SourceSpan(**SPAN)
+    assert "function_id" in restored.model_dump()
+
+
+@pytest.mark.parametrize("change", [
+    {"function_id": value} for value in (None, True, 1.5, "", "  ", b"7")
+] + [
+    {"split": "dev"}, {"split": None}, {"line": True}, {"line": 0}, {"line": "1"},
+    {"language": " "}, {"idx": 8}, {"embedding": [0.5]},
+])
+def test_invalid_record_metadata(change):
+    data = {"function_id": 7, "split": "train", "graph": {"label": 0, "nodes": NODES}}
+    with pytest.raises(ValidationError):
+        GraphRecord.model_validate(data | change)
+
+
+@pytest.mark.parametrize("missing", ["function_id", "split", "graph"])
+def test_required_record_fields(missing):
+    data = {"function_id": 7, "split": "train", "graph": {"label": 0, "nodes": NODES}}
+    del data[missing]
+    with pytest.raises(ValidationError, match=missing):
+        GraphRecord.model_validate(data)
 
 
 def test_function_graph_round_trip_and_parallel_relations():

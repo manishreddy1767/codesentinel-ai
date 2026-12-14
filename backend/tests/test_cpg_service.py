@@ -98,6 +98,32 @@ def test_indexed_containment_matches_preorder_scan():
     assert _containing_spans(index, missing) == expected
 
 
+def test_sparse_fallback_boundaries_and_shared_query_ends():
+    index = {(None, 99): -1, (0, None): -2, (0, 100): 0, (7, 43): 1,
+             (2, 38): 2, (3, 19): 3, (51, 65): 4, (1, 9): 5}
+    missing = {(5, 10), (8, 30), (4, 30), (50, 60), (50, 101)}
+    assert _containing_spans(index, missing) == {
+        (5, 10): 3, (8, 30): 1, (4, 30): 2, (50, 60): 0,
+    }
+
+
+def test_nonexact_span_lookup_scaling():
+    # Force a distinct fallback per CFG node, bypassing exact-span hits.
+    def timed(count):
+        index = {(4 * i, 4 * i + 3): i for i in range(count)}
+        expected = {(4 * i + 1, 4 * i + 2): i for i in range(count)}
+        durations = []
+        for _ in range(3):
+            start = time.perf_counter()
+            actual = _containing_spans(index, expected.keys())
+            durations.append(time.perf_counter() - start)
+            assert actual == expected
+        return min(durations)
+
+    small, large = timed(2000), timed(16000)
+    assert large < 30 * max(small, 0.001)
+
+
 def test_fallback_edges_keep_cfg_order_offsets_and_preorder_ties(monkeypatch):
     from app.services import cpg_service
 

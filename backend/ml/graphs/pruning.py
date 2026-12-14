@@ -1,32 +1,9 @@
 """Deterministic per-function CPG budgets, applied after optional coarsening."""
 
 from collections import defaultdict, deque
+from itertools import zip_longest
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
-
-from .schema import EdgeType, FunctionGraph, GraphEdge, NodeType
-
-
-class GraphLimits(BaseModel):
-    """Conservative starting limits for small GPU batches, not a VRAM guarantee."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
-    max_nodes: int = Field(default=512, ge=1)
-    max_edges: int = Field(default=2048, ge=0)
-
-
-class PruningReport(BaseModel):
-    model_config = ConfigDict(frozen=True)
-    limits: GraphLimits
-    original_nodes: int
-    original_edges: int
-    kept_nodes: int
-    kept_edges: int
-
-    @computed_field
-    @property
-    def truncated(self) -> bool:
-        return self.original_nodes != self.kept_nodes or self.original_edges != self.kept_edges
+from .schema import EdgeType, FunctionGraph, GraphEdge, GraphLimits, NodeType, PruningReport
 
 
 def _exit_path(entry, exits, edges):
@@ -46,11 +23,15 @@ def _exit_path(entry, exits, edges):
                 path.append(edge)
                 current = edge.source
             return path[::-1]
-        for edge in outgoing[current]:
+        for edge in sorted(outgoing[current], key=_rank):
             if edge.target not in previous:
                 previous[edge.target] = edge
                 queue.append(edge.target)
     return []
+
+
+def _rank(edge):
+    return _priority(edge), edge.source, edge.target, edge.type
 
 
 def _priority(edge):
@@ -63,6 +44,19 @@ def _priority(edge):
     if edge.type == EdgeType.AST:
         return 4
     return 3
+
+
+def _remaining_edges(edges, selected, chosen, available):
+    """Keep at most two budgets of unique candidates, even for dense DEF_USE."""
+    if not available:
+        return []
+    candidates = set()
+    for edge in edges:
+        if edge.source in selected and edge.target in selected and edge not in chosen:
+            candidates.add(edge)
+            if len(candidates) >= 2 * available:
+                candidates = set(sorted(candidates, key=_rank)[:available])
+    return sorted(candidates, key=_rank)[:available]
 
 
 def prune_cpg(graph: FunctionGraph, limits: GraphLimits = GraphLimits()) -> tuple[FunctionGraph, PruningReport]:
@@ -83,7 +77,7 @@ def prune_cpg(graph: FunctionGraph, limits: GraphLimits = GraphLimits()) -> tupl
         return graph, report(graph)
 
     nodes = sorted(graph.nodes, key=lambda node: node.id)
-    edges = sorted(set(graph.edges), key=lambda edge: (_priority(edge), edge.source, edge.target, edge.type))
+    edges = graph.edges
     entries = [n.id for n in nodes if n.graph_type == NodeType.CFG and n.type == "FUNCTION_ENTRY"]
     exits = [n.id for n in nodes if n.graph_type == NodeType.CFG and n.type == "FUNCTION_EXIT"]
     children = {e.target for e in edges if e.type == EdgeType.AST}
@@ -99,30 +93,54 @@ def prune_cpg(graph: FunctionGraph, limits: GraphLimits = GraphLimits()) -> tupl
 
     if entries:
         selected.add(entries[0])
-        path = _exit_path(entries[0], set(exits), edges)
+        path = _exit_path(entries[0], set(exits), edges) if exits and limits.max_edges else []
+        if not path and limits.max_edges:
+            # A non-returning function can still have a reachable CFG.
+            first = min((e for e in edges if e.source == entries[0] and e.type.startswith("CFG")),
+                        key=_rank, default=None)
+            if first is not None:
+                path = [first]
         if len(path) >= limits.max_nodes or len(path) > limits.max_edges:
             # An oversized path cannot be reconnected without inventing flow.
             # Keep a prefix and leave space for the exit and other relations.
-            prefix = min((limits.max_nodes - 1) // 2, (limits.max_edges + 1) // 2)
+            prefix = min(limits.max_nodes // 2, (limits.max_edges + 1) // 2)
             path = path[:prefix]
         for edge in path:
             keep(edge)
 
-    for anchor in exits[:1] + roots[:1]:
-        if len(selected) < limits.max_nodes:
-            selected.add(anchor)
+    if exits and len(selected) < limits.max_nodes:
+        selected.add(exits[0])
 
-    # Give scarce relation types a chance even with thousands of syntax edges.
-    represented = {edge.type for edge in chosen}
-    for edge in edges:
-        if edge.type not in represented:
-            keep(edge)
-            if edge in chosen:
-                represented.add(edge.type)
+    # Retain one candidate per relation and per endpoint, not a sorted
+    # copy of the full edge set. Prefer links into the selected CFG path.
+    representatives, outgoing, incoming = {}, {}, {}
     for edge in edges:
         if len(chosen) == limits.max_edges:
             break
-        keep(edge)
+        cost = len({edge.source, edge.target} - selected)
+        if len(selected) + cost > limits.max_nodes:
+            continue
+        rank = (cost, _rank(edge))
+        for table, key in ((representatives, edge.type), (outgoing, edge.source), (incoming, edge.target)):
+            if key not in table or rank < table[key][0]:
+                table[key] = (rank, edge)
+
+    represented = {edge.type for edge in chosen}
+    for _, edge in sorted(representatives.values(), key=lambda item: _rank(item[1])):
+        if edge.type not in represented:
+            keep(edge)
+
+    if roots and len(selected) < limits.max_nodes:
+        selected.add(roots[0])
+
+    # Alternate sources and targets so one high-degree node does not
+    # consume every remaining slot in a dense data-flow subgraph.
+    for pair in zip_longest(sorted(outgoing.values()), sorted(incoming.values())):
+        if len(chosen) == limits.max_edges or len(selected) == limits.max_nodes:
+            break
+        for candidate in pair:
+            if candidate is not None:
+                keep(candidate[1])
 
     # Fill unused node slots, including isolated nodes in edge-limited graphs.
     for node in nodes:
@@ -131,12 +149,13 @@ def prune_cpg(graph: FunctionGraph, limits: GraphLimits = GraphLimits()) -> tupl
         selected.add(node.id)
 
     ids = {old: new for new, old in enumerate(sorted(selected))}
+    chosen.update(_remaining_edges(edges, selected, chosen, limits.max_edges - len(chosen)))
     result = FunctionGraph(
         label=graph.label,
         nodes=[node.model_copy(update={"id": ids[node.id]}) for node in nodes if node.id in ids],
         edges=[
             GraphEdge(source=ids[e.source], target=ids[e.target], type=e.type)
-            for e in edges if e in chosen
+            for e in sorted(chosen, key=_rank)
         ],
     )
     return result, report(result)

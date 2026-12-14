@@ -1,23 +1,29 @@
 """Offline C/C++ function extraction using the application's Tree-sitter CPG.
 
     python -m backend.ml.graphs.extraction INPUT.jsonl artifacts/cpg/run1
+    python -m backend.ml.graphs.extraction TRAIN.jsonl artifacts/cpg/train --split train
+    python -m backend.ml.graphs.extraction TRAIN.jsonl artifacts/shards/train --split train --shard-size 512 --resume
     python -m backend.ml.graphs.extraction INPUT.jsonl artifacts/cpg/statements --coarsen --prune
 
 Input rows contain func, target and optionally idx and language. Results in
 graphs.jsonl and failures.jsonl retain the one-based input line for joining
-back to source. No source code is copied into failure records.
+back to source. Supply split per row or via --split to write GraphRecord
+objects. Their function_id comes from function_id, idx or "line:<number>"
+within this input file. No source code is copied into failure records.
 """
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from .coarsening import coarsen_cpg
 from .pruning import GraphLimits, PruningReport, prune_cpg
-from .schema import FunctionGraph, GraphEdge, GraphNode, SourceSpan
+from .schema import FunctionGraph, FunctionId, GraphEdge, GraphNode, GraphRecord, SourceSpan, Split
+from .shards import _ShardWriter
 
 # The application uses the backend directory as its import root.
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +33,9 @@ if str(BACKEND_ROOT) not in sys.path:
 from app.language_registry import normalize_language
 from app.services.cpg_service import build_cpg
 from app.services.parser_service import get_parser
+
+_FUNCTION_ID = TypeAdapter(FunctionId)
+_SPLIT = TypeAdapter(Split)
 
 
 class ExtractionFailure(BaseModel):
@@ -39,6 +48,19 @@ class ExtractedFunction(BaseModel):
     language: str
     graph: FunctionGraph
     pruning: PruningReport | None = None
+
+
+def _syntax_error(root) -> str:
+    """Locate the first parser recovery without copying source into the log."""
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.is_error or node.is_missing:
+            row, column = node.start_point
+            kind = "missing token" if node.is_missing else "syntax error"
+            return f"{kind} at line {row + 1}, byte column {column + 1}"
+        pending.extend(child for child in reversed(node.children) if child.has_error)
+    return "syntax error or missing tokens"
 
 
 def _single_function(root) -> bool:
@@ -99,7 +121,7 @@ def extract_function(
             failures.append(f"{grammar}: {type(exc).__name__}")
             continue
         if root.has_error:
-            failures.append(f"{grammar}: syntax error or missing tokens")
+            failures.append(f"{grammar}: {_syntax_error(root)}")
             continue
         if not _single_function(root):
             failures.append(f"{grammar}: expected one complete function")
@@ -123,10 +145,111 @@ def extract_function(
     return ExtractionFailure(reason="parse_failure", language=language, detail="; ".join(failures))
 
 
+def _extract_row(row, identity, language, split, coarsen, limits):
+    if not isinstance(row, dict):
+        return ExtractionFailure(reason="invalid_record")
+    if "function_id" in row or "idx" in row:
+        try:
+            function_id = _FUNCTION_ID.validate_python(row.get("function_id", row.get("idx")))
+        except ValidationError:
+            return ExtractionFailure(reason="invalid_function_id")
+        if "idx" in row and "function_id" in row:
+            return ExtractionFailure(reason="ambiguous_function_id")
+        identity["idx"] = function_id
+
+    if "split" in row:
+        try:
+            row_split = _SPLIT.validate_python(row["split"])
+        except ValidationError:
+            return ExtractionFailure(reason="invalid_split")
+        if split is not None and split != row_split:
+            return ExtractionFailure(reason="split_mismatch")
+        split = row_split
+    if split is not None:
+        identity["split"] = split
+        identity["function_id"] = identity.pop("idx", f"line:{identity['line']}")
+
+    selected = row.get("language") if language == "auto" else language
+    result = extract_function(row.get("func"), selected, row.get("target"), coarsen=coarsen, limits=limits)
+    if split is None or isinstance(result, ExtractionFailure):
+        return result
+    return GraphRecord(**identity, language=result.language, graph=result.graph, pruning=result.pruning)
+
+
+def _decode_row(line):
+    try:
+        return json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+
+
+def extract_shards(
+    source: Path, out_dir: Path, *, split: Split, shard_size: int = 1024,
+    resume: bool = False, language: str = "auto", coarsen: bool = False,
+    limits: GraphLimits | None = None,
+) -> dict[str, int]:
+    """Stream straight to indexed shards. Resume at the last full shard.
+
+    Use sibling train/valid/test directories for cross-split ID checks.
+    Without an explicit ID, hash the function bytes so different input files
+    do not share an identity merely because their line numbers coincide.
+    """
+    with source.open("rb") as stream:
+        options = {
+            "mode": "extraction", "sha256": hashlib.file_digest(stream, "sha256").hexdigest(),
+            "language": language, "coarsen": coarsen, "limits": limits.model_dump() if limits else None,
+        }
+        writer = _ShardWriter(out_dir, split, shard_size, resume, options)
+        saved = writer.state
+        failed, truncated = saved.failed, saved.truncated
+        line_number = saved.line
+        stream.seek(saved.offset)
+        writer.restore()
+        if not writer.complete:
+            with writer.files, (out_dir / "failures.jsonl").open("a+b") as log:
+                if log.seek(0, 2) < saved.failure_bytes:
+                    raise ValueError("truncated failure log")
+                log.truncate(saved.failure_bytes)
+                log.seek(saved.failure_bytes)
+
+                def progress():
+                    log.flush()
+                    return dict(line=line_number, offset=stream.tell(), failure_bytes=log.tell(),
+                                failed=failed, truncated=truncated)
+
+                for line in stream:
+                    line_number += 1
+                    if not line.strip():
+                        continue
+                    row = _decode_row(line)
+                    if (isinstance(row, dict) and "idx" not in row and "function_id" not in row
+                            and isinstance(row.get("func"), str)):
+                        code = row["func"].encode("utf-8", errors="surrogatepass")
+                        row["function_id"] = "sha256:" + hashlib.sha256(code).hexdigest()
+                    identity = {"line": line_number}
+                    result = _extract_row(row, identity, language, split, coarsen, limits)
+                    if isinstance(result, ExtractionFailure):
+                        failed += 1
+                        log.write((json.dumps({**identity, **result.model_dump()}) + "\n").encode())
+                        continue
+                    if result.pruning and result.pruning.truncated:
+                        truncated += 1
+                    if writer.add(result):
+                        writer.commit(**progress())
+                writer.finish(**progress())
+        counts = {"extracted": writer.count, "failed": failed}
+        if limits is not None:
+            counts["truncated"] = truncated
+        return counts
+
+
 def extract_jsonl(
-    source: Path, out_dir: Path, *, language: str = "auto", coarsen: bool = False, limits: GraphLimits | None = None
+    source: Path, out_dir: Path, *, language: str = "auto", split: Split | None = None,
+    coarsen: bool = False, limits: GraphLimits | None = None
 ) -> dict[str, int]:
     """Stream records into a fresh directory. Propagate I/O failures to the caller."""
+    if split is not None:
+        split = _SPLIT.validate_python(split)
     counts = {"extracted": 0, "failed": 0}
     if limits is not None:
         counts["truncated"] = 0
@@ -139,20 +262,9 @@ def extract_jsonl(
             for line_number, line in enumerate(stream, 1):
                 if not line.strip():
                     continue
-                try:
-                    row = json.loads(line)
-                except (ValueError, RecursionError):
-                    row = None
+                row = _decode_row(line)
                 identity = {"line": line_number}
-                if isinstance(row, dict):
-                    if type(row.get("idx")) in (int, str):
-                        identity["idx"] = row["idx"]
-                    selected = row.get("language") if language == "auto" else language
-                    result = extract_function(
-                        row.get("func"), selected, row.get("target"), coarsen=coarsen, limits=limits
-                    )
-                else:
-                    result = ExtractionFailure(reason="invalid_record")
+                result = _extract_row(row, identity, language, split, coarsen, limits)
                 if isinstance(result, ExtractionFailure):
                     output = failures
                     counts["failed"] += 1
@@ -171,6 +283,9 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("out_dir", type=Path)
     parser.add_argument("--language", choices=("auto", "c", "cpp"), default="auto")
+    parser.add_argument("--split", choices=("train", "valid", "test"))
+    parser.add_argument("--shard-size", type=int, help="Write indexed shards of this many graphs per file")
+    parser.add_argument("--resume", action="store_true", help="Resume a sharded run with the same options")
     parser.add_argument("--coarsen", action="store_true", help="Collapse AST detail to statement-level nodes")
     parser.add_argument("--prune", action="store_true", help="Limit each graph to 512 nodes and 2048 edges by default")
     parser.add_argument("--max-nodes", type=int, help="Override node budget and enable pruning")
@@ -181,6 +296,11 @@ if __name__ == "__main__":
         limits = GraphLimits(**overrides) if args.prune or overrides else None
     except ValidationError as exc:
         parser.error(str(exc))
-    print(json.dumps(extract_jsonl(
-        args.source, args.out_dir, language=args.language, coarsen=args.coarsen, limits=limits
-    )))
+    options = dict(language=args.language, split=args.split, coarsen=args.coarsen, limits=limits)
+    if args.shard_size is not None or args.resume:
+        if not args.split or args.shard_size is None or args.shard_size < 1:
+            parser.error("sharded extraction requires --split and a positive --shard-size")
+        counts = extract_shards(args.source, args.out_dir, shard_size=args.shard_size, resume=args.resume, **options)
+    else:
+        counts = extract_jsonl(args.source, args.out_dir, **options)
+    print(json.dumps(counts))

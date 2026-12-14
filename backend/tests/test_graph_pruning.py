@@ -23,6 +23,7 @@ def test_exact_limits_preserve_input(graph):
     result, report = prune_cpg(graph, GraphLimits(max_nodes=len(graph.nodes), max_edges=len(graph.edges)))
     assert result is graph
     assert not report.truncated
+    assert report.dropped_nodes == report.dropped_edges == 0
 
 
 @pytest.mark.parametrize("nodes,edges", [(1, 0), (3, 1), (16, 40), (512, 8), (512, 0), (32, 32)])
@@ -35,6 +36,8 @@ def test_limits_remapping_and_determinism(graph, nodes, edges):
     assert report.original_edges == len(graph.edges)
     assert 1 <= report.kept_nodes == len(result.nodes) <= nodes
     assert report.kept_edges == len(result.edges) <= edges
+    assert report.dropped_nodes == len(graph.nodes) - len(result.nodes)
+    assert report.dropped_edges == len(graph.edges) - len(result.edges)
     assert result.label == graph.label
     assert [n.id for n in result.nodes] == list(range(len(result.nodes)))
     assert any(n.type == "FUNCTION_ENTRY" for n in result.nodes)
@@ -94,6 +97,53 @@ def test_parallel_edges_duplicates_and_self_loops():
     assert any(e.source == e.target for e in result.edges)
 
 
+def test_two_nodes_keep_connected_entry_instead_of_isolated_exit(graph):
+    result, report = prune_cpg(graph, GraphLimits(max_nodes=2, max_edges=1))
+    assert report.kept_edges == 1
+    edge, = result.edges
+    assert result.nodes[edge.source].type == "FUNCTION_ENTRY"
+    assert result.nodes[edge.target].type == "IF_CONDITION"
+
+
+def test_nonreturning_function_keeps_reachable_loop():
+    span = dict(start_byte=0, end_byte=4, start_line=1, end_line=1)
+    graph = FunctionGraph(label=0, nodes=[
+        dict(id=0, graph_type="CFG", type="FUNCTION_EXIT"),
+        dict(id=5, graph_type="CFG", type="FOR_CONDITION", span=span),
+        dict(id=7, graph_type="CFG", type="FUNCTION_ENTRY", span=span),
+    ], edges=[dict(source=7, target=5, type="CFG"), dict(source=5, target=5, type="CFG_LOOP_BACK")])
+    result, report = prune_cpg(graph, GraphLimits(max_nodes=2, max_edges=2))
+    assert [n.type for n in result.nodes] == ["FOR_CONDITION", "FUNCTION_ENTRY"]
+    assert {(e.source, e.target) for e in result.edges} == {(1, 0), (0, 0)}
+    assert (report.dropped_nodes, report.dropped_edges) == (1, 0)
+
+
+def test_keep_def_use_before_isolated_syntax_root():
+    span = dict(start_byte=0, end_byte=4, start_line=1, end_line=1)
+    graph = FunctionGraph(label=1, nodes=[
+        dict(id=i, graph_type=family, type=kind, span=span)
+        for i, family, kind in [(0, "AST", "translation_unit"), (1, "CFG", "FUNCTION_ENTRY"),
+                                (2, "CFG", "FUNCTION_EXIT"), (3, "DFG", "DEF"), (4, "DFG", "USE")]
+    ], edges=[dict(source=1, target=2, type="CFG_RETURN"), dict(source=3, target=4, type="DEF_USE")])
+    result, _ = prune_cpg(graph, GraphLimits(max_nodes=4, max_edges=2))
+    assert {e.type for e in result.edges} == {"CFG_RETURN", "DEF_USE"}
+
+
+def test_dense_data_flow_keeps_unique_edges_with_bounded_budget():
+    span = dict(start_byte=0, end_byte=1, start_line=1, end_line=1)
+    nodes = [dict(id=i, graph_type="DFG", type="DEF" if i < 40 else "USE", span=span)
+             for i in range(80)]
+    edges = [dict(source=i, target=j, type="DEF_USE") for i in range(40) for j in range(40, 80)]
+    graph = FunctionGraph(label=1, nodes=nodes, edges=edges + edges[:30] * 3)
+    limits = GraphLimits(max_nodes=8, max_edges=11)
+    result, report = prune_cpg(graph, limits)
+    assert len(result.nodes) == 8
+    assert len(set(result.edges)) == 11
+    assert report.model_dump()["dropped_edges"] == len(graph.edges) - 11
+    reversed_graph = FunctionGraph(label=1, nodes=graph.nodes[::-1], edges=graph.edges[::-1])
+    assert prune_cpg(reversed_graph, limits) == (result, report)
+
+
 @pytest.mark.parametrize("kwargs", [{"max_nodes": 0}, {"max_edges": -1}, {"max_nodes": True}, {"max_edges": 2.5}])
 def test_invalid_limits(kwargs):
     with pytest.raises(ValueError):
@@ -111,3 +161,18 @@ def test_offline_default_limits_and_per_function_reporting(tmp_path):
     assert large["pruning"]["truncated"] and not small["pruning"]["truncated"]
     assert len(large["graph"]["nodes"]) == 512
     assert len(large["graph"]["edges"]) <= 2048
+
+
+def test_offline_custom_limits_report_removed_counts(tmp_path):
+    source = tmp_path / "functions.jsonl"
+    source.write_text(json.dumps({"idx": 42, "func": function(8), "target": 1}))
+    limits = GraphLimits(max_nodes=7, max_edges=3)
+    out = tmp_path / "output"
+    counts = extract_jsonl(source, out, split="train", limits=limits)
+    assert counts == {"extracted": 1, "truncated": 1, "failed": 0}
+    row = json.loads((out / "graphs.jsonl").read_bytes())
+    report = row["pruning"]
+    assert report["limits"] == limits.model_dump()
+    for key, cap in (("nodes", 7), ("edges", 3)):
+        assert len(row["graph"][key]) == report[f"kept_{key}"] == cap
+        assert report[f"dropped_{key}"] == report[f"original_{key}"] - cap

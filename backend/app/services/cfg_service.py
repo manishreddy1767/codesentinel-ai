@@ -37,7 +37,8 @@ throw / raise; try / catch / except / rescue / finally / ensure, and Swift
 not as edges from every statement that could raise).
 
 Known limitations: outside C/C++, `switch` / `match` / `when` / `case` are single opaque
-statement nodes. Only direct C/C++ `goto` is resolved. Labelled break/continue and Python loop `else`
+statement nodes. Only direct jumps to named labels in C/C++, Go, C# and PHP
+are resolved. Labelled break/continue and Python loop `else`
 clauses are not modelled; Go `panic` and Ruby `raise` without parentheses
 are only recognised in their common call forms.
 """
@@ -177,6 +178,12 @@ def _jump_kind(stmt) -> str | None:
 
 
 def build_cfg(root_node):
+    # Several grammars share program/source_file roots but use labels for
+    # other constructs (e.g. JavaScript labelled loops).
+    is_php = root_node.type == "program" and any(c.type == "php_tag" for c in root_node.named_children)
+    is_go = root_node.type == "source_file" and any(c.type == "package_clause" for c in root_node.named_children)
+    supports_goto = root_node.type in {"translation_unit", "compilation_unit"} or is_go or is_php
+
     nodes: list[dict] = []
     edges: list[dict] = []
 
@@ -284,8 +291,16 @@ def build_cfg(root_node):
     def process_statement(stmt, preds, ctx):
         kind = stmt.type
 
-        if "labels" in ctx and kind in {"goto_statement", "labeled_statement"}:
+        if kind == "attributed_statement" and root_node.type == "translation_unit":
+            body = [child for child in named(stmt) if child.type != "attribute_declaration"]
+            return process_statements(body, preds, ctx)
+
+        if "labels" in ctx and kind in {"goto_statement", "labeled_statement", "named_label_statement"}:
             label = field(stmt, "label")
+            # Go jumps, C# and PHP use positional identifiers. C# goto
+            # case/default has no direct label target.
+            if label is None and not any(c.type in {"case", "default"} for c in stmt.children):
+                label = next((c for c in named(stmt) if c.type in {"identifier", "label_name", "name"}), None)
             if kind == "goto_statement":
                 jump = create_node(stmt, "GOTO")
                 connect(preds, jump)
@@ -310,6 +325,8 @@ def build_cfg(root_node):
             return process_if(stmt, preds, ctx)
         if kind == "switch_statement" and root_node.type == "translation_unit":
             return process_switch(stmt, preds, ctx)
+        if kind == "case_statement" and "switch" in ctx:
+            return process_case(stmt, preds, ctx)
         if kind in WHILE_TYPES:
             return process_while(stmt, preds, ctx)
         if kind in INFINITE_LOOP_TYPES:
@@ -447,47 +464,34 @@ def build_cfg(root_node):
             add_edge(source, exit_node, "CFG_BREAK")
         return [(exit_node, "CFG")]
 
+    def process_case(stmt, preds, ctx):
+        switch = ctx["switch"]
+        value = field(stmt, "value")
+        if value is None:
+            switch["has_default"] = True
+            label = create_node(stmt.children[0], "DEFAULT")
+            add_edge(switch["condition"], label, "CFG_DEFAULT")
+        else:
+            label = create_node(value, "CASE")
+            add_edge(switch["condition"], label, "CFG_CASE")
+
+        # Direct branch entries retain their predicate. Only sequential
+        # paths into the label represent fallthrough.
+        for source, edge_type in preds:
+            add_edge(source, label, "CFG_FALLTHROUGH" if edge_type == "CFG" else edge_type)
+        body = [child for child in named(stmt) if child != value]
+        return process_statements(body, [(label, "CFG")], ctx)
+
     def process_switch(stmt, preds, ctx):
         condition = create_node(field(stmt, "condition") or stmt, "SWITCH_CONDITION")
         connect(preds, condition)
-        inner = {**ctx, "break": True, "break_sources": []}  # inherit enclosing loop continue
-        exits = []
-        has_default = False
+        # Loops inherit the enclosing dispatch but own their break targets.
+        # Nested switches replace both and inherit any loop continue target.
+        switch = {"condition": condition, "has_default": False}
+        inner = {**ctx, "switch": switch, "break": True, "break_sources": []}
+        exits = process_statements(statements_of(field(stmt, "body")), [], inner)
 
-        def parts(node):
-            # Flatten only plain braces and case bodies. Nested switches and
-            # loops must keep their own dispatch and break targets.
-            if node.type == "compound_statement":
-                for child in named(node):
-                    yield from parts(child)
-            elif node.type == "case_statement":
-                yield node
-                value = field(node, "value")
-                for child in named(node):
-                    if child != value:
-                        yield from parts(child)
-            else:
-                yield node
-
-        body = field(stmt, "body")
-        for part in parts(body) if body is not None else ():
-            if part.type == "case_statement":
-                value = field(part, "value")
-                if value is None:
-                    has_default = True
-                    label = create_node(part.children[0], "DEFAULT")
-                    add_edge(condition, label, "CFG_DEFAULT")
-                else:
-                    label = create_node(value, "CASE")
-                    add_edge(condition, label, "CFG_CASE")
-                for source, _ in exits:
-                    add_edge(source, label, "CFG_FALLTHROUGH")
-                exits = [(label, "CFG")]
-            elif exits or "labels" in ctx:
-                # A later label can restore reachability after a jump.
-                exits = process_statement(part, exits, inner)
-
-        if not has_default:
+        if not switch["has_default"]:
             exits.append((condition, "CFG_FALSE"))
         return finish_breakable(inner, "SWITCH_EXIT", exits)
 
@@ -714,7 +718,7 @@ def build_cfg(root_node):
         exit_node = create_node(None, "FUNCTION_EXIT", "")
         ctx = {"exit": exit_node}
         edge_start = len(edges)
-        if root_node.type == "translation_unit":
+        if supports_goto:
             ctx.update(labels={}, gotos=[])
 
         if isinstance(body, list):
@@ -743,8 +747,14 @@ def build_cfg(root_node):
 
         entry = create_node(root, "MODULE_ENTRY", "<module>")
         exit_node = create_node(None, "MODULE_EXIT", "")
-        exits = process_statements(statements, [(entry, "CFG")], {"exit": exit_node})
+        ctx = {"exit": exit_node}
+        edge_start = len(edges)
+        if is_php:
+            ctx.update(labels={}, gotos=[])
+        exits = process_statements(statements, [(entry, "CFG")], ctx)
         connect(exits, exit_node)
+        if is_php:
+            resolve_gotos(ctx, entry, edge_start)
 
     def traverse(node):
         if node.type in FUNCTION_TYPES:

@@ -81,6 +81,39 @@ def assert_well_formed(graph):
 
 # ---------------------------------------------------------------------- #
 @pytest.mark.parametrize("language", ["c", "cpp"])
+def test_goto_attributed_forward_and_backward_jumps(language):
+    graph = cfg_for(language, """void f(void) {
+        [[unlikely]] goto later;
+        dead();
+        earlier: return;
+        [[likely]] later: goto earlier;
+    }""")
+    assert_well_formed(graph)
+    assert types(graph)["expression_statement"] == 0
+    ids = {node["text"]: node["id"] for node in graph["nodes"]}
+    for name in ("earlier", "later"):
+        assert successors(graph, ids[f"goto {name};"]) == [(ids[name], "CFG_GOTO")]
+
+
+@pytest.mark.parametrize("language, source", [
+    ("go", "package main\nfunc f(){goto later; dead(); earlier: return; later: goto earlier}"),
+    ("csharp", "class A {void F(){goto later; Dead(); earlier: return; later: goto earlier;}}"),
+    ("php", "<?php function f(){goto later; dead(); earlier: return; later: goto earlier;}"),
+    ("php", "<?php goto later; dead(); earlier: return; later: goto earlier;"),
+])
+def test_goto_direct_label_targets(language, source):
+    graph = cfg_for(language, source)
+    assert types(graph)["expression_statement"] == 0
+    jumps = [n["id"] for n in graph["nodes"] if n["type"] == "GOTO"]
+    labels = {n["text"]: n["id"] for n in graph["nodes"] if n["type"] == "LABEL"}
+    assert len(jumps) == 2
+    assert successors(graph, jumps[0]) == [(labels["later"], "CFG_GOTO")]
+    assert successors(graph, labels["later"]) == [(jumps[1], "CFG")]
+    assert successors(graph, jumps[1]) == [(labels["earlier"], "CFG_GOTO")]
+    assert successors(graph, labels["earlier"]) == [(node_of(graph, "return_statement")["id"], "CFG")]
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
 def test_goto_forward_skips_dead_code_and_enters_nested_label(language):
     graph = cfg_for(language, """int f(int n) {
         goto done;
@@ -148,6 +181,54 @@ def test_goto_labels_are_function_local_and_unresolved_jumps_stop(language):
     assert successors(graph, jumps[1]) == [(labels[1], "CFG_GOTO")]
     assert successors(graph, jumps[2]) == []
     assert types(graph)["return_statement"] == 2
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_switch_case_inside_if_can_bypass_condition(language):
+    graph = cfg_for(language, """void f(int n) {
+        switch (n) {
+            case 1: if (n) { case 2: break; }
+            default: n++;
+        }
+    }""")
+    first, second = [n["id"] for n in graph["nodes"] if n["type"] == "CASE"]
+    dispatch = node_of(graph, "SWITCH_CONDITION")["id"]
+    assert (second, "CFG_CASE") in successors(graph, dispatch)
+    branch = node_of(graph, "IF_CONDITION")["id"]
+    assert successors(graph, first) == [(branch, "CFG")]
+    assert (second, "CFG_TRUE") in successors(graph, branch)
+    assert successors(graph, second) == [(node_of(graph, "BREAK")["id"], "CFG")]
+    assert successors(graph, node_of(graph, "BREAK")["id"]) == [
+        (node_of(graph, "SWITCH_EXIT")["id"], "CFG_BREAK")
+    ]
+    assert successors(graph, node_of(graph, "IF_MERGE")["id"]) == [
+        (node_of(graph, "DEFAULT")["id"], "CFG_FALLTHROUGH")
+    ]
+
+
+@pytest.mark.parametrize("language", ["c", "cpp"])
+def test_switch_default_in_loop_around_nested_switch(language):
+    graph = cfg_for(language, """void f(int n) {
+        switch (n) {
+            case 1: while (n) {
+                default: switch (n - 1) { case 3: break; }
+                break;
+            }
+            case 2: break;
+        }
+    }""")
+    outer, inner = [n["id"] for n in graph["nodes"] if n["type"] == "SWITCH_CONDITION"]
+    default = node_of(graph, "DEFAULT")["id"]
+    assert (default, "CFG_DEFAULT") in successors(graph, outer)
+    assert "CFG_FALSE" not in dict(successors(graph, outer)).values()
+    assert successors(graph, default) == [(inner, "CFG")]
+    inner_exit, outer_exit = [n["id"] for n in graph["nodes"] if n["type"] == "SWITCH_EXIT"]
+    assert (inner_exit, "CFG_FALSE") in successors(graph, inner)
+    loop_exit = node_of(graph, "WHILE_EXIT")["id"]
+    assert [successors(graph, n["id"]) for n in graph["nodes"] if n["type"] == "BREAK"] == [
+        [(inner_exit, "CFG_BREAK")], [(loop_exit, "CFG_BREAK")], [(outer_exit, "CFG_BREAK")]
+    ]
+    assert successors(graph, loop_exit)[0][1] == "CFG_FALLTHROUGH"
 
 
 @pytest.mark.parametrize("language", ["c", "cpp"])

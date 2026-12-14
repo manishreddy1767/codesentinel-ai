@@ -1,11 +1,16 @@
 """Validated, tensor-independent graph records for one source function."""
 
 from enum import IntEnum, StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices, BaseModel, ConfigDict, Field, StrictInt, StrictStr, computed_field,
+    field_validator, model_validator,
+)
 
 NodeId = Annotated[int, Field(strict=True, ge=0)]
+FunctionId = StrictInt | Annotated[StrictStr, Field(pattern=r"\S")]
+Split = Literal["train", "valid", "test"]
 ByteOffset = Annotated[int, Field(strict=True, ge=0)]
 LineNumber = Annotated[int, Field(strict=True, ge=1)]
 
@@ -131,3 +136,50 @@ class FunctionGraph(_Record):
             if edge.type == EdgeType.DEF_USE and (source.type, target.type) != ("DEF", "USE"):
                 raise ValueError("DEF_USE must point from DEF to USE")
         return self
+
+
+class GraphLimits(BaseModel):
+    """Conservative starting limits for small GPU batches, not a VRAM guarantee."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+    max_nodes: int = Field(default=512, ge=1)
+    max_edges: int = Field(default=2048, ge=0)
+
+
+class PruningReport(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    limits: GraphLimits
+    original_nodes: int
+    original_edges: int
+    kept_nodes: int
+    kept_edges: int
+
+    @computed_field
+    @property
+    def dropped_nodes(self) -> int:
+        return self.original_nodes - self.kept_nodes
+
+    @computed_field
+    @property
+    def dropped_edges(self) -> int:
+        return self.original_edges - self.kept_edges
+
+    @computed_field
+    @property
+    def truncated(self) -> bool:
+        return self.original_nodes != self.kept_nodes or self.original_edges != self.kept_edges
+
+
+class GraphRecord(_Record):
+    """Dataset identity and partition for a labelled function graph.
+
+    Node IDs are local to the graph. Function IDs retain their source type,
+    so integer 7 and the string "007" remain distinct through serialization.
+    """
+
+    function_id: FunctionId = Field(validation_alias=AliasChoices("function_id", "idx"))
+    split: Split
+    graph: FunctionGraph
+    language: str | None = Field(default=None, pattern=r"\S")
+    line: LineNumber | None = None
+    pruning: PruningReport | None = None

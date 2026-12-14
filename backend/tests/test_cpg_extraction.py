@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from backend.ml.graphs import EdgeType, FunctionGraph, NodeType
+from backend.ml.graphs import EdgeType, FunctionGraph, GraphRecord, NodeType
 from backend.ml.graphs.extraction import ExtractedFunction, ExtractionFailure, extract_function, extract_jsonl
 
 
@@ -54,6 +54,65 @@ def test_extraction_records_service_errors(monkeypatch):
     result = extract_function("void f(){}", "cpp", 0)
     assert result.reason == "cpg_failure"
     assert result.detail == "RecursionError"
+
+
+def test_split_extraction_records_locations_and_continues(tmp_path):
+    source = tmp_path / "functions.jsonl"
+    rows = [
+        {"idx": "007", "func": "int f(int x){return x;}", "target": 1},
+        {"function_id": 4, "func": "int hidden(){\n return 1;\n", "target": 0, "language": "c"},
+        {"func": "int f(){return 1;}", "target": 0, "split": "test"},
+        {"func": "int f(){return 1;}", "target": 0, "idx": True},
+        {"func": "int f(){return 1;}", "target": 0, "split": "other"},
+        {"func": "template<class T> T f(T x){return x;}", "target": 0},
+    ]
+    source.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    out = tmp_path / "train"
+    assert extract_jsonl(source, out, split="train") == {"extracted": 2, "failed": 4}
+    records = [GraphRecord.model_validate_json(line) for line in (out / "graphs.jsonl").read_bytes().splitlines()]
+    assert [(r.function_id, r.split, r.language, r.graph.label) for r in records] == [
+        ("007", "train", "c", 1), ("line:6", "train", "cpp", 0),
+    ]
+    errors = [json.loads(line) for line in (out / "failures.jsonl").read_bytes().splitlines()]
+    assert [e["reason"] for e in errors] == [
+        "parse_failure", "split_mismatch", "invalid_function_id", "invalid_split",
+    ]
+    assert (errors[0]["function_id"], errors[0]["line"], errors[0]["split"]) == (4, 2, "train")
+    assert "byte column" in errors[0]["detail"] and "hidden" not in str(errors)
+
+
+def test_row_split_and_invalid_source_encoding(tmp_path):
+    source = tmp_path / "functions.jsonl"
+    row = {"function_id": 0, "split": "valid", "target": 1, "func": "void f(){}"}
+    source.write_text(json.dumps(row | {"func": "\ud800"}) + "\n" + json.dumps(row), encoding="utf-8")
+    out = tmp_path / "graphs"
+    assert extract_jsonl(source, out) == {"extracted": 1, "failed": 1}
+    result = GraphRecord.model_validate_json((out / "graphs.jsonl").read_bytes())
+    assert (result.function_id, result.split, result.line) == (0, "valid", 2)
+    assert json.loads((out / "failures.jsonl").read_bytes())["reason"] == "invalid_encoding"
+
+
+def test_analysis_failure_does_not_abort_batch(tmp_path, monkeypatch):
+    from backend.ml.graphs import extraction
+
+    original = extraction.build_cpg
+
+    def analyze(root):
+        if b"broken" in root.text:
+            raise RuntimeError("sensitive source")
+        return original(root)
+
+    monkeypatch.setattr(extraction, "build_cpg", analyze)
+    source = tmp_path / "functions.jsonl"
+    source.write_text("\n".join(
+        json.dumps({"idx": i, "func": f"void {name}(){{}}", "target": 0})
+        for i, name in enumerate(("broken", "ok"))
+    ), encoding="utf-8")
+    out = tmp_path / "graphs"
+    assert extract_jsonl(source, out, split="test") == {"extracted": 1, "failed": 1}
+    failure = json.loads((out / "failures.jsonl").read_bytes())
+    assert (failure["function_id"], failure["reason"], failure["detail"]) == (0, "cpg_failure", "RuntimeError")
+    assert GraphRecord.model_validate_json((out / "graphs.jsonl").read_bytes()).function_id == 1
 
 
 def test_stream_records_failures_and_continues_without_overwriting(tmp_path):

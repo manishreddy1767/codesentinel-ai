@@ -21,8 +21,9 @@ Model and limitations
   for loops.
 * C/C++ functions use forward may-reaching definitions over the statement
   CFG. Joins union definitions and assignments kill earlier definitions of
-  the same binding. Pointer aliasing and expression-level branches are not
-  modelled. Other languages retain source-order linking.
+  the same binding. Conditional and short-circuit expressions split the
+  flow within statements. Pointer aliasing and correlations between
+  predicates are not modelled. Other languages retain source-order linking.
 * Function bodies get a fresh scope; nested functions see the enclosing
   scope's definitions (closures) but their own definitions do not leak out.
 * Callee names, member/attribute names, keyword-argument names, type names
@@ -133,16 +134,19 @@ def _reaching_edges(entry, events, successors, nodes, first_local):
             if isinstance(binding, int) and binding < first_local and binding not in bits:
                 register(binding, binding)
                 initial |= bits[binding]
-            if nodes[node_id]["type"] == "DEF":
+            if node_id is not None and nodes[node_id]["type"] == "DEF":
                 register(node_id, binding)
 
-    # Preserve expression evaluation order inside each statement, including
-    # the read before the write in x = x + 1 and compound updates.
-    def transfer(block, state):
-        for node_id, binding in events.get(block, ()):
-            if node_id in bits:
-                state = (state & ~masks[binding]) | bits[node_id]
-        return state
+    # Summarize each block once, then replay reads only after convergence.
+    summaries = {}
+    for block, block_events in events.items():
+        kill = gen = 0
+        for node_id, binding in block_events:
+            if node_id is None or node_id in bits:
+                # A declaration starts a fresh lifetime before its initializer.
+                kill |= masks[binding]
+                gen = (gen & ~masks[binding]) | bits.get(node_id, 0)
+        summaries[block] = kill, gen
 
     incoming = {entry: initial}
     queue = deque([entry])
@@ -150,7 +154,8 @@ def _reaching_edges(entry, events, successors, nodes, first_local):
     while queue:
         block = queue.popleft()
         queued.remove(block)
-        outgoing = transfer(block, incoming[block])
+        kill, gen = summaries.get(block, (0, 0))
+        outgoing = (incoming[block] & ~kill) | gen
         for target in successors[block]:
             merged = incoming.get(target, 0) | outgoing
             # Visit even empty states on first arrival: the next block may
@@ -166,8 +171,8 @@ def _reaching_edges(entry, events, successors, nodes, first_local):
             continue
         state = incoming[block]
         for node_id, binding in block_events:
-            if node_id in bits:
-                state = (state & ~masks[binding]) | bits[node_id]
+            if node_id is None or node_id in bits:
+                state = (state & ~masks[binding]) | bits.get(node_id, 0)
                 continue
             reaching = state & masks[binding]
             while reaching:
@@ -185,6 +190,8 @@ def build_dfg(root_node, *, cfg=None):
     is_c_family = root_node.type == "translation_unit"
     functions = []
     blocks = {}
+    tails = {}
+    branch_targets = {}
     successors = defaultdict(list)
     if is_c_family:
         if cfg is None:
@@ -194,18 +201,54 @@ def build_dfg(root_node, *, cfg=None):
                 blocks[block["start_byte"], block["end_byte"]] = block["id"]
         for edge in cfg["edges"]:
             successors[edge["source"]].append(edge["target"])
+            if edge["type"] in {"CFG_TRUE", "CFG_FALSE", "CFG_LOOP_BACK"}:
+                branch_targets[edge["source"], edge["type"] != "CFG_FALSE"] = edge["target"]
 
-    def record_event(identifier, node_id, binding):
-        body, events = functions[-1]
-        current = identifier
+    def enclosing_block(current):
+        body, _ = functions[-1]
         while current is not None:
             if current == body:
                 return  # no enclosing CFG statement: unreachable code
             block = blocks.get((current.start_byte, current.end_byte))
             if block is not None:
-                events[block].append((node_id, binding))
-                return
+                return block
             current = current.parent
+
+    def record_event(identifier, node_id, binding):
+        block = enclosing_block(identifier)
+        if block is not None:
+            _, events = functions[-1]
+            events[tails.get(block, block)].append((node_id, binding))
+
+    def visit_choice(node, condition, arms, skip_result=None):
+        # Split only the private successor map. Original CFG IDs remain
+        # entry points for loop back edges and callers see an unchanged CFG.
+        block = enclosing_block(node)
+        if block is None or condition is None:
+            visit_children(node)
+            return
+        visit(condition)
+        split = tails.get(block, block)
+        join = object()
+        successors[join] = successors[split]
+        successors[split] = []
+        for arm in arms:
+            if arm is None:
+                # When the whole predicate short-circuits, the skipped
+                # operand can only lead to one of the statement's branches.
+                predicate = node
+                while predicate.parent and predicate.parent.type in {"parenthesized_expression", "condition_clause"}:
+                    predicate = predicate.parent
+                target = join
+                if blocks.get((predicate.start_byte, predicate.end_byte)) == block:
+                    target = branch_targets.get((block, skip_result), join)
+                successors[split].append(target)
+                continue
+            tails[block] = object()
+            successors[split].append(tails[block])
+            visit(arm)
+            successors[tails[block]].append(join)
+        tails[block] = join
 
     # ------------------------------------------------------------------ #
     def text_of(node) -> str:
@@ -472,7 +515,7 @@ def build_dfg(root_node, *, cfg=None):
             edges.extend(_reaching_edges(entry, events, successors, nodes, first_local))
 
     def visit_declarator(node):
-        """`name = value` inside a declaration: value is used before name is bound."""
+        """Evaluate the initializer before generating the initialized definition."""
         target = (node.child_by_field_name("declarator")
                   or node.child_by_field_name("name")
                   or node.child_by_field_name("pattern"))
@@ -489,9 +532,20 @@ def build_dfg(root_node, *, cfg=None):
                       and node.field_name_for_child(i) not in TYPE_FIELDS
                       and c.type not in {"value_binding_pattern", "type_annotation",
                                          "modifiers", "mutable_specifier"}]
+        identifiers = target_identifiers(target)
+        if functions and len(identifiers) == 1:
+            identifier = identifiers[0]
+            variable = text_of(identifier)
+            binding = create_node(variable, "DEF", identifier)
+            scopes[-1][variable] = binding
+            record_event(identifier, None, binding)
+            for value in values:
+                visit(value)
+            record_event(identifier, binding, binding)
+            return
         for value in values:
             visit(value)
-        for identifier in target_identifiers(target):
+        for identifier in identifiers:
             define(identifier)
 
     def visit_assignment(node):
@@ -612,6 +666,17 @@ def build_dfg(root_node, *, cfg=None):
 
     def visit(node):
         kind = node.type
+
+        if functions and kind == "conditional_expression":
+            visit_choice(node, node.child_by_field_name("condition"),
+                         (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")))
+            return
+        if functions and kind == "binary_expression":
+            op = operator_text(node)
+            if op in {"&&", "||", "and", "or"}:
+                visit_choice(node, node.child_by_field_name("left"),
+                             (node.child_by_field_name("right"), None), skip_result=op in {"||", "or"})
+                return
 
         if functions and kind in {
             "compound_statement", "for_statement", "if_statement", "switch_statement",

@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from .schema import EdgeType, FunctionGraph, GraphEdge, NodeType
+from .schema import EdgeType, FunctionGraph, GraphEdge, GraphNode, NodeType
 
 
 # Keep scope boundaries, declarations and control structures even when the
@@ -12,6 +12,16 @@ _BOUNDARIES = {
     "optional_parameter_declaration", "variadic_parameter_declaration", "type_definition",
     "for_range_loop", "else_clause", "catch_clause", "lambda_expression",
 }
+_ANCHORS = {EdgeType.AST_CFG, EdgeType.AST_DFG}
+
+
+def _check_span(source: GraphNode, target: GraphNode, relation: EdgeType) -> None:
+    """An AST parent or anchor must cover the full linked source range."""
+    outer, inner = source.span, target.span
+    if (outer is None or inner is None
+            or not (outer.start_byte <= inner.start_byte and inner.end_byte <= outer.end_byte)
+            or not (outer.start_line <= inner.start_line and inner.end_line <= outer.end_line)):
+        raise ValueError(f"{relation} span mismatch from node {source.id} to {target.id}")
 
 
 def coarsen_cpg(graph: FunctionGraph) -> FunctionGraph:
@@ -19,12 +29,18 @@ def coarsen_cpg(graph: FunctionGraph) -> FunctionGraph:
 
     Preserve original source spans and node order. Remap IDs densely, keeping
     every CFG and DFG event distinct even when several share a source span.
-    AST_CFG and AST_DFG links now originate at statement-level ancestors.
+    AST_CFG and AST_DFG links originate at statement-level ancestors, with
+    one link per distinct anchor, event and relation. Flow edges retain
+    their original multiplicity and order.
     """
-    ast = {node.id: node for node in graph.nodes if node.graph_type == NodeType.AST}
+    by_id = {node.id: node for node in graph.nodes}
+    ast = {node.id for node in graph.nodes if node.graph_type == NodeType.AST}
     children = defaultdict(list)
     has_parent = set()
     for edge in graph.edges:
+        # Check before projection so a wider ancestor cannot hide a bad link.
+        if edge.type == EdgeType.AST or edge.type in _ANCHORS:
+            _check_span(by_id[edge.source], by_id[edge.target], edge.type)
         if edge.type == EdgeType.AST:
             if edge.target in has_parent:
                 raise ValueError("AST node has multiple parents")
@@ -36,7 +52,7 @@ def coarsen_cpg(graph: FunctionGraph) -> FunctionGraph:
     stack = [(node_id, node_id) for node_id in ast if node_id not in has_parent]
     while stack:
         node_id, ancestor = stack.pop()
-        kind = ast[node_id].type
+        kind = by_id[node_id].type
         if kind.endswith("_statement") or kind in _BOUNDARIES:
             ancestor = node_id
         owner[node_id] = ancestor
@@ -46,12 +62,21 @@ def coarsen_cpg(graph: FunctionGraph) -> FunctionGraph:
 
     retained = [node for node in graph.nodes if owner.get(node.id, node.id) == node.id]
     ids = {node.id: i for i, node in enumerate(retained)}
-    nodes = [node.model_copy(update={"id": ids[node.id]}) for node in retained]
+    remap = {old: ids[owner.get(old, old)] for old in by_id}
+    nodes = [node.model_copy(update={"id": i}) for i, node in enumerate(retained)]
     edges = []
+    anchors = set()
     for edge in graph.edges:
-        source = owner.get(edge.source, edge.source)
-        target = owner.get(edge.target, edge.target)
+        source, target = remap[edge.source], remap[edge.target]
         if edge.type == EdgeType.AST and source == target:
             continue  # collapsed syntax, not a control-flow self-loop
-        edges.append(GraphEdge(source=ids[source], target=ids[target], type=edge.type))
+        if edge.type in _ANCHORS:
+            key = (source, target, edge.type)
+            if key in anchors:
+                continue
+            anchors.add(key)
+        if edge.type == EdgeType.AST or edge.type in _ANCHORS:
+            _check_span(nodes[source], nodes[target], edge.type)
+        edges.append(GraphEdge(source=source, target=target, type=edge.type))
+    # Revalidate endpoint existence, graph families and DEF -> USE direction.
     return FunctionGraph(label=graph.label, nodes=nodes, edges=edges)

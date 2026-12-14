@@ -36,6 +36,47 @@ def test_branch_join_kills_prebranch_definition(language):
     assert reaching(language, code) == [(2, 4), (3, 4)]
 
 
+def test_conditional_assignments_join_before_next_read(language):
+    code = """int f(int c, int x) {
+        c ? (x = 1)
+          : (x = x + 2);
+        x += 3;
+        return x;
+    }"""
+    assert reaching(language, code) == [(1, 3), (2, 4), (3, 4), (4, 5)]
+
+
+def test_short_circuit_loop_and_reassignment(language):
+    code = """int f(int n, int x) {
+        while (n--) {
+            n && (x = x + 1);
+            n || (x = 2);
+        }
+        return x;
+    }"""
+    assert reaching(language, code) == [(1, 3), (1, 6), (3, 3), (3, 6), (4, 3), (4, 6)]
+
+
+def test_short_circuit_predicate_only_skips_write_on_false_path(language):
+    code = """int f(int c, int x) {
+        if (c && (x = next()))
+            return x;
+        return x;
+    }"""
+    assert reaching(language, code) == [(1, 4), (2, 3), (2, 4)]
+
+
+def test_shadowing_starts_before_initializer_each_iteration(language):
+    code = """int f(int n, int x) {
+        while (n--) {
+            int x = x;
+            x++;
+        }
+        return x;
+    }"""
+    assert reaching(language, code) == [(1, 6), (3, 4)]
+
+
 def test_partial_branch_and_early_return(language):
     code = """int f(int c, int x) {
         if (c) x = 1;

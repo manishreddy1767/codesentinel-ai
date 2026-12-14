@@ -1,4 +1,4 @@
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 
 from app.services.ast_service import build_ast_graph
 from app.services.cfg_service import build_cfg
@@ -10,34 +10,42 @@ def _containing_spans(ast_by_span, missing):
     if not missing:
         return {}
 
-    # Sweep by decreasing end byte. Every inserted AST span already covers
-    # the query's right boundary. A Fenwick tree finds the shortest span
-    # starting at or before its left boundary in O(log Q) per update/query.
+    # Only query boundaries matter. Bucket each AST span at the largest
+    # query end it covers, avoiding an O(A log A) sort of the entire AST.
+    # Total time is O((A + Q) log(Q + 1)) for A spans and Q misses.
     starts = sorted({start for start, _ in missing})
+    queries = {}
+    for left, right in missing:
+        queries.setdefault(right, []).append(left)
+    ends = sorted(queries)
+    buckets = [[] for _ in ends]
+    for order, (start, end) in enumerate(ast_by_span):
+        if start is None or end is None or start > starts[-1] or end < ends[0]:
+            continue
+        bucket = bisect_right(ends, end) - 1
+        buckets[bucket].append((end - start, order, start, end))
+
+    # Sweep by decreasing end. The Fenwick prefix minimum selects the
+    # shortest eligible span starting at or before the query's left edge.
     tree = [None] * (len(starts) + 1)
-    candidates = sorted(
-        ((end, start, order) for order, (start, end) in enumerate(ast_by_span)
-         if start is not None and end is not None),
-    )
     matches = {}
-    for left, right in sorted(missing, key=lambda span: span[1], reverse=True):
-        while candidates and candidates[-1][0] >= right:
-            end, start, order = candidates.pop()
-            rank = (end - start, order, start, end)
-            i = bisect_left(starts, start) + 1
+    for right in reversed(ends):
+        for rank in buckets.pop():
+            i = bisect_left(starts, rank[2]) + 1
             while i < len(tree):
                 if tree[i] is None or rank < tree[i]:
                     tree[i] = rank
                 i += i & -i
 
-        best = None
-        i = bisect_left(starts, left) + 1
-        while i:
-            if tree[i] is not None and (best is None or tree[i] < best):
-                best = tree[i]
-            i -= i & -i
-        if best is not None:
-            matches[left, right] = ast_by_span[best[2], best[3]]
+        for left in queries[right]:
+            best = None
+            i = bisect_left(starts, left) + 1
+            while i:
+                if tree[i] is not None and (best is None or tree[i] < best):
+                    best = tree[i]
+                i -= i & -i
+            if best is not None:
+                matches[left, right] = ast_by_span[best[2], best[3]]
     return matches
 
 
