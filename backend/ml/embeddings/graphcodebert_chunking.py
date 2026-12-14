@@ -21,6 +21,12 @@ def build_graph_chunks(
     Truncation means the chunk cap omitted code or a node could not be retained
     in any window (for example, an identifier longer than the context).
     """
+    chunks, truncated, _ = _chunks_with_starts(alignment, max_length, overlap, max_chunks)
+    return chunks, truncated
+
+
+def _chunks_with_starts(alignment, max_length, overlap, max_chunks):
+    """Also retain each window's first full-sequence BPE position."""
     if not 3 <= max_length <= 512:
         raise ValueError("max_length must be between 3 and 512")
     if overlap < 0 or max_chunks < 1:
@@ -35,6 +41,7 @@ def build_graph_chunks(
         raise ValueError("invalid DFG dependency index")
 
     chunks = []
+    window_starts = []
     retained = set()
     start, tail = 1, len(ids) - 1
     budget = max_length - 2
@@ -57,6 +64,7 @@ def build_graph_chunks(
         rows = [i for i in candidates if spans[i][1] <= stop][:budget - (stop - start)]
         local = {old: new for new, old in enumerate(rows)}
         retained.update(rows)
+        window_starts.append(start)
         chunks.append(DFGAlignment(
             input_ids=[ids[0], *ids[start:stop], ids[-1]],
             node_ids=[alignment.node_ids[i] for i in rows],
@@ -64,7 +72,7 @@ def build_graph_chunks(
             dfg_to_dfg=[[local[j] for j in alignment.dfg_to_dfg[i] if j in local] for i in rows],
         ))
         if stop == tail or len(chunks) == max_chunks:
-            return chunks, stop < tail or len(retained) < len(spans)
+            return chunks, stop < tail or len(retained) < len(spans), window_starts
 
         # Back up to include an identifier cut at the right boundary, even
         # with zero requested overlap. Never repeat the same starting position.

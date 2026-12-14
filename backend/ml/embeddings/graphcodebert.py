@@ -21,14 +21,19 @@ class DFGAlignment:
     dfg_to_dfg: list[list[int]]
 
 
-def align_dfg_to_bpe(code: str, dfg: dict, tokenizer, *, max_length: int | None = None) -> DFGAlignment:
-    """Tokenize the exact source parsed by build_dfg, using a fast RoBERTa tokenizer.
+@dataclass
+class _CodeTokens:
+    source: bytes
+    ids: list[int]
+    starts: list[int]
+    ends: list[int]
+    positions: list[int]
 
-    max_length caps the code sequence including BOS/EOS. Drop partially or
-    fully truncated identifiers and reindex all remaining dependencies.
-    """
-    if max_length is not None and max_length < 2:
-        raise ValueError("max_length must leave room for BOS and EOS")
+    def overlap(self, start, end):
+        return bisect_right(self.ends, start), bisect_left(self.starts, end)
+
+
+def _tokenize_source(code, tokenizer):
     if not tokenizer.is_fast:
         raise ValueError("DFG alignment requires a fast tokenizer with offset mappings")
 
@@ -44,12 +49,28 @@ def align_dfg_to_bpe(code: str, dfg: dict, tokenizer, *, max_length: int | None 
         byte_at.append(byte_at[-1] + len(char.encode("utf-8")))
     starts, ends, positions = [], [], []
     for i, (left, right) in enumerate(encoded["offset_mapping"]):
-        if left < right:
+        if 0 < i < len(ids) - 1 and left < right:
             starts.append(byte_at[left])
             ends.append(byte_at[right])
             positions.append(i)
 
-    source = code.encode("utf-8")
+    return _CodeTokens(code.encode("utf-8"), ids, starts, ends, positions)
+
+
+def align_dfg_to_bpe(code: str, dfg: dict, tokenizer, *, max_length: int | None = None) -> DFGAlignment:
+    """Tokenize the exact source parsed by build_dfg, using a fast RoBERTa tokenizer.
+
+    max_length caps the code sequence including BOS/EOS. Drop partially or
+    fully truncated identifiers and reindex all remaining dependencies.
+    """
+    if max_length is not None and max_length < 2:
+        raise ValueError("max_length must leave room for BOS and EOS")
+    return _align_dfg(_tokenize_source(code, tokenizer), dfg, max_length)
+
+
+def _align_dfg(tokens: _CodeTokens, dfg: dict, max_length: int | None = None) -> DFGAlignment:
+    source, ids = tokens.source, tokens.ids
+    starts, ends, positions = tokens.starts, tokens.ends, tokens.positions
     if max_length is not None and len(ids) > max_length:
         ids = ids[:max_length - 1] + [ids[-1]]
 
@@ -59,8 +80,7 @@ def align_dfg_to_bpe(code: str, dfg: dict, tokenizer, *, max_length: int | None 
         start, end = node["start_byte"], node["end_byte"]
         if not 0 <= start < end <= len(source) or source[start:end] != node["variable"].encode("utf-8"):
             raise ValueError(f"DFG node {node['id']} does not match source bytes")
-        first = bisect_right(ends, start)
-        stop = bisect_left(starts, end)
+        first, stop = tokens.overlap(start, end)
         if first >= stop or starts[first] > start or ends[stop - 1] < end:
             raise ValueError(f"incomplete tokenizer offsets for DFG node {node['id']}")
         span = (positions[first], positions[stop - 1] + 1)
