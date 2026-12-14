@@ -1,15 +1,20 @@
 """Convert typed function graphs and frozen node embeddings to PyG data."""
 
+from __future__ import annotations
+
 import json
+from typing import TYPE_CHECKING
 
 import torch
 from torch_geometric.data import Data
 
-from backend.ml.embeddings.node_embeddings import NodeEmbeddings
 from .features import NodeFeatures, structural_features
 from .relations import RELATION_IDS, REVERSE_RELATION_IDS, encode_edges
 from .schema import GraphRecord
 from .vocabulary import NodeTypeVocabulary
+
+if TYPE_CHECKING:
+    from backend.ml.embeddings.node_embeddings import NodeEmbeddings
 
 
 class FunctionData(Data):
@@ -38,7 +43,7 @@ class FunctionData(Data):
 def validate_pyg_data(data: Data, *, semantic_dim: int, add_reverse: bool = False) -> None:
     """Validate one unbatched function, including bounds on nodes and relations."""
     width = semantic_dim + len(NodeFeatures._fields)
-    if (semantic_dim <= 0 or data.x.dtype != torch.float32 or data.x.ndim != 2
+    if (semantic_dim < 0 or data.x.dtype != torch.float32 or data.x.ndim != 2
             or data.x.shape != (data.num_nodes, width) or data.num_nodes < 1
             or not torch.isfinite(data.x).all()):
         raise ValueError(f"expected finite float32 x with shape [N, {width}]")
@@ -59,18 +64,7 @@ def validate_pyg_data(data: Data, *, semantic_dim: int, add_reverse: bool = Fals
         raise ValueError("unmatched nodes must have zero semantic features")
 
 
-def to_pyg_data(
-    record: GraphRecord, embeddings: NodeEmbeddings, vocabulary: NodeTypeVocabulary,
-    *, add_reverse: bool = False, semantic_dim: int | None = None,
-) -> FunctionData:
-    """Build a CPU graph with one row per node in the original graph order.
-
-    x contains the semantic vector followed by node type ID, AST depth,
-    in-degree, out-degree and byte length. Degrees describe the original
-    graph, before optional reverse edges. Pass semantic_dim to enforce a
-    fixed encoder width across a dataset.
-    """
-    graph = record.graph
+def _semantic_inputs(graph, embeddings, semantic_dim):
     n = len(graph.nodes)
     if embeddings.node_ids != tuple(node.id for node in graph.nodes):
         raise ValueError("embedding node IDs must match graph node order")
@@ -83,9 +77,33 @@ def to_pyg_data(
     counts = embeddings.token_counts
     if counts.dtype != torch.long or counts.shape != (n,) or (counts < 0).any():
         raise ValueError("expected nonnegative int64 token_counts with shape [N]")
+    return values.detach().to(device="cpu", dtype=torch.float32)
 
+
+def to_pyg_data(
+    record: GraphRecord, embeddings: NodeEmbeddings | None, vocabulary: NodeTypeVocabulary,
+    *, add_reverse: bool = False, semantic_dim: int | None = None,
+) -> FunctionData:
+    """Build a CPU graph with one row per node in the original graph order.
+
+    Semantic vectors precede node type ID, AST depth, in-degree, out-degree
+    and byte length. Degrees describe the original graph before reverse edges.
+    Pass embeddings=None and semantic_dim=0 for a structural-only ablation.
+    """
+    graph = record.graph
     structural = torch.tensor(structural_features(graph, vocabulary), dtype=torch.float32, device="cpu")
-    features = torch.cat((values.detach().to(device="cpu", dtype=torch.float32), structural), dim=1)
+    if embeddings is None:
+        if semantic_dim != 0:
+            raise ValueError("missing embeddings require explicit semantic_dim=0")
+        features = structural
+        matched = torch.zeros(len(graph.nodes), dtype=torch.bool, device="cpu")
+        truncated_mask = torch.zeros_like(matched)
+    else:
+        values = _semantic_inputs(graph, embeddings, semantic_dim)
+        matched = embeddings.matched.cpu()
+        truncated_mask = embeddings.truncated_mask.cpu().clone()
+        semantic_dim = values.size(1)
+        features = torch.cat((values, structural), dim=1)
     edges = encode_edges(graph, add_reverse=add_reverse)
     triples = torch.tensor(edges, dtype=torch.long, device="cpu").reshape(-1, 3)
     data = FunctionData(
@@ -95,8 +113,8 @@ def to_pyg_data(
         y=torch.tensor([int(graph.label)], dtype=torch.long, device="cpu"),
         function_id=record.function_id,
         split=record.split,
-        matched=embeddings.matched.cpu(),
-        truncated_mask=embeddings.truncated_mask.cpu().clone(),
+        matched=matched,
+        truncated_mask=truncated_mask,
     )
-    validate_pyg_data(data, semantic_dim=values.size(1), add_reverse=add_reverse)
+    validate_pyg_data(data, semantic_dim=semantic_dim, add_reverse=add_reverse)
     return data

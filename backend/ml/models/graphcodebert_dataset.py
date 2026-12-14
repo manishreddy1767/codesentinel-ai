@@ -11,6 +11,7 @@ from torch.utils.data import Dataset
 from backend.ml import config
 from backend.ml.embeddings.graphcodebert import DFGAlignment, build_graph_inputs
 from backend.ml.embeddings.graphcodebert_chunking import chunk_graph_function
+from backend.ml.graphs.schema import Split
 
 
 class GraphCodeBERTDataset(Dataset):
@@ -29,6 +30,7 @@ class GraphCodeBERTDataset(Dataset):
         max_length: int = config.MAX_LENGTH,
         overlap: int = config.CHUNK_OVERLAP,
         max_chunks: int = config.MAX_CHUNKS_PER_FUNCTION,
+        split: Split | None = None,
     ):
         if not 3 <= max_length <= 512 or overlap < 0 or max_chunks < 1:
             raise ValueError("invalid GraphCodeBERT chunk limits")
@@ -37,6 +39,7 @@ class GraphCodeBERTDataset(Dataset):
         self.max_length = max_length
         self.overlap = overlap
         self.max_chunks = max_chunks
+        self.split = split
         self._offsets = array("Q")
         with self.path.open("rb") as stream:
             offset = 0
@@ -49,6 +52,28 @@ class GraphCodeBERTDataset(Dataset):
 
     def __len__(self):
         return len(self._offsets)
+
+    def _identity(self, row):
+        """Retain source IDs for fusion without requiring IDs for standalone classification."""
+        if "idx" in row and "function_id" in row:
+            if type(row["idx"]) is not type(row["function_id"]) or row["idx"] != row["function_id"]:
+                raise ValueError("conflicting idx and function_id")
+        identity = {}
+        if "function_id" in row or "idx" in row:
+            identity["function_id"] = row.get("function_id", row.get("idx"))
+        if self.split is not None or "split" in row:
+            if self.split is not None and row.get("split", self.split) != self.split:
+                raise ValueError(f"split mismatch for function {identity.get('function_id')!r}")
+            identity["split"] = row.get("split", self.split)
+        return identity
+
+    def iter_identities(self):
+        """Read join metadata in dataset order without tokenizing or building attention masks."""
+        with self.path.open("rb") as stream:
+            for line in stream:
+                if line.strip():
+                    row = json.loads(line)
+                    yield {**self._identity(row), "target": row.get("target")}
 
     @cached_property
     def _metadata(self):
@@ -124,6 +149,7 @@ class GraphCodeBERTDataset(Dataset):
                 max_length=self.max_length, overlap=self.overlap, max_chunks=self.max_chunks,
             )
         return {
+            **self._identity(row),
             "index": index,
             "target": row["target"],
             "chunks": chunks,

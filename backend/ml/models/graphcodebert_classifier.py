@@ -44,6 +44,26 @@ class HierarchicalGraphCodeBERTClassifier(HierarchicalCodeBERTClassifier):
                 pooled.append((hidden * active).sum(1) / active.sum(1).clamp_min(1))
         return torch.cat(pooled)
 
+    def encode_functions(
+        self,
+        input_ids: torch.Tensor,
+        position_idx: torch.Tensor,
+        attention_mask: torch.Tensor,
+        function_index: torch.Tensor,
+        batch_size: int | None = None,
+    ) -> torch.Tensor:
+        """Return [batch_size, hidden_size] embeddings before classifier dropout.
+
+        Row i pools chunks with function_index == i. Gradients flow through
+        pooling and the encoder so fusion heads can fine-tune both.
+        """
+        if input_ids.ndim != 2 or not len(input_ids) or function_index.shape != (len(input_ids),):
+            raise ValueError("expected a nonempty chunk batch with one function index per chunk")
+        if batch_size is None:
+            batch_size = int(function_index.max().item()) + 1
+        chunks = self._encode_graph_chunks(input_ids, position_idx, attention_mask)
+        return self._aggregate(chunks, function_index, batch_size)
+
     def forward(
         self,
         input_ids: torch.Tensor,
@@ -52,11 +72,6 @@ class HierarchicalGraphCodeBERTClassifier(HierarchicalCodeBERTClassifier):
         function_index: torch.Tensor,
         batch_size: int | None = None,
     ) -> torch.Tensor:
-        """Map [N,L] IDs/positions, [N,L,L] visibility and [N] ownership to [B]."""
-        if input_ids.ndim != 2 or not len(input_ids) or function_index.shape != (len(input_ids),):
-            raise ValueError("expected a nonempty chunk batch with one function index per chunk")
-        if batch_size is None:
-            batch_size = int(function_index.max().item()) + 1
-        chunks = self._encode_graph_chunks(input_ids, position_idx, attention_mask)
-        functions = self._aggregate(chunks, function_index, batch_size)
+        """Return one standalone classification logit per function."""
+        functions = self.encode_functions(input_ids, position_idx, attention_mask, function_index, batch_size)
         return self.classifier(self.dropout(functions)).squeeze(-1)

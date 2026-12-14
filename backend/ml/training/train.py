@@ -97,6 +97,9 @@ class _Subset:
     def __getitem__(self, index):
         return self.dataset[self.indices[index]]
 
+    def graph_size(self, index):
+        return self.dataset.graph_size(self.indices[index])
+
     def class_counts(self):
         positives = sum(self.targets)
         return len(self.targets) - positives, positives
@@ -148,7 +151,16 @@ def build_argparser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--focal-gamma", type=float, default=2.0)
     parser.add_argument("--checkpoint-dir", type=Path)
-    parser.add_argument("--architecture", "--model-type", choices=("codebert", "graphcodebert"))
+    parser.add_argument("--architecture", "--model-type", choices=("codebert", "graphcodebert", "gatv2", "rgcn", "hybrid"))
+    parser.add_argument("--graph-dir", type=Path, help="Graph root containing train/ and valid/ shards")
+    parser.add_argument("--vocabulary", type=Path, help="Defaults to GRAPH_DIR/node_types.json")
+    parser.add_argument("--embedding-cache", type=Path, help="Required for combined graph features")
+    parser.add_argument("--structural-only", action="store_true")
+    parser.add_argument("--add-reverse", action="store_true")
+    parser.add_argument("--max-nodes", type=int, default=4096)
+    parser.add_argument("--max-edges", type=int, default=16384)
+    parser.add_argument("--hybrid-gnn", choices=("gatv2", "rgcn"), default="gatv2")
+    parser.add_argument("--missing-graph", choices=("error", "skip"), default="error")
     parser.add_argument("--model", help="Backbone ID or local path. Defaults to the selected Microsoft encoder.")
     parser.add_argument("--local-files-only", action="store_true", help="Use only local model and tokenizer files")
 
@@ -208,7 +220,7 @@ def parse_training_args(argv=None):
     parser = build_argparser()
     args = parser.parse_args(argv)
     # Keep --model usable with existing Hugging Face IDs and custom local paths.
-    if args.model in ("codebert", "graphcodebert"):
+    if args.model in ("codebert", "graphcodebert", "gatv2", "rgcn", "hybrid"):
         if args.architecture and args.architecture != args.model:
             parser.error("conflicting --architecture and --model selections")
         args.architecture, args.model = args.model, None
@@ -216,11 +228,11 @@ def parse_training_args(argv=None):
         args.architecture = (
             "graphcodebert" if (args.model or config.MODEL_NAME) == "microsoft/graphcodebert-base" else "codebert"
         )
-    graph = args.architecture == "graphcodebert"
+    graph = args.architecture in ("graphcodebert", "hybrid")
     args.model = args.model or ("microsoft/graphcodebert-base" if graph else config.MODEL_NAME)
     args.chunked_dir = args.chunked_dir or (config.CHUNKED_DIR / "graphcodebert" if graph else config.CHUNKED_DIR)
     args.checkpoint_dir = args.checkpoint_dir or (
-        config.CHECKPOINT_DIR / "graphcodebert" if graph else config.CHECKPOINT_DIR
+        config.CHECKPOINT_DIR / args.architecture if args.architecture != "codebert" else config.CHECKPOINT_DIR
     )
     return args
 
@@ -248,32 +260,52 @@ def main() -> None:
         )
 
     # ---- data ---------------------------------------------------------
-    print("\nLoading chunked datasets...")
-
-    train_file = args.train_file or (
-        args.chunked_dir / "primevul_train_chunked.jsonl"
+    encoder_options = dict(
+        local_files_only=args.local_files_only,
+        model_name=args.model,
+        dropout=args.dropout,
+        gradient_checkpointing=(
+            config.USE_GRADIENT_CHECKPOINTING and not args.no_grad_checkpointing
+        ),
+        chunk_micro_batch=args.chunk_micro_batch,
     )
-    print(f"  train file: {train_file}")
-    valid_file = args.chunked_dir / "primevul_valid_chunked.jsonl"
-    for path in (train_file, valid_file):
-        if not path.is_file():
-            raise FileNotFoundError(f"Missing {args.architecture} input: {path}")
 
-    from transformers import AutoTokenizer
+    graph_budget = None
+    if args.architecture in ("gatv2", "rgcn", "hybrid"):
+        from backend.ml.training.graph_training import build_graph_training
 
-    tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=args.local_files_only)
-    if graph:
-        train_dataset = GraphCodeBERTDataset(train_file, tokenizer)
-        valid_dataset = GraphCodeBERTDataset(valid_file, tokenizer)
-        collate_fn = make_graphcodebert_collate_fn(tokenizer)
-        classifier = HierarchicalGraphCodeBERTClassifier
+        if args.graph_dir is None:
+            raise ValueError("--graph-dir is required for graph training")
+        graph_budget = (args.max_nodes, args.max_edges)
+        train_dataset, valid_dataset, collate_fn, model = build_graph_training(args, encoder_options)
     else:
-        train_dataset = ChunkedFunctionDataset(train_file)
-        valid_dataset = ChunkedFunctionDataset(valid_file)
-        if tokenizer.pad_token_id is None:
-            raise ValueError(f"{args.model} tokenizer has no pad token id")
-        collate_fn = make_collate_fn(tokenizer.pad_token_id)
-        classifier = HierarchicalCodeBERTClassifier
+        print("\nLoading chunked datasets...")
+
+        train_file = args.train_file or (
+            args.chunked_dir / "primevul_train_chunked.jsonl"
+        )
+        print(f"  train file: {train_file}")
+        valid_file = args.chunked_dir / "primevul_valid_chunked.jsonl"
+        for path in (train_file, valid_file):
+            if not path.is_file():
+                raise FileNotFoundError(f"Missing {args.architecture} input: {path}")
+
+        from transformers import AutoTokenizer
+
+        tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=args.local_files_only)
+        if graph:
+            train_dataset = GraphCodeBERTDataset(train_file, tokenizer)
+            valid_dataset = GraphCodeBERTDataset(valid_file, tokenizer)
+            collate_fn = make_graphcodebert_collate_fn(tokenizer)
+            classifier = HierarchicalGraphCodeBERTClassifier
+        else:
+            train_dataset = ChunkedFunctionDataset(train_file)
+            valid_dataset = ChunkedFunctionDataset(valid_file)
+            if tokenizer.pad_token_id is None:
+                raise ValueError(f"{args.model} tokenizer has no pad token id")
+            collate_fn = make_collate_fn(tokenizer.pad_token_id)
+            classifier = HierarchicalCodeBERTClassifier
+        model = classifier(**encoder_options)
 
     print(f"  train: {len(train_dataset)} functions")
     print(f"  valid: {len(valid_dataset)} functions")
@@ -285,19 +317,6 @@ def main() -> None:
     if args.limit_valid:
         valid_dataset = _Subset(valid_dataset, args.limit_valid, seed=args.seed)
         print(f"  valid limited to {len(valid_dataset)} functions")
-
-    # ---- model ----------------------------------------------------------
-    print(f"\nBuilding model from {args.model}...")
-
-    model = classifier(
-        local_files_only=args.local_files_only,
-        model_name=args.model,
-        dropout=args.dropout,
-        gradient_checkpointing=(
-            config.USE_GRADIENT_CHECKPOINTING and not args.no_grad_checkpointing
-        ),
-        chunk_micro_batch=args.chunk_micro_batch,
-    )
 
     parameters = sum(p.numel() for p in model.parameters())
     trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
@@ -332,13 +351,14 @@ def main() -> None:
         scheduler=args.scheduler,
         loss=args.loss,
         focal_gamma=args.focal_gamma,
+        graph_budget=graph_budget,
     )
 
     trainer.maybe_resume(resume=args.resume)
 
     result = trainer.fit()
 
-    if not graph:
+    if args.architecture == "codebert":
         print("\nNext step - evaluate the held-out test split:")
         print("  python -m backend.ml.evaluation.test_model")
 

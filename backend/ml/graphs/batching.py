@@ -26,7 +26,7 @@ class GraphBudgetBatchSampler(Sampler[list[int]]):
 
     def __init__(
         self, dataset, *, max_nodes: int = 4096, max_edges: int = 16384,
-        shuffle: bool = False, seed: int = 42,
+        max_graphs: int | None = None, shuffle: bool = False, seed: int = 42,
         oversized: Literal["error", "singleton"] = "error",
     ):
         if type(max_nodes) is not int or max_nodes < 1:
@@ -37,6 +37,9 @@ class GraphBudgetBatchSampler(Sampler[list[int]]):
             raise ValueError("oversized must be 'error' or 'singleton'")
         if type(seed) is not int:
             raise ValueError("seed must be an integer")
+        if max_graphs is not None and (type(max_graphs) is not int or max_graphs < 1):
+            raise ValueError("max_graphs must be a positive integer")
+        self.max_graphs = max_graphs
         self.dataset = dataset
         self.max_nodes = max_nodes
         self.max_edges = max_edges
@@ -85,7 +88,7 @@ class GraphBudgetBatchSampler(Sampler[list[int]]):
                     nodes = edges = 0
                 yield [index]
                 continue
-            if batch and (nodes + n > self.max_nodes or edges + e > self.max_edges):
+            if batch and (len(batch) == self.max_graphs or nodes + n > self.max_nodes or edges + e > self.max_edges):
                 yield batch
                 batch = []
                 nodes = edges = 0

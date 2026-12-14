@@ -22,9 +22,9 @@ from backend.ml import config
 
 
 def batch_to_device(batch, device):
-    """Ragged DFG metadata stays on the host. Only tensors need a device transfer."""
+    """Ragged DFG metadata stays on the host. Move tensors and PyG batches together."""
     return {
-        key: value.to(device, non_blocking=True) if torch.is_tensor(value) else value
+        key: value.to(device, non_blocking=True) if torch.is_tensor(value) or key == "graphs" else value
         for key, value in batch.items()
     }
 
@@ -32,6 +32,10 @@ def batch_to_device(batch, device):
 def forward_batch(model, batch, batch_size):
     """Forward the collator's encoder inputs, excluding labels and bookkeeping."""
     kwargs = {"position_idx": batch["position_idx"]} if "position_idx" in batch else {}
+    if "graphs" in batch:
+        if "input_ids" not in batch:
+            return model(batch["graphs"])
+        kwargs["graphs"] = batch["graphs"]
     return model(
         input_ids=batch["input_ids"],
         attention_mask=batch["attention_mask"],

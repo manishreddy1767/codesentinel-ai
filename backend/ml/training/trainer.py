@@ -61,6 +61,7 @@ class Trainer:
         scheduler: str = "linear",
         loss: str = "bce",
         focal_gamma: float = 2.0,
+        graph_budget: tuple[int, int] | None = None,
     ):
         self.model = model.to(device)
         self.device = device
@@ -145,14 +146,23 @@ class Trainer:
         )
 
         # --- sampler / loaders --------------------------------------------
-        self.train_sampler = ckpt.ResumableSampler(
-            train_dataset, seed=seed, shuffle=True
-        )
-
-        self.steps_per_epoch = math.ceil(len(train_dataset) / batch_size)
-        self.optimizer_steps_per_epoch = math.ceil(
-            self.steps_per_epoch / self.grad_accum_steps
-        )
+        self.graph_budget = graph_budget
+        self.graph_plan = None
+        if graph_budget is None:
+            self.train_sampler = ckpt.ResumableSampler(train_dataset, seed=seed, shuffle=True)
+            counts = [math.ceil(len(train_dataset) / batch_size)] * max(epochs, 1)
+        else:
+            self.graph_plan = (graph_budget, batch_size, seed, self.grad_accum_steps, len(train_dataset))
+            self.train_sampler = self._graph_sampler(train_dataset, batch_size, shuffle=True)
+            # Shuffle changes packing, so scheduler length must cover each epoch separately.
+            counts = []
+            for epoch in range(max(epochs, 1)):
+                self.train_sampler.set_epoch(epoch)
+                counts.append(len(self.train_sampler))
+            self.train_sampler.set_epoch(0)
+        self.steps_per_epoch = counts[0]
+        self.optimizer_steps_per_epoch = math.ceil(counts[0] / self.grad_accum_steps)
+        self.total_optimizer_steps = sum(math.ceil(n / self.grad_accum_steps) for n in counts)
 
         self.optimizer = self._build_optimizer(learning_rate, weight_decay)
         self.scheduler = self._build_scheduler(warmup_ratio)
@@ -240,7 +250,7 @@ class Trainer:
             get_linear_schedule_with_warmup,
         )
 
-        total_steps = max(1, self.optimizer_steps_per_epoch * self.epochs)
+        total_steps = max(1, self.total_optimizer_steps)
         warmup_steps = int(total_steps * warmup_ratio)
 
         if self.scheduler_name == "constant_with_warmup":
@@ -260,8 +270,28 @@ class Trainer:
             num_training_steps=total_steps,
         )
 
+    def _graph_sampler(self, dataset, batch_size, shuffle=False):
+        from backend.ml.graphs.batching import GraphBudgetBatchSampler
+
+        nodes, edges = self.graph_budget
+        return GraphBudgetBatchSampler(dataset, max_nodes=nodes, max_edges=edges,
+                                       max_graphs=batch_size, shuffle=shuffle, seed=self.seed)
+
+    def _graph_loader(self, dataset, batches, epoch=0):
+        return DataLoader(
+            dataset, batch_sampler=batches, collate_fn=self.collate_fn,
+            num_workers=self.num_workers, pin_memory=self.pin_memory,
+            generator=torch.Generator().manual_seed(self.seed + epoch),
+        )
+
     def _train_loader(self, epoch: int, skip_batches: int = 0):
         self.train_sampler.set_epoch(epoch)
+        if self.graph_budget is not None:
+            batches = list(self.train_sampler)
+            self.steps_per_epoch = len(batches)
+            if not 0 <= skip_batches <= len(batches):
+                raise ValueError("invalid graph checkpoint batch offset")
+            return self._graph_loader(self.train_dataset, batches[skip_batches:], epoch)
         self.train_sampler.set_skip(skip_batches * self.batch_size)
 
         return DataLoader(
@@ -275,6 +305,8 @@ class Trainer:
         )
 
     def _eval_loader(self, dataset):
+        if self.graph_budget is not None:
+            return self._graph_loader(dataset, self._graph_sampler(dataset, self.eval_batch_size))
         # No shuffling, no resampling: evaluation sees the split as-is.
         return DataLoader(
             dataset,
@@ -314,6 +346,8 @@ class Trainer:
             map_location=self.device,
         )
 
+        if payload.get("extra", {}).get("graph_plan") != self.graph_plan:
+            raise ValueError("checkpoint graph batching settings changed")
         self.start_epoch = payload.get("epoch", 0)
         self.start_batch = payload.get("batch_in_epoch", 0)
         self.global_step = payload.get("global_step", 0)
@@ -357,6 +391,7 @@ class Trainer:
             # Carried on the latest checkpoint too, not just the best one, so a
             # resumed run can still report which epoch the incumbent came from.
             extra={
+                "graph_plan": self.graph_plan,
                 "monitor": self.monitor,
                 "best_score": self.best_score,
                 "best_epoch": self.best_epoch,
@@ -454,7 +489,7 @@ class Trainer:
                     self.oom_retries += 1
                     print(
                         f"  [oom] recovered at chunk_micro_batch={micro_batch} "
-                        f"({batch['input_ids'].size(0)} chunks)",
+                        f"({int(batch['num_chunks'].sum())} chunks)",
                         flush=True,
                     )
 
@@ -469,7 +504,7 @@ class Trainer:
                     self.model.chunk_micro_batch = original_micro_batch
 
         print(
-            f"  [oom] SKIPPING a batch of {batch['input_ids'].size(0)} chunks: "
+            f"  [oom] SKIPPING a batch of {int(batch['num_chunks'].sum())} chunks: "
             f"out of memory even at chunk_micro_batch=1",
             flush=True,
         )
@@ -563,7 +598,7 @@ class Trainer:
                     f"  epoch {epoch + 1} | batch {batch_index}/{self.steps_per_epoch}"
                     f" | loss {loss_value:.4f} | avg {average:.4f}"
                     f" | lr {learning_rate:.2e}"
-                    f" | chunks {batch['input_ids'].size(0)}",
+                    f" | chunks {int(batch['num_chunks'].sum())}",
                     flush=True,
                 )
 
@@ -573,7 +608,8 @@ class Trainer:
             if (
                 self.checkpoint_every
                 and batch_index > 0
-                and batch_index % self.checkpoint_every == 0
+                and (batch_index % self.checkpoint_every == 0 if self.graph_budget is None
+                     else (is_step_boundary or is_last_batch) and self.global_step % self.checkpoint_every == 0)
             ):
                 self._save_latest(epoch, batch_index + 1)
                 print(

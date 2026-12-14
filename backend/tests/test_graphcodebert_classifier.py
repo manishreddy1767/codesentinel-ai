@@ -7,6 +7,7 @@ import torch
 from transformers import RobertaConfig, RobertaModel
 
 from backend.ml.embeddings.graphcodebert import DFGAlignment, build_graph_inputs
+from backend.ml.models.codebert_classifier import HierarchicalCodeBERTClassifier
 from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
 from backend.ml.models.graphcodebert_dataset import collate_graphcodebert
 
@@ -91,3 +92,53 @@ def test_graph_links_and_node_gradients_reach_encoder():
     node.sum().backward()
     torch.testing.assert_close(table.weight.grad[4:6], torch.full_like(table.weight.grad[4:6], 0.5))
     assert table.weight.grad[3].count_nonzero() == 0
+
+
+@pytest.mark.parametrize("chunk_pooling", ["cls", "mean"])
+@pytest.mark.parametrize("function_pooling", ["mean", "max", "attention"])
+@torch.no_grad()
+def test_function_embeddings_follow_ownership_and_reproduce_logits(chunk_pooling, function_pooling):
+    model = model_for(chunk_pooling, function_pooling).eval()
+    inputs, _ = batch_for([GRAPH, PLAIN], [PLAIN])
+    # Interleave functions and put function 1 first across micro-batch boundaries.
+    mixed = {key: value[[2, 0, 1]] for key, value in inputs.items()}
+    vectors = model.encode_functions(**mixed, batch_size=2)
+    assert vectors.shape == (2, model.hidden_size)
+    assert vectors.isfinite().all()
+    model.chunk_micro_batch = 1
+    first = model.encode_functions(**batch_for([GRAPH, PLAIN])[0])
+    second = model.encode_functions(**batch_for([PLAIN])[0])
+    assert second.shape == (1, model.hidden_size)
+    torch.testing.assert_close(vectors, torch.cat([first, second]))
+    logits = model.classifier(vectors).squeeze(-1)
+    torch.testing.assert_close(model(**inputs), logits)
+    torch.testing.assert_close(model.predict_proba(**inputs), logits.sigmoid())
+
+
+def test_fusion_gradients_bypass_standalone_dropout_and_head():
+    model = model_for("mean", "attention", checkpointing=True).train()
+    model.dropout.p = 1.0
+    inputs, _ = batch_for([GRAPH, PLAIN], [GRAPH])
+    vectors = model.encode_functions(**inputs)
+    assert vectors.requires_grad and vectors.count_nonzero()
+    vectors[:, 0].sum().backward()
+    assert all(p.grad is None for p in model.classifier.parameters())
+    for weight in (model.encoder.get_input_embeddings().weight, model.attention[-1].weight):
+        assert weight.grad is not None and weight.grad.isfinite().all()
+        assert weight.grad.abs().sum() > 0
+
+
+@torch.no_grad()
+def test_strict_standalone_checkpoint_compatibility():
+    model = model_for("mean", "attention").eval()
+    # The original GraphCodeBERT classifier inherited all parameters from the baseline.
+    baseline = HierarchicalCodeBERTClassifier(
+        encoder=RobertaModel(model.encoder_config, add_pooling_layer=False),
+        chunk_pooling="mean", function_pooling="attention", dropout=0.0,
+    )
+    model.load_state_dict(baseline.state_dict(), strict=True)
+    inputs, _ = batch_for([GRAPH, PLAIN], [GRAPH])
+    chunks = model._encode_graph_chunks(inputs["input_ids"], inputs["position_idx"], inputs["attention_mask"])
+    pooled = model._aggregate(chunks, inputs["function_index"], 2)
+    expected = model.classifier(model.dropout(pooled)).squeeze(-1)
+    torch.testing.assert_close(model(**inputs, batch_size=2), expected)

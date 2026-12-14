@@ -137,6 +137,10 @@ def restore_rng_state(state: dict | None) -> bool:
     return True
 
 
+GRAPH_ARCHITECTURES = {"GATv2Classifier", "RGCNClassifier", "HybridClassifier"}
+GRAPH_CHECKPOINT_VERSION = 1
+
+
 def save_checkpoint(
     path: Path,
     model,
@@ -174,7 +178,14 @@ def save_checkpoint(
     }
 
     if hasattr(model, "arch_config"):
-        saved_config.update(model.arch_config())
+        architecture = model.arch_config()
+        if architecture.get("architecture") in GRAPH_ARCHITECTURES:
+            saved_config = dict(architecture, graph_checkpoint_version=GRAPH_CHECKPOINT_VERSION)
+            if architecture["architecture"] == "HybridClassifier":
+                saved_config.update(max_length=config.MAX_LENGTH, chunk_overlap=config.CHUNK_OVERLAP,
+                                    max_chunks=config.MAX_CHUNKS_PER_FUNCTION)
+        else:
+            saved_config.update(architecture)
 
     payload = {
         "model_state": model.state_dict(),
@@ -223,6 +234,13 @@ def load_checkpoint(
         raise FileNotFoundError(f"Checkpoint not found: {path}")
 
     payload = torch.load(path, map_location=map_location, weights_only=False)
+    metadata = payload.get("config", {})
+    version = metadata.get("graph_checkpoint_version")
+    if version is not None:
+        if version != GRAPH_CHECKPOINT_VERSION:
+            raise ValueError(f"unsupported graph checkpoint version {version}")
+        if metadata.get("architecture") not in GRAPH_ARCHITECTURES:
+            raise ValueError("unknown graph checkpoint architecture")
 
     if model is not None and payload.get("model_state") is not None:
         # Both encoders can have identical parameter shapes. Reject a cross-
@@ -233,6 +251,10 @@ def load_checkpoint(
             requested = model.arch_config().get("architecture", baseline)
             if saved != requested:
                 raise ValueError(f"checkpoint architecture {saved} does not match {requested}")
+            if requested in GRAPH_ARCHITECTURES:
+                for key, value in model.arch_config().items():
+                    if payload["config"].get(key) != value:
+                        raise ValueError(f"checkpoint architecture mismatch for {key}")
         model.load_state_dict(payload["model_state"])
 
     if optimizer is not None and payload.get("optimizer_state") is not None:

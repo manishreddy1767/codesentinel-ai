@@ -15,6 +15,7 @@ from backend.ml.embeddings.node_embeddings import FrozenGraphCodeBERT
 from backend.ml.graphs import GraphRecord, NodeTypeVocabulary, write_graph_shards
 from backend.ml.graphs.extraction import extract_function
 from backend.ml.graphs.pyg_dataset import LazyPyGDataset
+from backend.ml.models.gnn_config import GNNConfig
 
 
 @pytest.fixture
@@ -70,6 +71,23 @@ def test_missing_database_is_not_created(store):
     with pytest.raises(FileNotFoundError, match="train function 7"):
         dataset[0]
     assert not args[1].exists()
+
+
+def test_ablation_only_removes_semantic_columns(store, cache):
+    (folder, path, vocab), codes, records = store
+    for code, record in zip(codes, records):
+        cache.encode(code, record)
+    baseline = GNNConfig(input_dim=13, pooling="attention")
+    both = LazyPyGDataset.from_config(folder, vocab, baseline, split="train", cache_path=path, add_reverse=True)
+    structural = LazyPyGDataset.from_config(folder, vocab, baseline.as_structural_only(),
+                                             split="train", add_reverse=True)
+    a, = DataLoader(both, batch_size=2)
+    b, = DataLoader(structural, batch_size=2)
+    assert torch.equal(b.x, a.x[:, 8:]) and b.x.size(1) == 5
+    assert a.function_id == b.function_id and a.split == b.split
+    for field in ("edge_index", "edge_type", "y", "batch", "ptr"):
+        assert torch.equal(a[field], b[field])
+    assert not b.matched.any() and not b.truncated_mask.any()
 
 
 def test_only_requested_shard_and_cache_row_are_needed(store, cache):

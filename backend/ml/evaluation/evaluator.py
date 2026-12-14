@@ -90,17 +90,52 @@ def load_model_from_checkpoint(path, device, chunk_micro_batch=None, *, local_fi
     different pooling strategy than the one it was trained with.
     """
 
+    from backend.ml.training.checkpoint import load_checkpoint
+
+    payload = load_checkpoint(path)
+    saved = payload.get("config", {})
+
+    model = _build_classifier(saved, chunk_micro_batch, local_files_only)
+
+    # strict=True: a checkpoint whose recorded architecture disagrees with its
+    # weights must fail loudly here rather than evaluate a half-loaded model.
+    model.load_state_dict(payload["model_state"], strict=True)
+    model.to(device)
+
+    return model, payload
+
+
+def _build_classifier(saved, chunk_micro_batch, local_files_only):
     from backend.ml.models.codebert_classifier import HierarchicalCodeBERTClassifier
 
-    payload = torch.load(path, map_location="cpu", weights_only=False)
-    saved = payload.get("config", {})
+    architecture = saved.get("architecture")
+    if architecture == "HybridClassifier":
+        from backend.ml.models.hybrid_classifier import HybridClassifier
+
+        if (saved["transformer"].get("architecture") != "HierarchicalGraphCodeBERTClassifier"
+                or saved["graph"].get("architecture") not in {"GATv2Classifier", "RGCNClassifier"}):
+            raise ValueError("invalid hybrid branch architecture")
+        return HybridClassifier(
+            _build_classifier(saved["transformer"], chunk_micro_batch, local_files_only),
+            _build_classifier(saved["graph"], chunk_micro_batch, local_files_only),
+            saved["dropout"],
+        )
+    if architecture in {"GATv2Classifier", "RGCNClassifier"}:
+        from backend.ml.models.gnn_config import GNNConfig
+        from backend.ml.models.gatv2_classifier import GATv2Classifier
+        from backend.ml.models.rgcn_classifier import RGCNClassifier
+
+        settings = GNNConfig(**{key: saved[key] for key in GNNConfig.model_fields})
+        if architecture == "GATv2Classifier":
+            return GATv2Classifier(settings, heads=saved["heads"])
+        return RGCNClassifier(settings)
 
     classifier = HierarchicalCodeBERTClassifier
     if saved.get("architecture") == "HierarchicalGraphCodeBERTClassifier":
         from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
 
         classifier = HierarchicalGraphCodeBERTClassifier
-    model = classifier(
+    return classifier(
         local_files_only=local_files_only,
         model_name=saved.get("model_name", config.MODEL_NAME),
         chunk_pooling=saved.get("chunk_pooling", config.CHUNK_POOLING),
@@ -109,10 +144,3 @@ def load_model_from_checkpoint(path, device, chunk_micro_batch=None, *, local_fi
         gradient_checkpointing=False,
         chunk_micro_batch=chunk_micro_batch or config.CHUNK_MICRO_BATCH,
     )
-
-    # strict=True: a checkpoint whose recorded architecture disagrees with its
-    # weights must fail loudly here rather than evaluate a half-loaded model.
-    model.load_state_dict(payload["model_state"], strict=True)
-    model.to(device)
-
-    return model, payload
