@@ -1,0 +1,12 @@
+{
+  "sample_replay": {
+    "equal": 3773
+  },
+  "unresolved": {
+    "other": 6008,
+    "directive": 5003,
+    "macro_like_body": 4619,
+    "macro_like_header": 6981,
+    "cpp_marker": 233
+  }
+}

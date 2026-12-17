@@ -55,6 +55,10 @@ class ExtractedFunction(BaseModel):
 # Only match known declaration positions. In particular, never strip an
 # arbitrary capitalized identifier, a macro call or a preprocessor directive.
 _ANNOTATIONS = (
+    re.compile(rb"\A\s*(R_API|MONGO_EXPORT|DLLIMPORT)\s+(?=(?:const\s+)?\w+[\s*]+\w+\s*\()"),
+    re.compile(rb"\A\s*static\s+(__init|__exit|av_cold)\s+(?=\w+\s+\w+\s*\()"),
+    re.compile(rb"\A\s*static\s+\w+\s+(__init|__exit|av_cold|noinline)\s+(?=\w+\s*\()"),
+    re.compile(rb"\b(?:void|char|int|long|short|size_t|u(?:8|16|32|64))\s+(__user)\s*\*\s*\w+"),
     re.compile(rb"\A\s*static\s+(noinline|av_always_inline)\s+void\s+\w+\s*\("),
     re.compile(rb"\A\s*(DLLEXPORT)\s+int\s+(DLLCALL)\s+\w+\s*\("),
     re.compile(rb"(?m)^[ \t]*unsigned[ \t]+int[ \t]+(av_unused)[ \t]+\w+[ \t]*;"),
@@ -70,7 +74,7 @@ def _mask_annotations(source):
     masked = bytearray(source)
     for start, end in edits:
         masked[start:end] = b" " * (end - start)
-    return bytes(masked), edits
+    return bytes(masked), sorted(set(edits))
 
 
 def _valid_recovery(root, edits):

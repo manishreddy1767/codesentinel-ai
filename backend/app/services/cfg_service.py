@@ -290,6 +290,25 @@ def build_cfg(root_node):
 
     def process_statement(stmt, preds, ctx):
         kind = stmt.type
+        if root_node.type == "translation_unit" and kind in {
+            "preproc_if", "preproc_ifdef", "preproc_elif", "preproc_elifdef", "preproc_else",
+        }:
+            # Without a build configuration each compile-time arm is possible.
+            condition = field(stmt, "condition", "name")
+            alternative = field(stmt, "alternative")
+            body = [n for n in named(stmt) if n != condition and n != alternative]
+            if kind == "preproc_else":
+                return process_statements(body, preds, ctx)
+            branch = create_node(condition or stmt, "IF_CONDITION")
+            connect(preds, branch)
+            exits = process_statements(body, [(branch, "CFG_TRUE")], ctx)
+            other = [(branch, "CFG_FALSE")]
+            exits += process_statement(alternative, other, ctx) if alternative else other
+            if not exits:
+                return []
+            merge = create_node(None, "IF_MERGE", "")
+            connect(exits, merge)
+            return [(merge, "CFG")]
 
         if kind == "attributed_statement" and root_node.type == "translation_unit":
             body = [child for child in named(stmt) if child.type != "attribute_declaration"]

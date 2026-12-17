@@ -23,7 +23,9 @@ def build_ast_graph(root_node):
         nodes.append(
             {
                 "id": current_id,
-                "type": node.type,
+                # C/C++ directives have a literal LF terminal. Keep its
+                # original text, position and AST edges with a printable type.
+                "type": "preproc_newline" if node.type == "\n" and root_node.type == "translation_unit" else node.type,
                 "parent_id": parent_id,
                 "start_line": node.start_point[0] + 1,
                 "end_line": node.end_point[0] + 1,

@@ -1,0 +1,1423 @@
+{
+  "seed": 42,
+  "numpy": "2.5.5",
+  "sklearn": "1.9.1",
+  "sha256": {
+    "hybrid_checkpoint": "675d0e85272484707a822008b11f5b85985ae5e8e32e2612d2ffbeb410609254",
+    "gatv2_checkpoint": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea",
+    "manifest": "636d4231ab705eed7d93284401d6c5a9efe8ed90a11e47afece81f79b80f0bdf",
+    "gat": "438e0c7223df179b9fea3f312f876f5ea8e617231b3a84a6ff7d5e9e1de99f09",
+    "hybrid": "a49cc0e4a0d00e40afcc3a3052e21cb90dd92960f27a778e9a9953c856f77ca3",
+    "source": "04968c2bcfdac75e1a7daf07b623028c31820991544b6643a0bfe55bdfaf08af"
+  },
+  "columns": [
+    "gatv2_probability",
+    "hybrid_probability"
+  ],
+  "comparison": ">=",
+  "runs": [
+    {
+      "scope": 1,
+      "inner_projects": [
+        [
+          "imagemagick"
+        ],
+        [
+          "date",
+          "libconfuse",
+          "micro-ecc",
+          "mongo-c-driver-legacy",
+          "nedmalloc",
+          "nghttp2",
+          "ntopng",
+          "ovs",
+          "qcad",
+          "tidy-html5",
+          "tinyexr",
+          "tpm",
+          "wireless"
+        ],
+        [
+          "chakracore",
+          "cimg",
+          "connman",
+          "crawl",
+          "imagemagick6",
+          "iperf",
+          "kernel",
+          "opus",
+          "proxygen",
+          "ruby",
+          "unicorn",
+          "xdelta-devel"
+        ],
+        [
+          "android_kernel_xiaomi_msm8996",
+          "aspell",
+          "cpython",
+          "elog",
+          "fontforge",
+          "freetype2-demos",
+          "icu",
+          "iniparser",
+          "minisphere",
+          "mongoose",
+          "net-snmp",
+          "uzbl",
+          "winscp",
+          "zrtpcpp"
+        ]
+      ],
+      "held_out": [
+        "qemu"
+      ],
+      "policies": [
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8080672025680542,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.6918097138404846,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.562176525592804,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.34953272342681885,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8615382313728333,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.7866228222846985,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.729519784450531,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.5481898188591003,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.27101779041350665,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.13082269650852013,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.058382494776249017,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.02119218199756954,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.3206965996001812,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.20001543044145276,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.13378802777405557,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.04093429317310167,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            2.1530840964015825,
+            4.304260294223774,
+            -5.857617567793401
+          ]
+        }
+      ]
+    },
+    {
+      "scope": 2,
+      "inner_projects": [
+        [
+          "qemu"
+        ],
+        [
+          "android_kernel_xiaomi_msm8996",
+          "chakracore",
+          "cimg",
+          "freetype2-demos",
+          "imagemagick6",
+          "iniparser",
+          "kernel",
+          "libconfuse",
+          "micro-ecc",
+          "nedmalloc",
+          "opus",
+          "ovs",
+          "tinyexr",
+          "tpm",
+          "winscp",
+          "wireless"
+        ],
+        [
+          "date",
+          "minisphere",
+          "mongoose",
+          "net-snmp",
+          "nghttp2",
+          "ruby",
+          "tidy-html5",
+          "unicorn",
+          "uzbl",
+          "xdelta-devel",
+          "zrtpcpp"
+        ],
+        [
+          "aspell",
+          "connman",
+          "cpython",
+          "crawl",
+          "elog",
+          "fontforge",
+          "icu",
+          "iperf",
+          "mongo-c-driver-legacy",
+          "ntopng",
+          "proxygen",
+          "qcad"
+        ]
+      ],
+      "held_out": [
+        "imagemagick"
+      ],
+      "policies": [
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.7690802216529846,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.564578652381897,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.4287116527557373,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.25982561707496643,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8031737804412842,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.6825737357139587,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.5404388308525085,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.3459886312484741,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.18510920346744536,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.07668618287534186,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.033727323745195416,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.013541940320615235,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.24776941080631742,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.12484119926904759,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.06829000251711952,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.030543919599424152,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.5779351908425563,
+            4.996001555642788,
+            -5.54383235301707
+          ]
+        }
+      ]
+    },
+    {
+      "scope": 3,
+      "inner_projects": [
+        [
+          "qemu"
+        ],
+        [
+          "imagemagick"
+        ],
+        [
+          "aspell",
+          "cimg",
+          "date",
+          "freetype2-demos",
+          "mongo-c-driver-legacy",
+          "mongoose",
+          "net-snmp",
+          "nghttp2",
+          "ruby",
+          "tinyexr",
+          "unicorn"
+        ],
+        [
+          "connman",
+          "cpython",
+          "crawl",
+          "elog",
+          "fontforge",
+          "icu",
+          "iperf",
+          "minisphere",
+          "ntopng",
+          "qcad",
+          "xdelta-devel"
+        ]
+      ],
+      "held_out": [
+        "android_kernel_xiaomi_msm8996",
+        "chakracore",
+        "imagemagick6",
+        "iniparser",
+        "kernel",
+        "libconfuse",
+        "micro-ecc",
+        "nedmalloc",
+        "opus",
+        "ovs",
+        "proxygen",
+        "tidy-html5",
+        "tpm",
+        "uzbl",
+        "winscp",
+        "wireless",
+        "zrtpcpp"
+      ],
+      "policies": [
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8056321740150452,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.641534686088562,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.4873683750629425,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.2958398759365082,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8615382313728333,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.7866228222846985,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.729519784450531,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.5501240491867065,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.22938855140636386,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.11787137988939177,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.05646668308944716,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.021310572165148627,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.27987134034552313,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.2080221470188891,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.1651088109768506,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.07068292961131072,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.1690701994572978,
+            4.585461669816121,
+            -5.301327899269123
+          ]
+        }
+      ]
+    },
+    {
+      "scope": 4,
+      "inner_projects": [
+        [
+          "qemu"
+        ],
+        [
+          "imagemagick"
+        ],
+        [
+          "android_kernel_xiaomi_msm8996",
+          "chakracore",
+          "imagemagick6",
+          "iniparser",
+          "kernel",
+          "libconfuse",
+          "micro-ecc",
+          "nedmalloc",
+          "opus",
+          "ovs",
+          "proxygen",
+          "tidy-html5",
+          "tpm",
+          "uzbl",
+          "winscp",
+          "wireless",
+          "zrtpcpp"
+        ],
+        [
+          "connman",
+          "cpython",
+          "crawl",
+          "elog",
+          "fontforge",
+          "icu",
+          "iperf",
+          "minisphere",
+          "ntopng",
+          "qcad",
+          "xdelta-devel"
+        ]
+      ],
+      "held_out": [
+        "aspell",
+        "cimg",
+        "date",
+        "freetype2-demos",
+        "mongo-c-driver-legacy",
+        "mongoose",
+        "net-snmp",
+        "nghttp2",
+        "ruby",
+        "tinyexr",
+        "unicorn"
+      ],
+      "policies": [
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8116759657859802,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.66888028383255,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.5085440874099731,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.308190256357193,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8615382313728333,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.7866228222846985,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.729519784450531,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.5481898188591003,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.27814602096851354,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.1523072579423692,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.06928624389952555,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.02405480276726469,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.33045028693805584,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.2389898323526599,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.18745848626991857,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.07614928554792537,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.979096719155703,
+            4.724177370218284,
+            -5.288992770786273
+          ]
+        }
+      ]
+    },
+    {
+      "scope": 5,
+      "inner_projects": [
+        [
+          "qemu"
+        ],
+        [
+          "imagemagick"
+        ],
+        [
+          "android_kernel_xiaomi_msm8996",
+          "aspell",
+          "chakracore",
+          "freetype2-demos",
+          "imagemagick6",
+          "kernel",
+          "libconfuse",
+          "micro-ecc",
+          "mongo-c-driver-legacy",
+          "nedmalloc",
+          "opus",
+          "ovs",
+          "proxygen",
+          "tpm",
+          "winscp",
+          "wireless",
+          "zrtpcpp"
+        ],
+        [
+          "cimg",
+          "date",
+          "iniparser",
+          "mongoose",
+          "net-snmp",
+          "nghttp2",
+          "ruby",
+          "tidy-html5",
+          "tinyexr",
+          "unicorn",
+          "uzbl"
+        ]
+      ],
+      "held_out": [
+        "connman",
+        "cpython",
+        "crawl",
+        "elog",
+        "fontforge",
+        "icu",
+        "iperf",
+        "minisphere",
+        "ntopng",
+        "qcad",
+        "xdelta-devel"
+      ],
+      "policies": [
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8080672025680542,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.6477982401847839,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.4806005656719208,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.2829881012439728,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.8615382313728333,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.7866228222846985,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.729519784450531,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.5481898188591003,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.29738300507521165,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.14284396638742522,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.06177745198948752,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.021443226319737895,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.35940716268110046,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.2754782722457212,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.215454901096494,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.08499299144794067,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            0.9628416141222579,
+            4.782108992193104,
+            -5.252262888671432
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "final",
+      "inner_projects": [
+        [
+          "qemu"
+        ],
+        [
+          "android_kernel_xiaomi_msm8996",
+          "cimg",
+          "freetype2-demos",
+          "imagemagick",
+          "iniparser",
+          "kernel",
+          "libconfuse",
+          "micro-ecc",
+          "nedmalloc",
+          "opus",
+          "tpm",
+          "winscp",
+          "wireless"
+        ],
+        [
+          "aspell",
+          "crawl",
+          "icu",
+          "imagemagick6",
+          "iperf",
+          "mongo-c-driver-legacy",
+          "mongoose",
+          "nghttp2",
+          "ntopng",
+          "ovs",
+          "qcad",
+          "tinyexr",
+          "zrtpcpp"
+        ],
+        [
+          "chakracore",
+          "connman",
+          "cpython",
+          "date",
+          "elog",
+          "fontforge",
+          "minisphere",
+          "net-snmp",
+          "proxygen",
+          "ruby",
+          "tidy-html5",
+          "unicorn",
+          "uzbl",
+          "xdelta-devel"
+        ]
+      ],
+      "held_out": [],
+      "policies": [
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.804405927658081,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.6477982401847839,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.49356111884117126,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.2958398759365082,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "hybrid",
+          "threshold": 0.851952850818634,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "hybrid",
+          "threshold": 0.7786493301391602,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "hybrid",
+          "threshold": 0.6918097138404846,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "hybrid",
+          "threshold": 0.47706684470176697,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": []
+        },
+        {
+          "rule": "pooled",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.2604187875394925,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.12707384979880498,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.05786623137672348,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "pooled",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.02083049848078567,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 1,
+          "method": "stack",
+          "threshold": 0.32567454237313914,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 5,
+          "method": "stack",
+          "threshold": 0.22540873094908662,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 10,
+          "method": "stack",
+          "threshold": 0.1512120923147294,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        },
+        {
+          "rule": "robust",
+          "cap": 20,
+          "method": "stack",
+          "threshold": 0.05165977182910798,
+          "weight": 0.5,
+          "ratio": 1.0,
+          "coefficients": [
+            1.111459833564386,
+            4.791327040861298,
+            -5.446381944930504
+          ]
+        }
+      ]
+    }
+  ]
+}

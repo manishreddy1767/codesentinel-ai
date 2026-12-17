@@ -326,6 +326,8 @@ def build_dfg(root_node, *, cfg=None):
 
         if node is None:
             return []
+        if is_c_family and node.type == "parenthesized_expression" and node.named_child_count == 1:
+            return target_identifiers(node.named_children[0])
         if is_variable(node) or node.type == "shorthand_property_identifier_pattern":
             return [node]
         if node.type in {
@@ -566,7 +568,7 @@ def build_dfg(root_node, *, cfg=None):
             visit(left)  # x += v reads x first
         if right is not None:
             visit(right)
-        if left is not None:
+        if left is not None and not (is_c_family and compound and not is_binding_target(left)):
             define_target(left)
 
     def visit_call(node):
@@ -593,7 +595,9 @@ def build_dfg(root_node, *, cfg=None):
             # Kotlin / Swift: the callee is the first named child.
             callee = node.named_children[0] if node.named_child_count else None
 
-        if callee is not None and not is_variable(callee) and callee.type != "name":
+        if is_c_family and callee is not None and is_variable(callee) and lookup(text_of(callee)) is not None:
+            use(callee)  # a bound callback or callable object
+        elif callee is not None and not is_variable(callee) and callee.type != "name":
             visit(callee)  # obj.method(...) uses obj; a plain callee name is not a variable
 
         if positional:
@@ -653,6 +657,9 @@ def build_dfg(root_node, *, cfg=None):
             visit_children(node)  # -x, !x: a plain read
             return
         argument = node.child_by_field_name("argument") or node.child_by_field_name("operand")
+        if is_c_family and argument is not None and not is_binding_target(argument):
+            visit(argument)  # (*p)++, a[i]++, obj.field++ read their address operands once
+            return
         for identifier in target_identifiers(argument) or [
             c for c in node.named_children if is_variable(c)
         ]:
@@ -666,6 +673,13 @@ def build_dfg(root_node, *, cfg=None):
 
     def visit(node):
         kind = node.type
+        if is_c_family and kind.startswith("preproc_"):
+            if kind in {"preproc_if", "preproc_ifdef", "preproc_elif", "preproc_elifdef", "preproc_else"}:
+                # Macro names and compile-time conditions are not variable reads.
+                for i, child in enumerate(node.children):
+                    if child.is_named and node.field_name_for_child(i) not in {"name", "condition"}:
+                        visit(child)
+            return
 
         if functions and kind == "conditional_expression":
             visit_choice(node, node.child_by_field_name("condition"),
@@ -734,7 +748,11 @@ def build_dfg(root_node, *, cfg=None):
             for child in node.named_children:
                 if child.type == "identifier":
                     define(child)
-                elif child.type in {"pointer_declarator", "array_declarator"}:
+                elif child.type in {"pointer_declarator", "array_declarator"} or (
+                    is_c_family and child.type == "function_declarator"
+                    and child.child_by_field_name("declarator") is not None
+                    and child.child_by_field_name("declarator").type == "parenthesized_declarator"
+                ):
                     for identifier in target_identifiers(child):
                         define(identifier)
                     size = child.child_by_field_name("size")
