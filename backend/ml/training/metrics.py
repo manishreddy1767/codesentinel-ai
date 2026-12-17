@@ -76,6 +76,10 @@ class BinaryMetrics:
     mcc: float = float("nan")
     positive_rate: float = 0.0
     extra: dict = field(default_factory=dict)
+    f2: float = float("nan")
+    recall_at_fpr_1pct: float = float("nan")
+    recall_at_fpr_5pct: float = float("nan")
+    recall_at_fpr_10pct: float = float("nan")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -90,6 +94,10 @@ class BinaryMetrics:
             f"  precision : {self.precision:.4f}",
             f"  recall    : {self.recall:.4f}",
             f"  f1        : {self.f1:.4f}",
+            f"  f2        : {self.f2:.4f}",
+            f"  recall @ 1% FPR  : {self.recall_at_fpr_1pct:.4f}",
+            f"  recall @ 5% FPR  : {self.recall_at_fpr_5pct:.4f}",
+            f"  recall @ 10% FPR : {self.recall_at_fpr_10pct:.4f}",
             f"  pr_auc    : {self.pr_auc:.4f}   <- headline ranking metric",
             f"  roc_auc   : {self.roc_auc:.4f}   <- optimistic under imbalance",
             f"  brier     : {self.brier:.4f}   <- lower is better",
@@ -134,7 +142,7 @@ def compute_metrics(
     ``probabilities`` are sigmoid outputs in [0, 1]; ``targets`` are 0/1.
     """
 
-    from sklearn.metrics import confusion_matrix
+    from sklearn.metrics import confusion_matrix, roc_curve
 
     probabilities = np.asarray(probabilities, dtype=np.float64).ravel()
     targets = np.asarray(targets, dtype=np.int64).ravel()
@@ -154,9 +162,17 @@ def compute_metrics(
 
     roc_auc, pr_auc, brier, positive_rate = _ranking_scores(probabilities, targets)
 
+    # Use attainable thresholds only. Never split ties or interpolate past a cap.
+    operating_points = {}
+    if tp + fn and tn + fp:
+        fpr, tpr, _ = roc_curve(targets, probabilities, drop_intermediate=False)
+        for pct in (1, 5, 10):
+            operating_points[f"recall_at_fpr_{pct}pct"] = float(tpr[fpr <= pct / 100].max())
+
     return BinaryMetrics(
         threshold=float(threshold),
         **_rates(tn, fp, fn, tp),
+        **operating_points,
         roc_auc=roc_auc,
         pr_auc=pr_auc,
         brier=brier,
@@ -195,6 +211,7 @@ def _rates(tn: int, fp: int, fn: int, tp: int) -> dict:
         "precision": float(precision),
         "recall": float(recall),
         "f1": float(f1),
+        "f2": 5 * tp / (5 * tp + 4 * fn + fp) if tp + fn + fp else 0.0,
         "mcc": float(mcc),
     }
 

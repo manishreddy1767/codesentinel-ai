@@ -11,6 +11,7 @@ from pydantic import (
 NodeId = Annotated[int, Field(strict=True, ge=0)]
 FunctionId = StrictInt | Annotated[StrictStr, Field(pattern=r"\S")]
 Split = Literal["train", "valid", "test"]
+MaskedAnnotation = Literal["noinline", "av_always_inline", "av_unused", "__user", "DLLEXPORT", "DLLCALL"]
 ByteOffset = Annotated[int, Field(strict=True, ge=0)]
 LineNumber = Annotated[int, Field(strict=True, ge=1)]
 
@@ -183,3 +184,4 @@ class GraphRecord(_Record):
     language: str | None = Field(default=None, pattern=r"\S")
     line: LineNumber | None = None
     pruning: PruningReport | None = None
+    masked_annotations: tuple[MaskedAnnotation, ...] = ()

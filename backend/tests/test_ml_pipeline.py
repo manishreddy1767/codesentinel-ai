@@ -1111,6 +1111,16 @@ def test_trainer_mid_epoch_checkpoint_records_batch(
     assert payload["epoch"] == 0
 
 
+def test_accumulation_checkpoints_follow_updates(trainable_chunked_file, tmp_path, monkeypatch):
+    trainer, _ = _make_trainer(
+        trainable_chunked_file, tmp_path, batch_size=2, grad_accum_steps=8, checkpoint_every=1
+    )
+    saved = []
+    monkeypatch.setattr(trainer, "_save_latest", lambda epoch, batch: saved.append(batch))
+    trainer.train_epoch(0)
+    assert saved == list(range(8, trainer.steps_per_epoch, 8)) + [trainer.steps_per_epoch]
+
+
 def test_trainer_aborts_on_non_finite_loss(trainable_chunked_file, tmp_path):
     """NaN loss is one of the few conditions that should stop training."""
 

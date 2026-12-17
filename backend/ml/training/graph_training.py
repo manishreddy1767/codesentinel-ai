@@ -51,6 +51,9 @@ class GraphTrainingDataset:
     def graph_size(self, index):
         return self.sizes[index]
 
+    def sequence_width(self, index):
+        return self.dataset.sequence_width(index)
+
     def class_counts(self):
         positives = sum(self.targets)
         return len(self) - positives, positives
@@ -81,9 +84,12 @@ def build_graph_training(args, encoder_options):
         model = HybridClassifier(HierarchicalGraphCodeBERTClassifier(**encoder_options), gnn, args.dropout)
 
     def load(split):
+        cache = args.embedding_cache
+        if cache is not None and cache.is_dir():
+            cache = cache / f"{split}.sqlite3"
         dataset = LazyPyGDataset.from_config(
             args.graph_dir / split, vocabulary, settings, split=split,
-            cache_path=args.embedding_cache, add_reverse=args.add_reverse,
+            cache_path=cache, add_reverse=args.add_reverse,
         )
         if hybrid:
             path = args.chunked_dir / f"primevul_{split}_chunked.jsonl"

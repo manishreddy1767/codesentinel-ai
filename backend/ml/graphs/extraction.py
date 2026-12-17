@@ -15,6 +15,7 @@ within this input file. No source code is copied into failure records.
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from .coarsening import coarsen_cpg
 from .pruning import GraphLimits, PruningReport, prune_cpg
-from .schema import FunctionGraph, FunctionId, GraphEdge, GraphNode, GraphRecord, SourceSpan, Split
+from .schema import FunctionGraph, FunctionId, GraphEdge, GraphNode, GraphRecord, MaskedAnnotation, SourceSpan, Split
 from .shards import _ShardWriter
 
 # The application uses the backend directory as its import root.
@@ -48,6 +49,43 @@ class ExtractedFunction(BaseModel):
     language: str
     graph: FunctionGraph
     pruning: PruningReport | None = None
+    masked_annotations: tuple[MaskedAnnotation, ...] = ()
+
+
+# Only match known declaration positions. In particular, never strip an
+# arbitrary capitalized identifier, a macro call or a preprocessor directive.
+_ANNOTATIONS = (
+    re.compile(rb"\A\s*static\s+(noinline|av_always_inline)\s+void\s+\w+\s*\("),
+    re.compile(rb"\A\s*(DLLEXPORT)\s+int\s+(DLLCALL)\s+\w+\s*\("),
+    re.compile(rb"(?m)^[ \t]*unsigned[ \t]+int[ \t]+(av_unused)[ \t]+\w+[ \t]*;"),
+    re.compile(rb"\bstruct[ \t]+\w+[ \t]+(__user)[ \t]*\*[ \t]*\w+"),
+)
+
+
+def _mask_annotations(source):
+    edits = sorted(match.span(i) for pattern in _ANNOTATIONS for match in pattern.finditer(source)
+                   for i in range(1, len(match.groups()) + 1))
+    if not edits:
+        return None
+    masked = bytearray(source)
+    for start, end in edits:
+        masked[start:end] = b" " * (end - start)
+    return bytes(masked), edits
+
+
+def _valid_recovery(root, edits):
+    # Whitespace inside strings, comments, directives or expressions is not
+    # a declaration annotation. Reject the entire retry in those cases.
+    top = [n for n in root.named_children if n.type != "comment"]
+    if len(top) != 1 or top[0].type != "function_definition":
+        return False
+    for start, end in edits:
+        if end <= top[0].start_byte:  # leading DLLEXPORT
+            continue
+        owner = root.descendant_for_byte_range(start, end)
+        if owner is None or owner.type not in {"function_definition", "parameter_declaration", "declaration"}:
+            return False
+    return True
 
 
 def _syntax_error(root) -> str:
@@ -96,7 +134,7 @@ def _to_graph(cpg, label):
 def extract_function(
     code: str, language: str | None, label: int, *, coarsen: bool = False, limits: GraphLimits | None = None
 ) -> ExtractedFunction | ExtractionFailure:
-    """Parse the original bytes without repairs. Auto mode prefers C for ambiguous syntax."""
+    """Try all original grammars before a byte-preserving annotation retry."""
     if language is not None and not isinstance(language, str):
         return ExtractionFailure(reason="unsupported_language")
     language = normalize_language(language)
@@ -114,14 +152,25 @@ def extract_function(
         return ExtractionFailure(reason="invalid_encoding", language=language)
 
     failures = []
-    for grammar in grammars:
+    # Enqueue retries only for grammars with syntax errors. Never repair a
+    # failed graph validation or a clean parse with multiple definitions.
+    attempts = [(grammar, source, ()) for grammar in grammars]
+    for grammar, candidate, edits in attempts:
         try:
-            root = get_parser(grammar, code).parse(source).root_node
+            root = get_parser(grammar, code).parse(candidate).root_node
         except Exception as exc:
             failures.append(f"{grammar}: {type(exc).__name__}")
             continue
         if root.has_error:
-            failures.append(f"{grammar}: {_syntax_error(root)}")
+            prefix = "annotation retry " if edits else ""
+            failures.append(f"{prefix}{grammar}: {_syntax_error(root)}")
+            if not edits:
+                retry = _mask_annotations(source)
+                if retry:
+                    attempts.append((grammar, *retry))
+            continue
+        if edits and not _valid_recovery(root, edits):
+            failures.append(f"annotation retry {grammar}: unsafe declaration context")
             continue
         if not _single_function(root):
             failures.append(f"{grammar}: expected one complete function")
@@ -131,12 +180,18 @@ def extract_function(
             if not any(node["type"] == "FUNCTION_ENTRY" for node in cpg["nodes"]):
                 return ExtractionFailure(reason="missing_cfg_entry", language=grammar)
             graph = _to_graph(cpg, label)
+            if edits and (any(n.span and n.span.end_byte > len(source) for n in graph.nodes)
+                          or not any(n.type == "FUNCTION_EXIT" for n in graph.nodes)):
+                return ExtractionFailure(reason="invalid_graph", language=grammar,
+                                         detail="invalid recovered spans or missing CFG exit")
             if coarsen:
                 graph = coarsen_cpg(graph)
             report = None
             if limits is not None:
                 graph, report = prune_cpg(graph, limits)
-            return ExtractedFunction(language=grammar, graph=graph, pruning=report)
+            annotations = tuple(source[a:b].decode("ascii") for a, b in edits)
+            return ExtractedFunction(language=grammar, graph=graph, pruning=report,
+                                     masked_annotations=annotations)
         except ValidationError as exc:
             error = exc.errors(include_input=False, include_context=False)[0]
             return ExtractionFailure(reason="invalid_graph", language=grammar, detail=error["msg"])
@@ -173,7 +228,8 @@ def _extract_row(row, identity, language, split, coarsen, limits):
     result = extract_function(row.get("func"), selected, row.get("target"), coarsen=coarsen, limits=limits)
     if split is None or isinstance(result, ExtractionFailure):
         return result
-    return GraphRecord(**identity, language=result.language, graph=result.graph, pruning=result.pruning)
+    return GraphRecord(**identity, language=result.language, graph=result.graph, pruning=result.pruning,
+                       masked_annotations=result.masked_annotations)
 
 
 def _decode_row(line):

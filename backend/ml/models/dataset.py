@@ -132,7 +132,7 @@ class ChunkedFunctionDataset(Dataset):
 
         negatives, positives = self.class_counts()
 
-        if positives == 0:
+        if not positives or not negatives:
             return 1.0
 
         weight = negatives / positives

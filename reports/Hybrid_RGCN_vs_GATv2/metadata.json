@@ -1,0 +1,9 @@
+{
+  "manifest_sha256": "636d4231ab705eed7d93284401d6c5a9efe8ed90a11e47afece81f79b80f0bdf",
+  "hybrid_best_epoch": 1,
+  "gatv2_best_epoch": 2,
+  "hybrid_checkpoint_sha256": "675d0e85272484707a822008b11f5b85985ae5e8e32e2612d2ffbeb410609254",
+  "gatv2_checkpoint_sha256": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea",
+  "rule": "For each model and cap, score >= threshold. Maximize empirical recall then minimize false positives. Keep ties together.",
+  "unit": "Distinct validation functions labeled vulnerable, not deduplicated CVEs."
+}

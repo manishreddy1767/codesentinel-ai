@@ -28,6 +28,7 @@ class GraphBudgetBatchSampler(Sampler[list[int]]):
         self, dataset, *, max_nodes: int = 4096, max_edges: int = 16384,
         max_graphs: int | None = None, shuffle: bool = False, seed: int = 42,
         oversized: Literal["error", "singleton"] = "error",
+        bucket_size: int | None = None,
     ):
         if type(max_nodes) is not int or max_nodes < 1:
             raise ValueError("max_nodes must be a positive integer")
@@ -40,6 +41,9 @@ class GraphBudgetBatchSampler(Sampler[list[int]]):
         if max_graphs is not None and (type(max_graphs) is not int or max_graphs < 1):
             raise ValueError("max_graphs must be a positive integer")
         self.max_graphs = max_graphs
+        if bucket_size is not None and (type(bucket_size) is not int or bucket_size < 1):
+            raise ValueError("bucket_size must be a positive integer")
+        self.bucket_size = bucket_size
         self.dataset = dataset
         self.max_nodes = max_nodes
         self.max_edges = max_edges
@@ -68,9 +72,15 @@ class GraphBudgetBatchSampler(Sampler[list[int]]):
 
     def __iter__(self) -> Iterator[list[int]]:
         order = range(len(self.dataset))
-        if self.shuffle:
+        if self.shuffle or self.bucket_size:
             order = list(order)
+        if self.shuffle:
             Random(self.seed + self.epoch).shuffle(order)
+        if self.bucket_size:
+            # Stable local sorting preserves the seeded update groups for hybrid batches.
+            for start in range(0, len(order), self.bucket_size):
+                stop = start + self.bucket_size
+                order[start:stop] = sorted(order[start:stop], key=self.dataset.sequence_width)
 
         batch = []
         nodes = edges = 0

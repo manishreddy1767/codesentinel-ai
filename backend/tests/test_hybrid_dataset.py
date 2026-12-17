@@ -59,6 +59,19 @@ def test_missing_graph_is_explicit_and_skip_preserves_order(tmp_path):
         HybridDataset(data, [], missing_graph="skip")
 
 
+def test_bucket_width_follows_join_and_preserves_windows(tmp_path):
+    from backend.ml.training.graph_training import GraphTrainingDataset
+
+    rows = [row(i, 0, 4) for i in range(6)]
+    for r, width in zip(rows, [0, 3, 2, 0, 1, 0]):
+        r["chunks"][0]["node_ids"] = [4] * width
+    pairs = HybridDataset(inputs(tmp_path, rows), [graph(i, 0) for i in range(5, 0, -1)],
+                          missing_graph="skip")
+    sampler = GraphBudgetBatchSampler(GraphTrainingDataset(pairs), max_graphs=2, bucket_size=4)
+    assert list(sampler) == [[2, 3], [1, 0], [4]]
+    assert list(sampler) == list(sampler)
+
+
 @pytest.mark.parametrize("rows,graphs,reason", [
     ([row(7, 0, 4)], [graph(7, 1)], "label mismatch"),
     ([row(7, 0, 4)], [graph(7, 0, "valid")], "split mismatch"),

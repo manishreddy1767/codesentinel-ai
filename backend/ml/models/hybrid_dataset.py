@@ -128,6 +128,9 @@ class HybridDataset(Dataset):
     def graph_size(self, index):
         return self._pairs[index][3]
 
+    def sequence_width(self, index):
+        return self.inputs.sequence_width(self._pairs[index][0])
+
     def __getitem__(self, index):
         input_index, graph_index, expected, _ = self._pairs[index]
         item = self.inputs[input_index]

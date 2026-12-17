@@ -10,7 +10,9 @@ Responsibilities:
   * bounded, observable GPU memory
 """
 
+import csv
 import math
+import os
 import time
 from pathlib import Path
 
@@ -21,8 +23,28 @@ from torch.utils.data import DataLoader
 from backend.ml import config
 from backend.ml.models.collate import batch_to_device, forward_batch
 from backend.ml.training import checkpoint as ckpt
+from backend.ml.training.gradient_diagnostics import summarize_gradients
 from backend.ml.training.metrics import compute_metrics, find_best_threshold
 from backend.ml.utils.gpu import memory_report, reset_peak_memory
+
+
+class _PrefetchedBatches:
+    """Overlap one deterministic CPU batch with CUDA execution, preserving order."""
+    def __init__(self, loader):
+        self.loader = loader
+
+    def __len__(self):
+        return len(self.loader)
+
+    def __iter__(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        batches = iter(self.loader)
+        with ThreadPoolExecutor(max_workers=1) as worker:
+            future = worker.submit(next, batches, None)
+            while (batch := future.result()) is not None:
+                future = worker.submit(next, batches, None)
+                yield batch
 
 
 class Trainer:
@@ -62,6 +84,8 @@ class Trainer:
         loss: str = "bce",
         focal_gamma: float = 2.0,
         graph_budget: tuple[int, int] | None = None,
+        amp_dtype: str = "fp16",
+        bucket_lengths: bool = False,
     ):
         self.model = model.to(device)
         self.device = device
@@ -89,7 +113,7 @@ class Trainer:
         self.seed = seed
         self.high_loss_threshold = high_loss_threshold
 
-        if monitor not in ("pr_auc", "f1", "mcc", "roc_auc"):
+        if monitor not in ("pr_auc", "f1", "mcc", "roc_auc", "recall_at_fpr_5pct"):
             raise ValueError(f"Unknown early-stopping monitor: {monitor}")
 
         self.monitor = monitor
@@ -125,7 +149,15 @@ class Trainer:
         # AMP only makes sense on CUDA; on CPU it is disabled outright so the
         # same code path runs unchanged on a laptop.
         self.use_amp = bool(use_amp and device.type == "cuda")
-        self.scaler = torch.amp.GradScaler("cuda", enabled=self.use_amp)
+        if amp_dtype not in ("fp16", "bf16"):
+            raise ValueError("expected fp16 or bf16")
+        self.amp_dtype = torch.bfloat16 if amp_dtype == "bf16" else torch.float16
+        if self.use_amp and amp_dtype == "bf16" and not torch.cuda.is_bf16_supported(including_emulation=False):
+            raise RuntimeError("BF16 requires native CUDA support")
+        self.scaler = torch.amp.GradScaler("cuda", enabled=self.use_amp and amp_dtype == "fp16")
+        if bucket_lengths and graph_budget is None:
+            raise ValueError("length bucketing requires hybrid graph batches")
+        self.bucket_lengths = bucket_lengths
 
         # --- imbalance handling -------------------------------------------
         if pos_weight is None:
@@ -153,6 +185,8 @@ class Trainer:
             counts = [math.ceil(len(train_dataset) / batch_size)] * max(epochs, 1)
         else:
             self.graph_plan = (graph_budget, batch_size, seed, self.grad_accum_steps, len(train_dataset))
+            if bucket_lengths:
+                self.graph_plan += ("bucket_lengths",)
             self.train_sampler = self._graph_sampler(train_dataset, batch_size, shuffle=True)
             # Shuffle changes packing, so scheduler length must cover each epoch separately.
             counts = []
@@ -172,15 +206,22 @@ class Trainer:
         self.start_batch = 0
         self.global_step = 0
         self.best_score = -1.0
+        self.best_validation_ap = -1.0
         self.best_epoch = -1
         self.best_threshold = config.DEFAULT_THRESHOLD
         self.epochs_without_improvement = 0
         self.history = []
+        self._partial_epoch = {}
+        self.last_eval_bce = {}
+        self.save_valid_predictions = os.environ.get("CODESENTINEL_SAVE_VALID_PREDICTIONS") == "1"
 
         # OOM resilience counters, surfaced in the epoch summary so a run that
         # quietly dropped batches cannot be mistaken for a clean one.
         self.oom_retries = 0
         self.skipped_batches = 0
+        self.amp_skips = 0
+        self.max_unclipped_norm = 0.0
+        self.clipped_updates = 0
 
     @property
     def best_f1(self) -> float:
@@ -274,15 +315,20 @@ class Trainer:
         from backend.ml.graphs.batching import GraphBudgetBatchSampler
 
         nodes, edges = self.graph_budget
+        window = batch_size * self.grad_accum_steps if shuffle else 128
         return GraphBudgetBatchSampler(dataset, max_nodes=nodes, max_edges=edges,
+                                       bucket_size=window if self.bucket_lengths else None,
                                        max_graphs=batch_size, shuffle=shuffle, seed=self.seed)
 
     def _graph_loader(self, dataset, batches, epoch=0):
-        return DataLoader(
+        loader = DataLoader(
             dataset, batch_sampler=batches, collate_fn=self.collate_fn,
             num_workers=self.num_workers, pin_memory=self.pin_memory,
             generator=torch.Generator().manual_seed(self.seed + epoch),
         )
+        if not self.num_workers and os.getenv("CODESENTINEL_PREFETCH_ONE") == "1":
+            return _PrefetchedBatches(loader)
+        return loader
 
     def _train_loader(self, epoch: int, skip_batches: int = 0):
         self.train_sampler.set_epoch(epoch)
@@ -351,7 +397,11 @@ class Trainer:
         self.start_epoch = payload.get("epoch", 0)
         self.start_batch = payload.get("batch_in_epoch", 0)
         self.global_step = payload.get("global_step", 0)
+        self.amp_skips = payload.get("extra", {}).get("amp_skips", 0)
         self.monitor, self.best_score = ckpt.monitored_score(payload, default=-1.0)
+        self.best_validation_ap = payload.get("extra", {}).get("best_validation_ap", -1.0)
+        self.history = payload.get("extra", {}).get("history", [])
+        self._partial_epoch = payload.get("extra", {}).get("partial_epoch", {})
         self.best_threshold = payload.get("best_threshold", config.DEFAULT_THRESHOLD)
         self.epochs_without_improvement = payload.get(
             "epochs_without_improvement", 0
@@ -392,6 +442,10 @@ class Trainer:
             # resumed run can still report which epoch the incumbent came from.
             extra={
                 "graph_plan": self.graph_plan,
+                "amp_skips": self.amp_skips,
+                "best_validation_ap": self.best_validation_ap,
+                "history": self.history,
+                "partial_epoch": self._partial_epoch if batch_in_epoch else {},
                 "monitor": self.monitor,
                 "best_score": self.best_score,
                 "best_epoch": self.best_epoch,
@@ -473,7 +527,7 @@ class Trainer:
                 if micro_batch is not None:
                     self.model.chunk_micro_batch = micro_batch
 
-                with torch.amp.autocast("cuda", enabled=self.use_amp):
+                with torch.amp.autocast("cuda", enabled=self.use_amp, dtype=self.amp_dtype):
                     logits = forward_batch(self.model, batch, batch_size)
 
                     # The contract the whole pipeline depends on.
@@ -496,7 +550,7 @@ class Trainer:
                 return logits, per_sample_loss, loss
 
             except torch.cuda.OutOfMemoryError:
-                self.optimizer.zero_grad(set_to_none=True)
+                # Forward retries must preserve gradients from earlier microbatches.
                 torch.cuda.empty_cache()
                 continue
             finally:
@@ -512,20 +566,87 @@ class Trainer:
 
         return None
 
+    def _finish_window(self, nominal: int, actual: int) -> bool:
+        if nominal != actual:
+            # Correct before unscale so GradScaler also checks the correction.
+            for parameter in self.model.parameters():
+                if parameter.grad is not None:
+                    parameter.grad.mul_(nominal / actual)
+        return self._optimizer_step()
+
+    def _optimizer_step(self) -> bool:
+        """Advance the schedule only when GradScaler actually ran AdamW."""
+        self.scaler.unscale_(self.optimizer)
+        params = [p for p in self.model.parameters() if p.grad is not None]
+        if not params:
+            raise RuntimeError("No gradients for optimizer update")
+        norm = torch.nn.utils.get_total_norm([p.grad for p in params])
+        value = norm.item()
+        self._step_norm = value
+        if math.isfinite(value):
+            self.max_unclipped_norm = max(self.max_unclipped_norm, value)
+            self.clipped_updates += int(value > self.max_grad_norm)
+            torch.nn.utils.clip_grads_with_norm_(params, self.max_grad_norm, norm)
+        else:
+            # GradScaler detects invalid elements at unscale, but cannot detect
+            # overflow in the norm reduction over otherwise finite gradients.
+            if not self.scaler.is_enabled() or all(torch.isfinite(p.grad).all() for p in params):
+                self.optimizer.zero_grad(set_to_none=True)
+                raise RuntimeError(f"Non-finite gradient norm ({value}) before optimizer step")
+            # Let GradScaler skip and back off without clipping infs into NaNs.
+        before = self.scaler.get_scale()
+        self._step_scale = before
+        self.scaler.step(self.optimizer)
+        self.scaler.update()
+        self.optimizer.zero_grad(set_to_none=True)
+        after = self.scaler.get_scale()
+        # AdamW returns None on success too. Scale growth is a successful step.
+        if after < before:
+            self.amp_skips += 1
+            print(f"  [amp] skipped update, grad norm {value:g}, scale {before:g} -> {after:g}", flush=True)
+            return False
+        self.scheduler.step()
+        self.global_step += 1
+        return True
+
     def train_epoch(self, epoch: int, skip_batches: int = 0) -> dict:
         self.model.train()
         reset_peak_memory()
 
         loader = self._train_loader(epoch, skip_batches)
 
-        running_loss = 0.0
-        seen_batches = 0
+        previous = self._partial_epoch if skip_batches else {}
+        running_loss = previous.get("loss_sum", 0.0)
+        seen_batches = previous.get("batches", 0)
+        seen_functions = previous.get("functions", 0)
+        windows = previous.get("windows", [])
+        pending = 0
+        contributions = []
+        nominal = self.batch_size * self.grad_accum_steps
+        initial_step = previous.get("initial_step", self.global_step)
+        initial_skips = previous.get("initial_skips", self.amp_skips)
+        self.max_unclipped_norm = previous.get("max_norm", 0.0)
+        self.clipped_updates = previous.get("clipped", 0)
         started = time.time()
+
+        def finish_window():
+            updated = self._finish_window(nominal, pending)
+            if updated:
+                # Undo the backward loss scale and nominal batch divisor. The hook
+                # runs before short-window correction, even on the last batch.
+                positives, neg, pos = torch.stack(contributions).sum(dim=0).tolist()
+                factor = nominal / self._step_scale
+                windows.append((self._step_norm, pending - int(positives), int(positives),
+                                neg * factor, pos * factor))
+            contributions.clear()
+            return updated
 
         self.optimizer.zero_grad(set_to_none=True)
 
         for offset, batch in enumerate(loader):
             batch_index = skip_batches + offset
+            boundary = ((batch_index + 1) % self.grad_accum_steps == 0
+                        or offset + 1 == len(loader))
 
             batch = self._to_device(batch)
             targets = batch["targets"]
@@ -540,6 +661,9 @@ class Trainer:
 
             if outcome is None:
                 self.skipped_batches += 1
+                if boundary and pending:
+                    finish_window()
+                    pending = 0
                 continue
 
             logits, per_sample_loss, loss = outcome
@@ -562,37 +686,30 @@ class Trainer:
                     batch["num_chunks"],
                 )
 
-            self.scaler.scale(loss / self.grad_accum_steps).backward()
+            # Keep the usual AMP magnitude on full batches. Correct for short
+            # windows and variable graph packing once the actual count is known.
+            def observe(grad, labels=targets):
+                # Observe the actual weighted BCE or focal derivative without
+                # another backward pass or retaining an autograd graph.
+                magnitude = grad.detach().float().abs()
+                contributions.append(torch.stack((labels.sum(), (magnitude * (1 - labels)).sum(),
+                                                  (magnitude * labels).sum())))
 
-            # Keyed to the absolute position in the epoch, not the position in
-            # this (possibly resumed) loader. With `offset`, resuming at batch
-            # 37 with grad_accum=4 put the step boundaries on a different
-            # phase than the original run, so a resumed epoch took a different
-            # number of optimizer steps than an uninterrupted one.
-            is_step_boundary = (batch_index + 1) % self.grad_accum_steps == 0
-            is_last_batch = offset + 1 == len(loader)
-
-            if is_step_boundary or is_last_batch:
-                # Unscale before clipping so max_grad_norm means what it says.
-                self.scaler.unscale_(self.optimizer)
-                torch.nn.utils.clip_grad_norm_(
-                    self.model.parameters(), self.max_grad_norm
-                )
-
-                self.scaler.step(self.optimizer)
-                self.scaler.update()
-                self.scheduler.step()
-                self.optimizer.zero_grad(set_to_none=True)
-
-                self.global_step += 1
+            with logits.register_hook(observe):
+                self.scaler.scale(loss * (batch_size / nominal)).backward()
+            pending += batch_size
+            updated = boundary and finish_window()
+            if boundary:
+                pending = 0
 
             # Accumulate the float, not the tensor: keeping the tensor would
             # retain its autograd graph and leak memory across the epoch.
-            running_loss += loss_value
+            running_loss += loss_value * batch_size
+            seen_functions += batch_size
             seen_batches += 1
 
             if self.log_every and batch_index % self.log_every == 0:
-                average = running_loss / max(1, seen_batches)
+                average = running_loss / seen_functions
                 learning_rate = self.scheduler.get_last_lr()[0]
                 print(
                     f"  epoch {epoch + 1} | batch {batch_index}/{self.steps_per_epoch}"
@@ -607,24 +724,36 @@ class Trainer:
 
             if (
                 self.checkpoint_every
-                and batch_index > 0
-                and (batch_index % self.checkpoint_every == 0 if self.graph_budget is None
-                     else (is_step_boundary or is_last_batch) and self.global_step % self.checkpoint_every == 0)
+                and updated
+                and self.global_step % self.checkpoint_every == 0
             ):
+                self._partial_epoch = {
+                    "windows": windows, "initial_step": initial_step, "initial_skips": initial_skips,
+                    "loss_sum": running_loss, "batches": seen_batches, "functions": seen_functions,
+                    "seconds": previous.get("seconds", 0.0) + time.time() - started,
+                    "max_norm": self.max_unclipped_norm, "clipped": self.clipped_updates,
+                }
                 self._save_latest(epoch, batch_index + 1)
                 print(
                     f"  checkpoint saved at epoch {epoch + 1} batch {batch_index}",
                     flush=True,
                 )
 
-        elapsed = time.time() - started
+        elapsed = previous.get("seconds", 0.0) + time.time() - started
+        self._partial_epoch = {}
 
         return {
-            "loss": running_loss / max(1, seen_batches),
+            "loss": running_loss / max(1, seen_functions),
             "batches": seen_batches,
             "seconds": elapsed,
             "oom_retries": self.oom_retries,
             "skipped_batches": self.skipped_batches,
+            "optimizer_updates": self.global_step - initial_step,
+            "amp_skips": self.amp_skips - initial_skips,
+            "loss_scale": self.scaler.get_scale(),
+            "max_unclipped_norm": self.max_unclipped_norm,
+            "clipped_updates": self.clipped_updates,
+            "gradient_diagnostics": summarize_gradients(windows, self.max_grad_norm),
         }
 
     @torch.no_grad()
@@ -641,29 +770,78 @@ class Trainer:
 
         all_probabilities = []
         all_targets = []
+        export = self.save_valid_predictions and name == "valid" and dataset is self.valid_dataset
+        if export:
+            self._validation_rows = {}
+        bce_sums = torch.zeros(2, dtype=torch.float64, device=self.device)
 
         for batch in loader:
             batch = self._to_device(batch)
             batch_size = batch["targets"].size(0)
 
-            with torch.amp.autocast("cuda", enabled=self.use_amp):
+            with torch.amp.autocast("cuda", enabled=self.use_amp, dtype=self.amp_dtype):
                 logits = forward_batch(self.model, batch, batch_size)
 
             # float() before sigmoid so fp16 autocast cannot saturate the
             # probabilities used for AUC and threshold search.
             probabilities = torch.sigmoid(logits.float())
+            if export:
+                if batch["split"] != "valid":
+                    raise ValueError("Unexpected split in validation export")
+                for key, label, value, prob in zip(batch["function_ids"], batch["targets"].tolist(),
+                                                   logits.float().tolist(), probabilities.tolist(), strict=True):
+                    if key in self._validation_rows or not math.isfinite(value):
+                        raise ValueError("Duplicate validation ID or invalid logit")
+                    self._validation_rows[key] = (int(label), value, prob)
+            labels = batch["targets"].float()
+            terms = torch.nn.functional.binary_cross_entropy_with_logits(
+                logits.float(), labels, reduction="none"
+            )
+            bce_sums[0] += terms.sum(dtype=torch.float64)
+            bce_sums[1] += (terms * labels).sum(dtype=torch.float64)
 
             all_probabilities.append(probabilities.detach().cpu().numpy())
             all_targets.append(batch["targets"].detach().cpu().numpy())
 
         probabilities = np.concatenate(all_probabilities)
         targets = np.concatenate(all_targets).astype(np.int64)
+        total, positive = bce_sums.tolist()
+        if not math.isfinite(total):
+            raise RuntimeError("Non-finite evaluation BCE")
+        self.last_eval_bce = {
+            "bce": total / len(targets),
+            "weighted_bce": (total + (self.pos_weight_value - 1) * positive) / len(targets),
+        }
 
         return probabilities, targets
+
+    def _write_validation_predictions(self, epoch):
+        dataset = self.valid_dataset
+        if len(self._validation_rows) != len(dataset):
+            raise ValueError("Incomplete validation export")
+        path = self.checkpoint_dir / f"validation_epoch_{epoch:02d}.csv"
+        tmp = path.with_suffix(".csv.tmp")
+        with tmp.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["function_id", "split", "label", "logit", "probability"])
+            for key, target in zip(dataset.ids, dataset.targets, strict=True):
+                label, value, prob = self._validation_rows[key]
+                if label != target:
+                    raise ValueError("Validation label mismatch")
+                writer.writerow([key, "valid", label, value, prob])
+        tmp.replace(path)
+        self._validation_rows.clear()
 
     # ------------------------------------------------------------------
     # Orchestration
     # ------------------------------------------------------------------
+
+    def _improved(self, score, ap):
+        if self.monitor == "recall_at_fpr_5pct":
+            if not math.isfinite(ap):
+                raise RuntimeError("Non-finite validation PR-AUC")
+            return (score, ap) > (self.best_score, self.best_validation_ap)
+        return score > self.best_score + self.min_delta
 
     def fit(self) -> dict:
         print("\n" + "=" * 70)
@@ -679,7 +857,7 @@ class Trainer:
         print(f"  pos_weight          : {self.pos_weight_value:.4f}")
         print(f"  valid functions     : {len(self.valid_dataset)}")
         print(f"  device              : {self.device}")
-        print(f"  mixed precision     : {self.use_amp}")
+        print(f"  mixed precision     : {self.amp_dtype if self.use_amp else 'off'}")
         print(f"  loss                : {self.loss_name}"
               + (f" (gamma={self.focal_gamma})" if self.loss_name == "focal" else ""))
         print(f"  lr schedule         : {self.scheduler_name}")
@@ -687,6 +865,8 @@ class Trainer:
         print("  " + memory_report())
 
         for epoch in range(self.start_epoch, self.epochs):
+            if self.epochs_without_improvement >= self.patience > 0:
+                break
             skip = self.start_batch if epoch == self.start_epoch else 0
 
             print("\n" + "-" * 70)
@@ -694,6 +874,10 @@ class Trainer:
             print("-" * 70)
 
             stats = self.train_epoch(epoch, skip_batches=skip)
+            norms = stats["gradient_diagnostics"]["pre_clip_norm"]
+            if norms["updates"]:
+                print(f"  pre-clip norm p50={norms['p50']:.3f} p95={norms['p95']:.3f} "
+                      f"p99={norms['p99']:.3f} clipped={norms['clip_fraction']:.1%}")
 
             print(
                 f"\n  train loss: {stats['loss']:.4f}"
@@ -703,6 +887,11 @@ class Trainer:
 
             # ---- validation ------------------------------------------------
             probabilities, targets = self.evaluate(self.valid_dataset, "valid")
+            if self.save_valid_predictions:
+                self._write_validation_predictions(epoch + 1)
+            print(f"  validation BCE {self.last_eval_bce['bce']:.6f}, "
+                  f"weighted BCE {self.last_eval_bce['weighted_bce']:.6f}")
+            validation_bce = {f"valid_{k}": v for k, v in self.last_eval_bce.items()}
 
             default_metrics = compute_metrics(
                 probabilities, targets, config.DEFAULT_THRESHOLD
@@ -743,7 +932,19 @@ class Trainer:
                 {
                     "epoch": epoch + 1,
                     "train_loss": stats["loss"],
+                    **validation_bce,
+                    "gradient_diagnostics": stats["gradient_diagnostics"],
                     "train_seconds": stats["seconds"],
+                    "global_step": self.global_step,
+                    "peak_cuda_mib": torch.cuda.max_memory_allocated(self.device) / 2**20 if self.device.type == "cuda" else 0,
+                    "reserved_cuda_mib": torch.cuda.max_memory_reserved(self.device) / 2**20 if self.device.type == "cuda" else 0,
+                    "oom_retries_total": stats["oom_retries"],
+                    "skipped_batches_total": stats["skipped_batches"],
+                    "optimizer_updates": stats["optimizer_updates"],
+                    "amp_skips": stats["amp_skips"],
+                    "loss_scale": stats["loss_scale"],
+                    "max_unclipped_norm": stats["max_unclipped_norm"],
+                    "clipped_updates": stats["clipped_updates"],
                     "monitor": self.monitor,
                     "monitor_score": float(score),
                     "valid_f1_at_0.5": default_metrics.f1,
@@ -752,6 +953,10 @@ class Trainer:
                     "valid_roc_auc": tuned_metrics.roc_auc,
                     "valid_precision": tuned_metrics.precision,
                     "valid_recall": tuned_metrics.recall,
+                    "valid_f2": tuned_metrics.f2,
+                    "valid_recall_at_fpr_1pct": tuned_metrics.recall_at_fpr_1pct,
+                    "valid_recall_at_fpr_5pct": tuned_metrics.recall_at_fpr_5pct,
+                    "valid_recall_at_fpr_10pct": tuned_metrics.recall_at_fpr_10pct,
                     "valid_brier": tuned_metrics.brier,
                     "tuned_threshold": tuned_threshold,
                 }
@@ -760,10 +965,11 @@ class Trainer:
             # ---- best model selection / early stopping ---------------------
             # min_delta: an epoch has to beat the incumbent by a real margin,
             # otherwise float noise keeps resetting the patience counter.
-            improved = score > self.best_score + self.min_delta
+            improved = self._improved(score, tuned_metrics.pr_auc)
 
             if improved:
                 self.best_score = float(score)
+                self.best_validation_ap = float(tuned_metrics.pr_auc)
                 self.best_threshold = tuned_threshold
                 self.best_epoch = epoch + 1
                 self.epochs_without_improvement = 0
@@ -775,11 +981,12 @@ class Trainer:
                     global_step=self.global_step,
                     best_f1=self.best_score,
                     best_threshold=self.best_threshold,
-                    metrics=tuned_metrics.to_dict(),
+                    metrics={**tuned_metrics.to_dict(), **validation_bce},
                     extra={
                         "pos_weight": self.pos_weight_value,
                         "monitor": self.monitor,
                         "best_score": self.best_score,
+                        "best_validation_ap": self.best_validation_ap,
                         "best_epoch": self.best_epoch,
                         "threshold_objective": self.threshold_objective,
                     },
@@ -799,7 +1006,11 @@ class Trainer:
             # batch_in_epoch=0 marks the epoch as finished, so a resume from
             # here starts cleanly at the next epoch.
             self._save_latest(epoch + 1, 0)
+            self._write_history({"history": self.history})
             self.start_batch = 0
+            if os.getenv("CODESENTINEL_PAUSE_AFTER_EPOCH") == str(epoch + 1):
+                print(f"Requested pause after epoch {epoch + 1}. Recovery checkpoint saved.")
+                break
 
             if self.epochs_without_improvement >= self.patience:
                 print(
@@ -862,6 +1073,7 @@ class Trainer:
             "monitor": self.monitor,
             "min_delta": self.min_delta,
             "patience": self.patience,
+            "best_validation_ap": self.best_validation_ap,
             "threshold_objective": self.threshold_objective,
             "best_score": self.best_score,
             "best_epoch": self.best_epoch,
@@ -872,7 +1084,9 @@ class Trainer:
         }
 
         try:
-            path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp.replace(path)
         except OSError as error:
             # Losing the history file must never destroy a finished training run.
             print(f"  WARNING: could not write {path}: {error}")

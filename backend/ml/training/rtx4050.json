@@ -1,0 +1,53 @@
+{
+  "common": {
+    "seed": 42,
+    "epochs": 8,
+    "monitor": "pr_auc",
+    "patience": 2,
+    "loss": "bce",
+    "scheduler": "linear",
+    "warmup-ratio": 0.06,
+    "weight-decay": 0.01,
+    "dropout": 0.2,
+    "num-workers": 0,
+    "chunk-micro-batch": 1,
+    "checkpoint-every": 500,
+    "local-files-only": true
+  },
+  "environment": {
+    "CODESENTINEL_AMP": "1",
+    "CODESENTINEL_GRAD_CKPT": "1",
+    "CODESENTINEL_MAX_GRAD_NORM": "1",
+    "CODESENTINEL_MAX_POS_WEIGHT": "50",
+    "CODESENTINEL_MIN_DELTA": "0.0001",
+    "CODESENTINEL_THRESHOLD_OBJECTIVE": "f1",
+    "CODESENTINEL_MAX_LENGTH": "512",
+    "CODESENTINEL_CHUNK_OVERLAP": "128",
+    "CODESENTINEL_MAX_CHUNKS": "8",
+    "CODESENTINEL_CHUNK_POOLING": "cls",
+    "CODESENTINEL_FUNCTION_POOLING": "mean",
+    "CODESENTINEL_GNN_FEATURE_MODE": "combined",
+    "CODESENTINEL_GNN_INPUT_DIM": "773",
+    "CODESENTINEL_GNN_HIDDEN_DIM": "128",
+    "CODESENTINEL_GNN_NUM_LAYERS": "2",
+    "CODESENTINEL_GNN_NUM_RELATIONS": "34",
+    "CODESENTINEL_GNN_POOLING": "mean",
+    "CODESENTINEL_GNN_DROPOUT": "0.2",
+    "CUBLAS_WORKSPACE_CONFIG": ":4096:8",
+    "HF_HUB_OFFLINE": "1",
+    "TOKENIZERS_PARALLELISM": "false"
+  },
+  "graph": {
+    "add-reverse": true,
+    "max-nodes": 4096,
+    "max-edges": 16384
+  },
+  "profiles": {
+    "codebert": {"architecture": "codebert", "batch-size": 2, "eval-batch-size": 4, "grad-accum": 8, "lr": 0.00002},
+    "graphcodebert": {"architecture": "graphcodebert", "batch-size": 2, "eval-batch-size": 4, "grad-accum": 8, "lr": 0.00002},
+    "gatv2": {"architecture": "gatv2", "batch-size": 16, "eval-batch-size": 16, "grad-accum": 2, "lr": 0.00003, "amp-dtype": "bf16"},
+    "rgcn": {"architecture": "rgcn", "batch-size": 8, "eval-batch-size": 8, "grad-accum": 2, "lr": 0.001},
+    "hybrid-gatv2": {"architecture": "hybrid", "hybrid-gnn": "gatv2", "batch-size": 1, "eval-batch-size": 2, "grad-accum": 16, "lr": 0.00002},
+    "hybrid-rgcn": {"architecture": "hybrid", "hybrid-gnn": "rgcn", "batch-size": 4, "eval-batch-size": 4, "grad-accum": 8, "lr": 0.000005, "amp-dtype": "bf16", "chunk-micro-batch": 4, "bucket-lengths": true}
+  }
+}

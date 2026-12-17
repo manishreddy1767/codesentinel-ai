@@ -35,6 +35,60 @@ def test_auto_grammar_fallback_and_empty_function():
     assert result.language == "cpp"
 
 
+@pytest.mark.parametrize("signature,annotations", [
+    ("static av_always_inline void f(int x)", ("av_always_inline",)),
+    ("static noinline void f(int x)", ("noinline",)),
+    ("DLLEXPORT int DLLCALL f(int x)", ("DLLEXPORT", "DLLCALL")),
+    ("int f(struct data __user *x)", ("__user",)),
+])
+def test_annotation_retry_preserves_byte_offsets(signature, annotations):
+    code = signature + " { /* π */ (void)x; }"
+    result = extract_function(code, "c", 1)
+    assert isinstance(result, ExtractedFunction)
+    assert result.masked_annotations == annotations
+    assert any(n.span and n.span.start_byte == code.encode().rindex(b"x")
+               and n.span.end_byte == n.span.start_byte + 1 for n in result.graph.nodes)
+    assert extract_function(code, "c", 1) == result
+
+
+@pytest.mark.parametrize("body", [
+    "return x;", "int v = ; }", "return x; } void other() {}", "return x; } int other;",
+    "list_entry(p, struct key, link); }",
+    'puts("struct a __user *p"); }', "/* struct a __user *p */ }",
+])
+def test_retry_never_exports_unsafe_input(body):
+    result = extract_function("static noinline void f(int x) { " + body, "c", 0)
+    assert isinstance(result, ExtractionFailure)
+    assert result.reason == "parse_failure"
+
+
+def test_retry_rejects_dangling_edges(monkeypatch):
+    from backend.ml.graphs import extraction
+
+    original = extraction.build_cpg
+
+    def broken(root):
+        cpg = original(root)
+        cpg["edges"][0]["target"] = 999999
+        return cpg
+
+    monkeypatch.setattr(extraction, "build_cpg", broken)
+    result = extract_function("static noinline void f(int x) { (void)x; }", "auto", 0)
+    assert isinstance(result, ExtractionFailure) and result.reason == "invalid_graph"
+
+
+def test_recovery_provenance_and_original_first(tmp_path):
+    code = "int f(){\n unsigned int av_unused x;\n return 0; }"
+    source = tmp_path / "input.jsonl"
+    source.write_text(json.dumps(dict(idx=1, target=0, func=code)))
+    out = tmp_path / "train"
+    assert extract_jsonl(source, out, split="train", coarsen=True) == {"extracted": 1, "failed": 0}
+    record = GraphRecord.model_validate_json((out / "graphs.jsonl").read_bytes())
+    assert record.masked_annotations == ("av_unused",)
+    clean = extract_function('int f(){puts("struct a __user *p"); return 0;}', "c", 0)
+    assert isinstance(clean, ExtractedFunction) and not clean.masked_annotations
+
+
 @pytest.mark.parametrize("language", ["c", "cpp"])
 @pytest.mark.parametrize("code", [
     "", "  ", "int f(int x);", "int f(int x) { return x;", "int f( {",

@@ -1,0 +1,71 @@
+{
+  "split": "valid",
+  "epoch": 2,
+  "checkpoint": "artifacts\\checkpoints\\rtx4050\\gatv2\\seed42\\bf16\\best_codebert.pt",
+  "checkpoint_sha256": {
+    "best_codebert.pt": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea",
+    "latest_checkpoint.pt": "182a1b41a532e8d33d7ca00b2d52cde387b1e6652968f1a2ba8d936ec7e5482a"
+  },
+  "manifest_sha256": "636d4231ab705eed7d93284401d6c5a9efe8ed90a11e47afece81f79b80f0bdf",
+  "precision": "CUDA BF16 autocast, FP32 sigmoid",
+  "decision": "score >= threshold. Maximize recall under cap, then minimize FP. No interpolation.",
+  "rows": 14876,
+  "positives": 445,
+  "pr_auc": 0.1951139254599758,
+  "original_pr_auc": 0.1951139254599758,
+  "operating_points": [
+    {
+      "cap_pct": 1,
+      "probability_threshold": 0.7759445905685425,
+      "logit_threshold": 1.2421875,
+      "tn": 14292,
+      "fp": 139,
+      "fn": 387,
+      "tp": 58,
+      "recall": 0.1303370786516854,
+      "fpr": 0.009632042131522417,
+      "precision": 0.29441624365482233,
+      "f2": 0.14668689934243803
+    },
+    {
+      "cap_pct": 5,
+      "probability_threshold": 0.4315841495990753,
+      "logit_threshold": -0.275390625,
+      "tn": 13717,
+      "fp": 714,
+      "fn": 244,
+      "tp": 201,
+      "recall": 0.451685393258427,
+      "fpr": 0.049476820733143925,
+      "precision": 0.21967213114754097,
+      "f2": 0.37291280148423006
+    },
+    {
+      "cap_pct": 10,
+      "probability_threshold": 0.29746994376182556,
+      "logit_threshold": -0.859375,
+      "tn": 12988,
+      "fp": 1443,
+      "fn": 175,
+      "tp": 270,
+      "recall": 0.6067415730337079,
+      "fpr": 0.09999307047328668,
+      "precision": 0.15761821366024517,
+      "f2": 0.3864872602347552
+    },
+    {
+      "cap_pct": 20,
+      "probability_threshold": 0.18359363079071045,
+      "logit_threshold": -1.4921875,
+      "tn": 11620,
+      "fp": 2811,
+      "fn": 107,
+      "tp": 338,
+      "recall": 0.7595505617977528,
+      "fpr": 0.19478899591157925,
+      "precision": 0.10733566211495713,
+      "f2": 0.3428687360519375
+    }
+  ],
+  "logits_sha256": "438e0c7223df179b9fea3f312f876f5ea8e617231b3a84a6ff7d5e9e1de99f09"
+}

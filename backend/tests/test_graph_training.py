@@ -46,7 +46,8 @@ def build(tmp_path, monkeypatch):
         monkeypatch.setattr(sys, "argv", [
             "train", "--architecture", architecture, "--graph-dir", str(tmp_path),
             "--chunked-dir", str(tmp_path), "--checkpoint-dir", str(tmp_path / "checkpoints"),
-            "--structural-only", "--add-reverse", "--max-nodes", "4", "--batch-size", "3",
+            *([] if "--embedding-cache" in flags else ["--structural-only"]),
+            "--add-reverse", "--max-nodes", "4", "--batch-size", "3",
             "--eval-batch-size", "3", "--grad-accum", "1", "--num-workers", "0",
             "--epochs", "1", "--no-grad-checkpointing", "--log-every", "1", *flags,
         ])
@@ -54,6 +55,42 @@ def build(tmp_path, monkeypatch):
             patch.setattr(Trainer, "fit", lambda self: self)
             return train.main()
     return make
+
+
+def test_hybrid_export_preserves_identity_after_reordering(build, monkeypatch):
+    import csv
+
+    monkeypatch.setenv("CODESENTINEL_SAVE_VALID_PREDICTIONS", "1")
+    trainer = build("hybrid", "--cpu", "--hybrid-gnn", "rgcn", "--bucket-lengths")
+    data = trainer.valid_dataset
+    monkeypatch.setattr(trainer, "_eval_loader", lambda d: trainer._graph_loader(d, [[2, 1], [0]]))
+    probs, labels = trainer.evaluate(data)
+    trainer._write_validation_predictions(1)
+    with (trainer.checkpoint_dir / "validation_epoch_01.csv").open() as src:
+        rows = list(csv.DictReader(src))
+    assert [r["function_id"] for r in rows] == list(data.ids)
+    assert [int(r["label"]) for r in rows] == labels[::-1].tolist()
+    assert [float(r["probability"]) for r in rows] == probs[::-1].tolist()
+    assert trainer.global_step == 0
+
+
+@pytest.mark.parametrize("arch", ["gatv2", "hybrid"])
+def test_bf16_validation_only(build, arch):
+    flags = ["--hybrid-gnn", "rgcn", "--bucket-lengths"] if arch == "hybrid" else []
+    native = torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)
+    if not native:
+        flags.append("--cpu")
+    trainer = build(arch, "--amp-dtype", "bf16", *flags)
+    assert trainer.amp_dtype == torch.bfloat16 and trainer.use_amp == native
+    assert not trainer.scaler.is_enabled()
+    observed = []
+    trainer.model.register_forward_pre_hook(
+        lambda *_: observed.append(torch.get_autocast_dtype("cuda") if torch.is_autocast_enabled("cuda") else None)
+    )
+    scores, labels = trainer.evaluate(trainer.valid_dataset)
+    assert len(scores) == len(labels) == 3
+    assert observed and set(observed) == {torch.bfloat16 if native else None}
+    assert trainer.global_step == 0
 
 
 @pytest.mark.parametrize("arch,backbone", [
@@ -69,6 +106,16 @@ def test_graph_fit_resume_and_rebuild(build, arch, backbone):
     resumed = build(arch, *flags, "--resume")
     assert resumed.start_epoch == 1 and resumed.global_step == 2
     assert resumed.best_score == result["best_pr_auc"]
+    history = json.loads((trainer.checkpoint_dir / "training_history.json").read_bytes())["history"]
+    assert resumed.history == history == result["history"]
+    row = history[0]
+    assert 0 < row["valid_bce"] < row["valid_weighted_bce"]
+    diagnostics = row["gradient_diagnostics"]
+    assert diagnostics["pre_clip_norm"]["updates"] == row["optimizer_updates"] == 2
+    assert diagnostics["pre_clip_norm"]["clipped"] == row["clipped_updates"]
+    assert diagnostics["by_class"]["positive"]["examples"] == 1
+    assert diagnostics["by_class"]["negative"]["examples"] == 2
+    assert diagnostics["by_positive_count"]["1"]["updates"] == 1
     assert resumed.optimizer.state and resumed.scheduler.state_dict() == trainer.scheduler.state_dict()
     model, _ = load_model_from_checkpoint(trainer.best_path, trainer.device, local_files_only=True)
     assert model.arch_config() == trainer.model.arch_config()
@@ -99,6 +146,15 @@ def test_prediction_round_trip(build, tmp_path, monkeypatch, arch, backbone):
     with pytest.raises(ValueError, match="architecture"):
         load_checkpoint(path, model=build(arch, "--cpu", "--hybrid-gnn", backbone).model)
     assert path.read_bytes() == original
+
+
+def test_split_cache_directory(build, tmp_path):
+    trainer = build("gatv2", "--cpu", "--embedding-cache", str(tmp_path), "--no-amp")
+    assert trainer.train_dataset.dataset.cache_path == tmp_path / "train.sqlite3"
+    assert trainer.valid_dataset.dataset.cache_path == tmp_path / "valid.sqlite3"
+    shared = tmp_path / "shared.sqlite3"
+    trainer = build("rgcn", "--cpu", "--embedding-cache", str(shared))
+    assert trainer.train_dataset.dataset.cache_path == trainer.valid_dataset.dataset.cache_path == shared
 
 
 def test_graph_resume_skips_packed_batches(build):

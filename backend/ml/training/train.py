@@ -100,6 +100,9 @@ class _Subset:
     def graph_size(self, index):
         return self.dataset.graph_size(self.indices[index])
 
+    def sequence_width(self, index):
+        return self.dataset.sequence_width(self.indices[index])
+
     def class_counts(self):
         positives = sum(self.targets)
         return len(self.targets) - positives, positives
@@ -107,7 +110,7 @@ class _Subset:
     def pos_weight(self, cap: float | None = None):
         negatives, positives = self.class_counts()
 
-        if positives == 0:
+        if not positives or not negatives:
             return 1.0
 
         return min(negatives / positives, cap or config.MAX_POS_WEIGHT)
@@ -154,7 +157,7 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--architecture", "--model-type", choices=("codebert", "graphcodebert", "gatv2", "rgcn", "hybrid"))
     parser.add_argument("--graph-dir", type=Path, help="Graph root containing train/ and valid/ shards")
     parser.add_argument("--vocabulary", type=Path, help="Defaults to GRAPH_DIR/node_types.json")
-    parser.add_argument("--embedding-cache", type=Path, help="Required for combined graph features")
+    parser.add_argument("--embedding-cache", type=Path, help="SQLite cache or directory with train.sqlite3 and valid.sqlite3")
     parser.add_argument("--structural-only", action="store_true")
     parser.add_argument("--add-reverse", action="store_true")
     parser.add_argument("--max-nodes", type=int, default=4096)
@@ -199,6 +202,8 @@ def build_argparser() -> argparse.ArgumentParser:
 
     parser.add_argument("--resume", action="store_true", help="Resume from latest_checkpoint.pt")
     parser.add_argument("--no-amp", action="store_true")
+    parser.add_argument("--amp-dtype", choices=("fp16", "bf16"), default="fp16")
+    parser.add_argument("--bucket-lengths", action="store_true", help="Group hybrid inputs by padded width")
     parser.add_argument("--no-grad-checkpointing", action="store_true")
     parser.add_argument("--cpu", action="store_true", help="Force CPU")
     parser.add_argument(
@@ -229,6 +234,8 @@ def parse_training_args(argv=None):
             "graphcodebert" if (args.model or config.MODEL_NAME) == "microsoft/graphcodebert-base" else "codebert"
         )
     graph = args.architecture in ("graphcodebert", "hybrid")
+    if args.bucket_lengths and args.architecture != "hybrid":
+        parser.error("--bucket-lengths requires --architecture hybrid")
     args.model = args.model or ("microsoft/graphcodebert-base" if graph else config.MODEL_NAME)
     args.chunked_dir = args.chunked_dir or (config.CHUNKED_DIR / "graphcodebert" if graph else config.CHUNKED_DIR)
     args.checkpoint_dir = args.checkpoint_dir or (
@@ -338,6 +345,8 @@ def main() -> None:
         warmup_ratio=args.warmup_ratio,
         grad_accum_steps=args.grad_accum,
         use_amp=(config.USE_AMP and not args.no_amp),
+        amp_dtype=args.amp_dtype,
+        bucket_lengths=args.bucket_lengths,
         num_workers=args.num_workers,
         checkpoint_dir=args.checkpoint_dir,
         checkpoint_every=args.checkpoint_every,

@@ -78,7 +78,7 @@ class GraphCodeBERTDataset(Dataset):
     @cached_property
     def _metadata(self):
         """Scan labels only when requested, without building any graphs or masks."""
-        targets, counts = [], []
+        targets, counts, widths = [], [], []
         with self.path.open("rb") as stream:
             for line in stream:
                 if not line.strip():
@@ -91,11 +91,22 @@ class GraphCodeBERTDataset(Dataset):
                     if not row["chunks"] or not isinstance(row["chunks"][0], dict):
                         raise ValueError("expected GraphCodeBERT chunks with DFG mappings")
                     counts.append(min(len(row["chunks"]), self.max_chunks))
+                    widths.append(max(
+                        len(c["input_ids"]) + len(c.get("node_ids", []))
+                        for c in row["chunks"][:self.max_chunks]
+                    ))
                 elif "func" in row and "dfg" in row and self.tokenizer is not None:
                     counts.append(None)
+                    widths.append(None)
                 else:
                     raise ValueError("expected graph chunks or func and dfg with a tokenizer")
-        return targets, counts
+        return targets, counts, widths
+
+    def sequence_width(self, index):
+        width = self._metadata[2][index]
+        if width is None:
+            raise ValueError("length bucketing requires precomputed chunks")
+        return width
 
     @property
     def targets(self):
@@ -111,7 +122,7 @@ class GraphCodeBERTDataset(Dataset):
 
     def pos_weight(self, cap=None):
         negatives, positives = self.class_counts()
-        if not positives:
+        if not positives or not negatives:
             return 1.0
         return min(negatives / positives, config.MAX_POS_WEIGHT if cap is None else cap)
 
