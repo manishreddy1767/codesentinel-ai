@@ -1,6 +1,8 @@
 """Generate a local aggregate-only validation explorer."""
+import csv
+import json
 from pathlib import Path
-import csv,json
+
 root=Path(__file__).resolve().parent
 groups=list(csv.DictReader((root/'groups.csv').open(encoding='utf8')))
 for row in groups:

@@ -1,8 +1,11 @@
 """Audit bounded pilot logs without importing training launchers."""
-import csv,hashlib,json
+import csv
+import hashlib
+import json
 from pathlib import Path
+
 import numpy as np
-from sklearn.metrics import average_precision_score,roc_curve
+from sklearn.metrics import average_precision_score, roc_curve
 
 root=Path('artifacts/pilots/optimization42')
 out=Path(__file__).resolve().parent

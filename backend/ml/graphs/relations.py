@@ -5,7 +5,6 @@ from typing import NamedTuple
 
 from .schema import EdgeType, FunctionGraph
 
-
 # Published IDs are part of the model input format. Append new pairs without
 # renumbering either direction when extending the edge schema.
 _PAIRS = {

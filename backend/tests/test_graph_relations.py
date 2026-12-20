@@ -3,7 +3,12 @@
 import pytest
 
 from backend.ml.graphs import (
-    RELATION_IDS, REVERSE_RELATION_IDS, EdgeType, EncodedEdge, FunctionGraph, encode_edges,
+    RELATION_IDS,
+    REVERSE_RELATION_IDS,
+    EdgeType,
+    EncodedEdge,
+    FunctionGraph,
+    encode_edges,
 )
 
 

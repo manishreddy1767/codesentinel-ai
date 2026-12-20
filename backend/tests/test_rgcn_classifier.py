@@ -6,7 +6,7 @@ from torch.nn import functional as F
 from torch_geometric.data import Batch, Data
 
 from backend.ml.embeddings.node_embeddings import NodeEmbeddings
-from backend.ml.graphs import EdgeType, GraphRecord, NodeTypeVocabulary, RELATION_IDS, REVERSE_RELATION_IDS
+from backend.ml.graphs import RELATION_IDS, REVERSE_RELATION_IDS, EdgeType, GraphRecord, NodeTypeVocabulary
 from backend.ml.graphs.extraction import extract_function
 from backend.ml.graphs.pyg import to_pyg_data
 from backend.ml.models.gnn_config import GNNConfig

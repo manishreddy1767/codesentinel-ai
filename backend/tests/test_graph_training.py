@@ -11,9 +11,9 @@ from transformers import AutoModel, AutoTokenizer, RobertaConfig, RobertaModel
 from backend.ml import config
 from backend.ml.evaluation.evaluator import load_model_from_checkpoint
 from backend.ml.graphs import GraphRecord, NodeTypeVocabulary, write_graph_shards
+from backend.ml.models.collate import forward_batch
 from backend.ml.training import train
 from backend.ml.training.checkpoint import load_checkpoint, save_checkpoint
-from backend.ml.models.collate import forward_batch
 from backend.ml.training.trainer import Trainer
 
 

@@ -1,8 +1,10 @@
-import csv,json
+import csv
+import json
 from pathlib import Path
+
 import numpy as np
 from scipy.stats import spearmanr
-from sklearn.metrics import average_precision_score,roc_curve
+from sklearn.metrics import average_precision_score, roc_curve
 
 out=Path(__file__).resolve().parent
 rows=list(csv.DictReader((out/'functions.csv').open()))

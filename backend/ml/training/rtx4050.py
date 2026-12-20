@@ -7,9 +7,9 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 CONFIG = json.loads(Path(__file__).with_suffix(".json").read_bytes())

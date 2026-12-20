@@ -77,6 +77,7 @@ def build_graph_training(args, encoder_options):
     model, collate = gnn, collate_graphs
     if hybrid:
         from transformers import AutoTokenizer
+
         from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
 
         tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=args.local_files_only)

@@ -4,8 +4,15 @@ from enum import IntEnum, StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import (
-    AliasChoices, BaseModel, ConfigDict, Field, StrictInt, StrictStr, computed_field,
-    field_validator, model_validator,
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    computed_field,
+    field_validator,
+    model_validator,
 )
 
 NodeId = Annotated[int, Field(strict=True, ge=0)]

@@ -12,6 +12,7 @@ from pathlib import Path
 from torch_geometric.data import Dataset
 
 from backend.ml.models.gnn_config import GNNConfig
+
 from .features import NodeFeatures
 from .pyg import FunctionData, to_pyg_data
 from .schema import FunctionId, GraphRecord, Split

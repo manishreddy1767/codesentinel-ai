@@ -1,0 +1,96 @@
+{
+  "all_bytes": 27885503675,
+  "format_version": 2,
+  "free_bytes": 204098183168,
+  "gatv2": {
+    "checkpoint": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea",
+    "manifest": "8e02e7c872ecfaf585cbf98b98b055f95a7b0502a255c305b27f28c8642be809",
+    "peak_mib": 78.208984375,
+    "plan": {
+      "count": 993,
+      "sha256": "45532aee1f57bb31c1874ecf225f718f449e06731c9b2ab4596a7bd06506d093"
+    },
+    "predictions": "039ce91de42137c885abe228235370286ed29f6da93573866573fd12b97748ef",
+    "seconds": 153.66839120000077
+  },
+  "hybrid-rgcn": {
+    "checkpoint": "675d0e85272484707a822008b11f5b85985ae5e8e32e2612d2ffbeb410609254",
+    "manifest": "8e02e7c872ecfaf585cbf98b98b055f95a7b0502a255c305b27f28c8642be809",
+    "peak_mib": 623.78076171875,
+    "plan": {
+      "count": 3892,
+      "sha256": "55885824968de520d2f9879c0aec74da8a0f1c8cf7c29c6d9d403240c36e261a"
+    },
+    "predictions": "b384dea5c9f23e7884e8d37a933d874a5c415a9a35f94089f3051ae8c92b8fdd",
+    "seconds": 651.3859081999981
+  },
+  "storage_bytes": {
+    "cpg": 2655238320,
+    "features": 25176925642,
+    "manifests": 53339713
+  },
+  "totals": {
+    "bytes": 23849070592,
+    "generated": 29259,
+    "generated_embedding_bytes": 6976544008,
+    "generated_token_bytes": 350449588,
+    "guided_truncated": 3756,
+    "matched": 12872299,
+    "nodes": 14228848,
+    "reused": 144313,
+    "reused_embedding_bytes": 15059083956,
+    "reused_token_bytes": 685462423
+  },
+  "train": {
+    "batch_hashes": {
+      "gatv2": {
+        "count": 9876,
+        "sha256": "b785d797452386ead2730372bfebef024846e158e28b848fefb1ca21fd16fff1"
+      },
+      "hybrid-rgcn": {
+        "count": 39502,
+        "sha256": "a725780b262b0ffd41887bfcaa956a08a052af13549482733165d9a3d1daf39c"
+      }
+    },
+    "cache_sha256": "a9ee8eb50a7ba4dafcc8cae6a7609b9ab14700a8199815ca2ed90e7e2b91d2a6",
+    "changed": 19632,
+    "failed": 22844,
+    "failed_negative": 21795,
+    "failed_positive": 1049,
+    "included": 158005,
+    "negative": 153490,
+    "old_manifest": "c544292634835a4b9c565723b677483bd57a36199646df82d80092d91e86ce7d",
+    "positive": 4515,
+    "projects": 630,
+    "recovered": 6952,
+    "same": 131421,
+    "sha256": "2d9ee052f190d91e615e5f5c6e7ac2ea40f1d8c982b0d41668776287a12b21cf",
+    "source_sha256": "e611da66441610099b4643465c22230afdfdb7f2a598633f0d53d6aa0ca8508a"
+  },
+  "valid": {
+    "batch_hashes": {
+      "gatv2": {
+        "count": 993,
+        "sha256": "45532aee1f57bb31c1874ecf225f718f449e06731c9b2ab4596a7bd06506d093"
+      },
+      "hybrid-rgcn": {
+        "count": 3892,
+        "sha256": "55885824968de520d2f9879c0aec74da8a0f1c8cf7c29c6d9d403240c36e261a"
+      }
+    },
+    "cache_sha256": "17da9fd8b5e0ec24f73ae8149fb627d5a21b4235f802f101b3611aa0cf20a43c",
+    "changed": 1984,
+    "failed": 6814,
+    "failed_negative": 6571,
+    "failed_positive": 243,
+    "included": 15567,
+    "negative": 15093,
+    "old_manifest": "636d4231ab705eed7d93284401d6c5a9efe8ed90a11e47afece81f79b80f0bdf",
+    "positive": 474,
+    "projects": 41,
+    "recovered": 691,
+    "same": 12892,
+    "sha256": "8e02e7c872ecfaf585cbf98b98b055f95a7b0502a255c305b27f28c8642be809",
+    "source_sha256": "04968c2bcfdac75e1a7daf07b623028c31820991544b6643a0bfe55bdfaf08af"
+  }
+}

@@ -1,0 +1,56 @@
+warning: in the working copy of 'backend/ml/embeddings/cpg_alignment.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/embeddings/embedding_cache.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/embeddings/node_embeddings.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/graphs/__init__.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/graphs/coarsening.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/graphs/pyg_dataset.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/graphs/relations.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/graphs/schema.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/models/hybrid_dataset.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/preprocessing/comparison_manifests.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/training/graph_training.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/ml/training/rtx4050.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_comparison_manifests.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_cpg_recovery_flow.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_graph_features.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_graph_relations.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_graph_training.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_optimizer_updates.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_rgcn_classifier.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/audit.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/cohorts.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/diagnostics.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/explorer.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/pilot_runner.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/pruning_probe.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/optimization42/verify_pilots.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'reports/validation_calibration/analyze.py', LF will be replaced by CRLF the next time Git touches it
+ backend/ml/embeddings/cpg_alignment.py           |  1 [32m+[m
+ backend/ml/embeddings/embedding_cache.py         |  1 [32m+[m
+ backend/ml/embeddings/node_embeddings.py         |  1 [32m+[m
+ backend/ml/evaluation/evaluator.py               |  2 [32m+[m[31m-[m
+ backend/ml/graphs/__init__.py                    | 15 [32m+++++++++++++[m[31m--[m
+ backend/ml/graphs/coarsening.py                  |  1 [31m-[m
+ backend/ml/graphs/pyg_dataset.py                 |  1 [32m+[m
+ backend/ml/graphs/relations.py                   |  1 [31m-[m
+ backend/ml/graphs/schema.py                      | 11 [32m+++++++++[m[31m--[m
+ backend/ml/models/hybrid_dataset.py              |  1 [32m+[m
+ backend/ml/preprocessing/comparison_manifests.py |  2 [32m+[m[31m-[m
+ backend/ml/training/graph_training.py            |  1 [32m+[m
+ backend/ml/training/rtx4050.py                   |  2 [32m+[m[31m-[m
+ backend/tests/test_comparison_manifests.py       |  4 [32m+++[m[31m-[m
+ backend/tests/test_cpg_recovery_flow.py          |  2 [32m+[m[31m-[m
+ backend/tests/test_graph_features.py             |  6 [32m+++++[m[31m-[m
+ backend/tests/test_graph_relations.py            |  7 [32m++++++[m[31m-[m
+ backend/tests/test_graph_training.py             |  2 [32m+[m[31m-[m
+ backend/tests/test_optimizer_updates.py          | 12 [32m+++++++[m[31m-----[m
+ backend/tests/test_rgcn_classifier.py            |  2 [32m+[m[31m-[m
+ reports/optimization42/audit.py                  | 18 [32m+++++++++++++[m[31m-----[m
+ reports/optimization42/cohorts.py                |  7 [32m++++++[m[31m-[m
+ reports/optimization42/diagnostics.py            |  6 [32m++++[m[31m--[m
+ reports/optimization42/explorer.py               |  4 [32m+++[m[31m-[m
+ reports/optimization42/pilot_runner.py           |  9 [32m++++++[m[31m---[m
+ reports/optimization42/pruning_probe.py          |  8 [32m++++++[m[31m--[m
+ reports/optimization42/verify_pilots.py          |  7 [32m+++++[m[31m--[m
+ reports/validation_calibration/analyze.py        | 10 [32m++++++[m[31m----[m
+ 28 files changed, 104 insertions(+), 40 deletions(-)

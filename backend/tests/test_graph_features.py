@@ -3,7 +3,11 @@
 import pytest
 
 from backend.ml.graphs import (
-    FunctionGraph, GraphRecord, NodeFeatures, NodeTypeVocabulary, structural_features,
+    FunctionGraph,
+    GraphRecord,
+    NodeFeatures,
+    NodeTypeVocabulary,
+    structural_features,
 )
 
 

@@ -1,17 +1,25 @@
 """Read only archived train and validation inputs. Run from the project root."""
-import csv, hashlib, json, os, re, sqlite3, sys
+import csv
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import sys
 from collections import Counter
 from pathlib import Path
 
 OUT=Path(__file__).resolve().parent
 sys.path.insert(0,str(Path.cwd()))
 os.environ.update(HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false")
-from backend.ml.graphs.schema import GraphRecord
-from backend.ml.graphs.extraction import get_parser
-from backend.ml.embeddings.embedding_cache import _decode, _graph_hash, _checksum
-from backend.ml.embeddings.cpg_alignment import align_cpg_to_bpe
 import torch
 from transformers import AutoTokenizer
+
+from backend.ml.embeddings.cpg_alignment import align_cpg_to_bpe
+from backend.ml.embeddings.embedding_cache import _checksum, _decode, _graph_hash
+from backend.ml.graphs.extraction import get_parser
+from backend.ml.graphs.schema import GraphRecord
+
 torch.set_num_threads(1)
 torch.set_num_interop_threads(1)
 

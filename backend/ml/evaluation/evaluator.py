@@ -121,8 +121,8 @@ def _build_classifier(saved, chunk_micro_batch, local_files_only):
             saved["dropout"],
         )
     if architecture in {"GATv2Classifier", "RGCNClassifier"}:
-        from backend.ml.models.gnn_config import GNNConfig
         from backend.ml.models.gatv2_classifier import GATv2Classifier
+        from backend.ml.models.gnn_config import GNNConfig
         from backend.ml.models.rgcn_classifier import RGCNClassifier
 
         settings = GNNConfig(**{key: saved[key] for key in GNNConfig.model_fields})

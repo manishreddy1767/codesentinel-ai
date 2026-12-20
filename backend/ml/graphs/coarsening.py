@@ -4,7 +4,6 @@ from collections import defaultdict
 
 from .schema import EdgeType, FunctionGraph, GraphEdge, GraphNode, NodeType
 
-
 # Keep scope boundaries, declarations and control structures even when the
 # CFG omits them (e.g. unreachable statements and formal parameters).
 _BOUNDARIES = {

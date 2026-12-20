@@ -231,17 +231,19 @@ def test_norm_overflow_is_not_a_scaler_skip(tmp_path):
 ])
 def test_cuda_architecture_clipping_and_overflow(tmp_path, arch):
     from types import SimpleNamespace
+
     from torch_geometric.data import Batch, Data
     from transformers import RobertaConfig, RobertaModel
+
+    from backend.ml.embeddings.graphcodebert import DFGAlignment
     from backend.ml.models.codebert_classifier import HierarchicalCodeBERTClassifier
+    from backend.ml.models.collate import make_collate_fn
+    from backend.ml.models.gatv2_classifier import GATv2Classifier
+    from backend.ml.models.gnn_config import GNNConfig
     from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
     from backend.ml.models.graphcodebert_dataset import collate_graphcodebert
-    from backend.ml.models.collate import make_collate_fn
-    from backend.ml.models.gnn_config import GNNConfig
-    from backend.ml.models.gatv2_classifier import GATv2Classifier
-    from backend.ml.models.rgcn_classifier import RGCNClassifier
     from backend.ml.models.hybrid_classifier import HybridClassifier
-    from backend.ml.embeddings.graphcodebert import DFGAlignment
+    from backend.ml.models.rgcn_classifier import RGCNClassifier
 
     torch.manual_seed(42)
     rows = [dict(chunks=[[0, 5, 2]], target=label) for label in (0, 1)]

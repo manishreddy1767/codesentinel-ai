@@ -4,7 +4,9 @@ import pytest
 
 from backend.ml.graphs.extraction import extract_shards
 from backend.ml.preprocessing.comparison_manifests import (
-    build, development_manifest, final_evaluation_manifest,
+    build,
+    development_manifest,
+    final_evaluation_manifest,
 )
 
 

@@ -7,15 +7,17 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 from unittest.mock import patch
-from backend.ml.training.rtx4050 import profile, arguments
+
+from backend.ml.training.rtx4050 import arguments, profile
 
 opts, env = profile("hybrid-rgcn")
 os.environ.update(env)
 import torch
+
 from backend.ml.training import train
 from backend.ml.training.metrics import compute_metrics
 
@@ -24,8 +26,9 @@ pilot = root.parent / "stability42"
 data = pilot / "data"
 ratio = 1992/56
 sqrt = math.sqrt(ratio)
-from backend.ml.training.losses import build_criterion
 import random
+
+from backend.ml.training.losses import build_criterion
 
 grid = [(name, 1e-5, 1. if name=='balanced' else ratio, 10, 32)
         for name in ('weighted','focal','balanced','hard')]

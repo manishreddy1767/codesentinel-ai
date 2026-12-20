@@ -1,8 +1,8 @@
 """Source-preserving recovery and C-family flow regressions."""
 import pytest
 
-from backend.ml.graphs.extraction import ExtractionFailure, extract_function, get_parser
 from app.services.dfg_service import build_dfg
+from backend.ml.graphs.extraction import ExtractionFailure, extract_function, get_parser
 
 
 @pytest.mark.parametrize("signature,annotation", [

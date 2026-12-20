@@ -5,8 +5,19 @@ from .features import NodeFeatures, structural_features
 from .pruning import prune_cpg
 from .relations import RELATION_IDS, REVERSE_RELATION_IDS, EncodedEdge, encode_edges
 from .schema import (
-    EdgeType, FunctionGraph, FunctionId, FunctionLabel, GraphEdge, GraphLimits,
-    GraphNode, GraphRecord, NodeId, NodeType, PruningReport, SourceSpan, Split,
+    EdgeType,
+    FunctionGraph,
+    FunctionId,
+    FunctionLabel,
+    GraphEdge,
+    GraphLimits,
+    GraphNode,
+    GraphRecord,
+    NodeId,
+    NodeType,
+    PruningReport,
+    SourceSpan,
+    Split,
 )
 from .shards import ShardedGraphDataset, write_graph_shards
 from .vocabulary import NodeTypeVocabulary

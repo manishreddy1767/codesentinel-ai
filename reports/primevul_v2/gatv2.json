@@ -1,0 +1,11 @@
+{
+  "checkpoint": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea",
+  "manifest": "8e02e7c872ecfaf585cbf98b98b055f95a7b0502a255c305b27f28c8642be809",
+  "peak_mib": 78.208984375,
+  "plan": {
+    "count": 993,
+    "sha256": "45532aee1f57bb31c1874ecf225f718f449e06731c9b2ab4596a7bd06506d093"
+  },
+  "predictions": "039ce91de42137c885abe228235370286ed29f6da93573866573fd12b97748ef",
+  "seconds": 153.66839120000077
+}

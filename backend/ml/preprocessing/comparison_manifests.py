@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zlib import crc32
 
-from backend.ml.graphs.shards import ShardedGraphDataset, _INDEX
+from backend.ml.graphs.shards import _INDEX, ShardedGraphDataset
 
 SOURCE = Path("data/primevul/project_split")
 STORE = Path("artifacts/cpg/primevul_project_disjoint")

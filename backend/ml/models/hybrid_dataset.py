@@ -20,6 +20,7 @@ from backend.ml import config
 from backend.ml.graphs.pyg import FunctionData
 from backend.ml.graphs.pyg_dataset import LazyPyGDataset
 from backend.ml.graphs.schema import FunctionId, Split
+
 from .graphcodebert_dataset import GraphCodeBERTDataset, collate_graphcodebert
 
 _ID = TypeAdapter(FunctionId)

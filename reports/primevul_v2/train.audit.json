@@ -1,0 +1,109 @@
+{
+  "account": {
+    "changed": 19632,
+    "failed": 22844,
+    "included": 158005,
+    "negative": 153490,
+    "old_manifest": "c544292634835a4b9c565723b677483bd57a36199646df82d80092d91e86ce7d",
+    "positive": 4515,
+    "projects": 630,
+    "recovered": 6952,
+    "same": 131421,
+    "sha256": "2d9ee052f190d91e615e5f5c6e7ac2ea40f1d8c982b0d41668776287a12b21cf",
+    "source_sha256": "e611da66441610099b4643465c22230afdfdb7f2a598633f0d53d6aa0ca8508a"
+  },
+  "excluded_only_projects": [
+    "amanda",
+    "cracklib",
+    "doas",
+    "jpeg-quantsmooth",
+    "libice",
+    "libtomcrypt"
+  ],
+  "features": {
+    "bytes": 21261742080,
+    "database_sha256": "a9ee8eb50a7ba4dafcc8cae6a7609b9ab14700a8199815ca2ed90e7e2b91d2a6",
+    "edges": 19269786,
+    "elapsed": 2883.6,
+    "generated": 26584,
+    "generated_embedding_bytes": 6283557193,
+    "generated_token_bytes": 313935640,
+    "guided_chunks": 254548,
+    "guided_truncated": 2926,
+    "matched": 11556895,
+    "nodes": 12680052,
+    "peak_mib": 548.474609375,
+    "plain_chunks": 244590,
+    "plain_truncated": 2504,
+    "positives": 4515,
+    "reused": 131421,
+    "reused_embedding_bytes": 13354508232,
+    "reused_token_bytes": 603249546,
+    "spec": {
+      "codebert_sha256": "bcef57d608ef72a4fae068114a5fdd02c52d328c12c2e2e43cfa0342e2e504d1",
+      "configuration": "4a12b51301bdc17416de1f2a39c5fb18f740a02b0b8d171efd4ce51433366194",
+      "graphcodebert_sha256": "765b0edd8c52be82ff4431cc6fede64d76490541c38d91bbb707e9cd27e2f063",
+      "manifest": "2d9ee052f190d91e615e5f5c6e7ac2ea40f1d8c982b0d41668776287a12b21cf",
+      "migration": "v2",
+      "model": "1beaa426b34af2845cd158337293c61d33f99b48f244d04c9ef20f06a0300573",
+      "options": {
+        "max_chunks": 8,
+        "max_length": 512,
+        "overlap": 128
+      },
+      "pipeline": "ef42694e389d695e420bdadb6e39c866a377c1e47885f2a2c9287e6aaee3b095",
+      "plain_tokenizer": "3a052ebd2553575013d41a4f2a748813e146cc423ace951f800ea223bf38e6bd",
+      "source": "e611da66441610099b4643465c22230afdfdb7f2a598633f0d53d6aa0ca8508a",
+      "split": "train",
+      "tokenizer": "b9aad4c0f8fe7c33026ec03c76c8570ddf61ef1f9d93f77dedd49466239701e7",
+      "vocabulary": "659c81a019c7b6636ce6ef37865a64568f798385aed4ccc2b1362dcdaa934943"
+    },
+    "unknown": 0,
+    "verified": 158005
+  },
+  "plans": {
+    "gatv2": {
+      "count": 9876,
+      "sha256": "b785d797452386ead2730372bfebef024846e158e28b848fefb1ca21fd16fff1"
+    },
+    "hybrid-rgcn": {
+      "count": 39502,
+      "sha256": "a725780b262b0ffd41887bfcaa956a08a052af13549482733165d9a3d1daf39c"
+    }
+  },
+  "represented_projects": 624,
+  "structure": {
+    "columns": [
+      "node_type_id",
+      "ast_depth",
+      "in_degree",
+      "out_degree",
+      "span_length"
+    ],
+    "count": 158005,
+    "dtype": "<i4",
+    "edges": 19269786,
+    "format_version": 2,
+    "index_columns": [
+      "id",
+      "node_offset",
+      "nodes",
+      "edges",
+      "label"
+    ],
+    "index_sha256": "b6fcb2054c113c90ef40e018a8a190ebbbfb5da8351fd7305671a82db2167bb0",
+    "labels": {
+      "0": 153490,
+      "1": 4515
+    },
+    "manifest": "2d9ee052f190d91e615e5f5c6e7ac2ea40f1d8c982b0d41668776287a12b21cf",
+    "nodes": 12680052,
+    "pruned": 2642,
+    "shape": [
+      12680052,
+      5
+    ],
+    "structural_sha256": "1893899e744b65e4ab0da717ce26dbb1232f6fa01b1f04ba1fc852a535ed3f7f"
+  },
+  "verified_hits": 131421
+}
