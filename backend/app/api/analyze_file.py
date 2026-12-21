@@ -28,6 +28,7 @@ from app.config import settings
 from app.language_registry import (
     EXTENSION_TO_LANGUAGE,
     SUPPORTED_LANGUAGES,
+    language_for_path,
     normalize_language,
 )
 from app.schemas.response import AnalyzeResponse
@@ -76,7 +77,7 @@ async def analyze_file(
                 ),
             )
     else:
-        resolved = EXTENSION_TO_LANGUAGE.get(suffix)
+        resolved = language_for_path(suffix)
 
         if resolved is None:
             raise HTTPException(

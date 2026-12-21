@@ -211,7 +211,7 @@ def test_module_level_python_script_flow():
     graph = dfg_for("python", "import os\nuser = input()\nos.system(user)\n")
     assert (2, 3) in flows(graph, "user")
     assert "system" not in variables(graph)
-    assert "os" not in {n["variable"] for n in graph["nodes"] if n["type"] == "DEF"}
+    assert (1, 3) in flows(graph, "os")
 
 
 def test_strings_and_types_are_not_variables():

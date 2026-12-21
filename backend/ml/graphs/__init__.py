@@ -13,6 +13,7 @@ from .schema import (
     GraphLimits,
     GraphNode,
     GraphRecord,
+    LanguageMetadata,
     NodeId,
     NodeType,
     PruningReport,
@@ -27,5 +28,6 @@ __all__ = [
     "NodeFeatures", "structural_features",
     "EdgeType", "FunctionGraph", "FunctionLabel", "GraphEdge", "GraphNode", "NodeId", "NodeType", "SourceSpan",
     "GraphLimits", "PruningReport", "coarsen_cpg", "prune_cpg",
-    "FunctionId", "Split", "GraphRecord", "NodeTypeVocabulary", "ShardedGraphDataset", "write_graph_shards",
+    "FunctionId", "Split", "GraphRecord", "LanguageMetadata", "NodeTypeVocabulary",
+    "ShardedGraphDataset", "write_graph_shards",
 ]

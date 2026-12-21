@@ -19,15 +19,15 @@ Model and limitations
   (including tuple/pattern targets), compound assignments and ++/--
   (both USE and DEF), function parameters, and loop variables of range-style
   for loops.
-* C/C++ functions use forward may-reaching definitions over the statement
+* C/C++, Python, Java and JS/TS functions use may-reaching definitions over the statement
   CFG. Joins union definitions and assignments kill earlier definitions of
   the same binding. Conditional and short-circuit expressions split the
   flow within statements. Pointer aliasing and correlations between
   predicates are not modelled. Other languages retain source-order linking.
 * Function bodies get a fresh scope; nested functions see the enclosing
   scope's definitions (closures) but their own definitions do not leak out.
-* Callee names, member/attribute names, keyword-argument names, type names
-  and declared function/class names are not variable uses.
+* Bound callees are reads. Direct receiver properties use qualified names
+  in Python, Java and JS/TS. Method selectors are not independent variables.
 * Variables are `identifier` nodes, Swift `simple_identifier` and PHP
   `variable_name` (`$x`).
 """
@@ -36,17 +36,10 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 
+from app.language_registry import FUNCTION_SCOPE_TYPES, LANGUAGES
 from app.services.cfg_service import build_cfg
 
-FUNCTION_TYPES = {
-    "function_definition", "method_declaration", "constructor_declaration",
-    "function_declaration", "generator_function_declaration",
-    "function_expression", "function", "arrow_function", "method_definition",
-    "lambda", "lambda_expression", "local_function_statement",
-    "func_literal", "function_item", "closure_expression",
-    "anonymous_function", "method", "singleton_method", "do_block",
-    "lambda_literal", "init_declaration",
-}
+FUNCTION_TYPES = set(FUNCTION_SCOPE_TYPES)
 
 IDENTIFIER_TYPES = {"identifier", "simple_identifier", "variable_name"}
 
@@ -134,8 +127,14 @@ def _reaching_edges(entry, events, successors, nodes, first_local):
             if isinstance(binding, int) and binding < first_local and binding not in bits:
                 register(binding, binding)
                 initial |= bits[binding]
-            if node_id is not None and nodes[node_id]["type"] == "DEF":
+            if node_id is not None and node_id not in bits and nodes[node_id]["type"] == "DEF":
                 register(node_id, binding)
+
+    # Replacing a receiver invalidates prior writes to its properties.
+    kills = masks.copy()
+    for binding, mask in masks.items():
+        if isinstance(binding, tuple) and binding[0] == "property":
+            kills[binding[1]] |= mask
 
     # Summarize each block once, then replay reads only after convergence.
     summaries = {}
@@ -144,8 +143,8 @@ def _reaching_edges(entry, events, successors, nodes, first_local):
         for node_id, binding in block_events:
             if node_id is None or node_id in bits:
                 # A declaration starts a fresh lifetime before its initializer.
-                kill |= masks[binding]
-                gen = (gen & ~masks[binding]) | bits.get(node_id, 0)
+                kill |= kills[binding]
+                gen = (gen & ~kills[binding]) | bits.get(node_id, 0)
         summaries[block] = kill, gen
 
     incoming = {entry: initial}
@@ -166,39 +165,55 @@ def _reaching_edges(entry, events, successors, nodes, first_local):
                     queue.append(target)
                     queued.add(target)
 
+    linked = set()
     for block, block_events in events.items():
         if block not in incoming:
             continue
         state = incoming[block]
         for node_id, binding in block_events:
             if node_id is None or node_id in bits:
-                state = (state & ~masks[binding]) | bits.get(node_id, 0)
+                state = (state & ~kills[binding]) | bits.get(node_id, 0)
                 continue
             reaching = state & masks[binding]
             while reaching:
                 bit = reaching & -reaching
-                yield {"source": definitions[bit.bit_length() - 1], "target": node_id, "type": "DEF_USE"}
+                source = definitions[bit.bit_length() - 1]
+                if (source, node_id) not in linked:
+                    linked.add((source, node_id))
+                    yield {"source": source, "target": node_id, "type": "DEF_USE"}
                 reaching ^= bit
 
 
-def build_dfg(root_node, *, cfg=None):
+def build_dfg(root_node, *, cfg=None, language=None):
     nodes: list[dict] = []
     edges: list[dict] = []
 
-    # C/C++ locals map to stable declaration IDs. Other languages track the latest DEF.
+    # Flow-sensitive functions use stable binding IDs. Other scopes track the latest DEF.
     scopes: list[dict[str, int]] = [{}]
     is_c_family = root_node.type == "translation_unit"
+    python = language == "python" or root_node.type == "module"
+    spec = LANGUAGES.get(language)
+    flow = spec.data_flow == "reaching_definitions" if spec else (
+        is_c_family or python or root_node.type == "program"
+    )
+    class_fields = []
+    function_scopes = []
     functions = []
     blocks = {}
+    copies = defaultdict(list)
     tails = {}
     branch_targets = {}
     successors = defaultdict(list)
-    if is_c_family:
+    if flow:
         if cfg is None:
             cfg = build_cfg(root_node)
         for block in cfg["nodes"]:
             if block["start_byte"] is not None and block["text"]:
-                blocks[block["start_byte"], block["end_byte"]] = block["id"]
+                span = block["start_byte"], block["end_byte"]
+                if not is_c_family and span in blocks and block["type"] == cfg["nodes"][blocks[span]]["type"]:
+                    copies[blocks[span]].append(block["id"])
+                else:
+                    blocks[span] = block["id"]
         for edge in cfg["edges"]:
             successors[edge["source"]].append(edge["target"])
             if edge["type"] in {"CFG_TRUE", "CFG_FALSE", "CFG_LOOP_BACK"}:
@@ -207,11 +222,11 @@ def build_dfg(root_node, *, cfg=None):
     def enclosing_block(current):
         body, _ = functions[-1]
         while current is not None:
-            if current == body:
-                return  # no enclosing CFG statement: unreachable code
             block = blocks.get((current.start_byte, current.end_byte))
             if block is not None:
                 return block
+            if current == body:
+                return  # no enclosing CFG statement: unreachable code
             current = current.parent
 
     def record_event(identifier, node_id, binding):
@@ -219,6 +234,8 @@ def build_dfg(root_node, *, cfg=None):
         if block is not None:
             _, events = functions[-1]
             events[tails.get(block, block)].append((node_id, binding))
+            for other in copies.get(block, ()):
+                events[other].append((node_id, binding))
 
     def visit_choice(node, condition, arms, skip_result=None):
         # Split only the private successor map. Original CFG IDs remain
@@ -279,30 +296,40 @@ def build_dfg(root_node, *, cfg=None):
     def is_variable(node) -> bool:
         return node.type in IDENTIFIER_TYPES and text_of(node) not in KEYWORD_IDENTIFIERS
 
-    def use(identifier):
+    def use(identifier, *, field=False):
         variable = text_of(identifier)
         use_id = create_node(variable, "USE", identifier)
         definition = lookup(variable)
+        if field:
+            definition = class_fields[-1].get(variable) if class_fields else None
+            if definition is None:
+                definition = ("this", variable)
         if functions:
             record_event(identifier, use_id, definition if definition is not None else variable)
-        elif definition is not None:
+        elif isinstance(definition, int):
             edges.append({"source": definition, "target": use_id, "type": "DEF_USE"})
         return use_id
 
-    def define(identifier, *, assignment=False):
+    def define(identifier, *, assignment=False, field=False):
         variable = text_of(identifier)
         def_id = create_node(variable, "DEF", identifier)
         if functions:
             # Bind declarations lexically. Assignments refer to that binding
             # without changing it based on which branch was visited last.
-            if not assignment:
+            if field:
+                binding = class_fields[-1].get(variable, ("this", variable)) if class_fields else ("this", variable)
+            elif python and assignment:
+                binding = function_scopes[-1].setdefault(variable, def_id)
+            elif not assignment:
                 scopes[-1][variable] = def_id
-            binding = lookup(variable)
+                binding = def_id
+            else:
+                binding = lookup(variable)
             record_event(identifier, def_id, binding if binding is not None else variable)
             return def_id
         # Assignment to a name from an enclosing scope updates that binding;
         # otherwise it is a new local.
-        for scope in reversed(scopes):
+        for scope in reversed(scopes if assignment else [scopes[-1]]):
             if variable in scope:
                 scope[variable] = def_id
                 return def_id
@@ -365,6 +392,14 @@ def build_dfg(root_node, *, cfg=None):
 
     def define_target(node):
         """Bind names in a target, or record uses for a mutated location."""
+        if property_event(node, "DEF"):
+            return
+        if node.type == "field_access":
+            obj = node.child_by_field_name("object")
+            member = node.child_by_field_name("field")
+            if obj is not None and obj.type == "this" and member is not None:
+                define(member, assignment=True, field=True)
+                return
         if is_binding_target(node):
             for identifier in target_identifiers(node):
                 define(identifier, assignment=True)
@@ -500,7 +535,13 @@ def build_dfg(root_node, *, cfg=None):
 
     def visit_function(node):
         scopes.append({})
+        function_scopes.append(scopes[-1])
         entry = blocks.get((node.start_byte, node.end_byte))
+        # A bare program root is shared by JS, Java, Ruby and PHP.
+        if not spec and not is_c_family and not python and node.type in {
+            "method", "singleton_method", "function_definition", "do_block", "block",
+        }:
+            entry = None
         if entry is not None:
             first_local = len(nodes)
             events = defaultdict(list)
@@ -510,6 +551,7 @@ def build_dfg(root_node, *, cfg=None):
             for body in function_body_nodes(node):
                 visit(body)
         finally:
+            function_scopes.pop()
             scopes.pop()
             if entry is not None:
                 functions.pop()
@@ -535,11 +577,13 @@ def build_dfg(root_node, *, cfg=None):
                       and c.type not in {"value_binding_pattern", "type_annotation",
                                          "modifiers", "mutable_specifier"}]
         identifiers = target_identifiers(target)
-        if functions and len(identifiers) == 1:
+        if functions and len(identifiers) == 1 and (is_c_family or node.type == "variable_declarator"):
             identifier = identifiers[0]
             variable = text_of(identifier)
             binding = create_node(variable, "DEF", identifier)
-            scopes[-1][variable] = binding
+            declaration = node.parent
+            scope = function_scopes[-1] if declaration.type == "variable_declaration" else scopes[-1]
+            scope[variable] = binding
             record_event(identifier, None, binding)
             for value in values:
                 visit(value)
@@ -568,7 +612,9 @@ def build_dfg(root_node, *, cfg=None):
             visit(left)  # x += v reads x first
         if right is not None:
             visit(right)
-        if left is not None and not (is_c_family and compound and not is_binding_target(left)):
+        if left is not None and compound and left.type in {"member_expression", "attribute"}:
+            property_event(left, "DEF", read_base=False)
+        elif left is not None and not (compound and not is_binding_target(left) and left.type != "field_access"):
             define_target(left)
 
     def visit_call(node):
@@ -595,7 +641,7 @@ def build_dfg(root_node, *, cfg=None):
             # Kotlin / Swift: the callee is the first named child.
             callee = node.named_children[0] if node.named_child_count else None
 
-        if is_c_family and callee is not None and is_variable(callee) and lookup(text_of(callee)) is not None:
+        if callee is not None and is_variable(callee) and lookup(text_of(callee)) is not None:
             use(callee)  # a bound callback or callable object
         elif callee is not None and not is_variable(callee) and callee.type != "name":
             visit(callee)  # obj.method(...) uses obj; a plain callee name is not a variable
@@ -609,8 +655,30 @@ def build_dfg(root_node, *, cfg=None):
             if part is not None:
                 visit(part)
 
+    def property_event(node, event, *, read_base=True):
+        # Track direct writes by lexical receiver identity. Computed keys and
+        # method selectors remain reads of the receiver only.
+        if not functions or is_c_family or node.type not in {"member_expression", "attribute", "field_access"}:
+            return False
+        receiver = node.child_by_field_name("object")
+        key = (node.child_by_field_name("property") or node.child_by_field_name("attribute")
+               or node.child_by_field_name("field"))
+        if receiver is None or key is None or not is_variable(receiver):
+            return False
+        if event == "USE" and node.parent and node.parent.child_by_field_name("function") == node:
+            return False
+        if read_base:
+            visit(receiver)
+        name = text_of(receiver)
+        identity = lookup(name)
+        binding = ("property", identity if identity is not None else name, text_of(key))
+        record_event(node, create_node(text_of(node), event, node), binding)
+        return True
+
     def visit_member(node):
         """Only the object is a variable use; the member name is not."""
+        if property_event(node, "USE"):
+            return
         obj = None
         for name in ("object", "argument", "value", "operand", "expression", "target"):
             obj = node.child_by_field_name(name)
@@ -619,7 +687,12 @@ def build_dfg(root_node, *, cfg=None):
         if obj is None and node.named_child_count:
             obj = node.named_children[0]  # Kotlin navigation_expression
         if obj is not None:
-            visit(obj)
+            if obj.type == "this" and node.type == "field_access":
+                member = node.child_by_field_name("field")
+                if member is not None:
+                    use(member, field=True)
+            else:
+                visit(obj)
 
     def visit_for_range(node):
         # Python `for x in xs`, JS `for (const x of xs)`, Java `for (T x : xs)`,
@@ -647,7 +720,11 @@ def build_dfg(root_node, *, cfg=None):
         if iterable is not None:
             visit(iterable)
         for identifier in target_identifiers(target):
-            define(identifier)
+            if functions and iterable is not None:
+                header = blocks.get((iterable.start_byte, iterable.end_byte))
+                if header is not None:
+                    blocks[identifier.start_byte, identifier.end_byte] = header
+            define(identifier, assignment=python)
         if body is not None:
             visit(body)
 
@@ -671,8 +748,104 @@ def build_dfg(root_node, *, cfg=None):
             if child.is_named and node.field_name_for_child(index) not in TYPE_FIELDS:
                 visit(child)
 
+    def visit_import(node):
+        # The module path and imported spelling are not reads of local variables.
+        if node.type == "import_from_statement" or node.children_by_field_name("name"):
+            for item in node.children_by_field_name("name"):
+                alias = item.child_by_field_name("alias")
+                if alias is not None:
+                    define(alias)
+                elif item.type == "dotted_name" and item.named_child_count:
+                    define(item.named_children[0])
+            return
+        for clause in node.named_children:
+            if clause.type != "import_clause":
+                continue
+            for item in clause.named_children:
+                if is_variable(item):
+                    define(item)
+                elif item.type == "namespace_import" and item.named_child_count:
+                    define(item.named_children[-1])
+                elif item.type == "named_imports":
+                    for symbol in item.named_children:
+                        name = symbol.child_by_field_name("alias") or symbol.child_by_field_name("name")
+                        if name is not None:
+                            define(name)
+
+    def visit_handler(node):
+        parameter = node.child_by_field_name("parameter")
+        for child in node.named_children:
+            if child.type in {"catch_formal_parameter", "catch_declaration"}:
+                parameter = child.child_by_field_name("name")
+            if child.type == "as_pattern":
+                parameter = child.child_by_field_name("alias")
+                if parameter is not None and parameter.named_child_count:
+                    parameter = parameter.named_children[0]
+        scopes.append({})
+        try:
+            for name in target_identifiers(parameter):
+                define(name)
+            for child in node.named_children:
+                if child.type in {"block", "statement_block", "compound_statement"}:
+                    visit(child)
+        finally:
+            scopes.pop()
+
     def visit(node):
         kind = node.type
+        if python and kind in {"list_comprehension", "dictionary_comprehension", "set_comprehension",
+                               "generator_expression"}:
+            scopes.append({})
+            try:
+                body = node.child_by_field_name("body")
+                for clause in node.named_children:
+                    if clause.type == "for_in_clause":
+                        for source in clause.children_by_field_name("right"):
+                            visit(source)
+                        for target in target_identifiers(clause.child_by_field_name("left")):
+                            define(target)
+                    elif clause != body:
+                        visit(clause)
+                if body is not None:
+                    visit(body)
+            finally:
+                scopes.pop()
+            return
+        if kind == "try_with_resources_statement":
+            scopes.append({})
+            try:
+                for child in node.named_children:
+                    if child.type in {"resource_specification", "block"}:
+                        visit(child)
+            finally:
+                scopes.pop()
+            for child in node.named_children:
+                if child.type in {"catch_clause", "finally_clause"}:
+                    visit(child)
+            return
+        if kind in {"import_statement", "import_from_statement"}:
+            visit_import(node)
+            return
+        if kind in {"catch_clause", "except_clause"} and flow and not is_c_family:
+            visit_handler(node)
+            return
+        if kind in {"string", "template_string"} and not is_c_family:
+            for child in node.named_children:
+                if child.type in {"interpolation", "template_substitution"}:
+                    visit(child)
+            return
+        if kind == "shorthand_property_identifier":
+            use(node)
+            return
+        if kind == "resource":
+            value = node.child_by_field_name("value")
+            name = node.child_by_field_name("name")
+            if value is not None and name is not None:
+                visit(value)
+                define(name)
+            else:
+                visit_children(node)
+            return
         if is_c_family and kind.startswith("preproc_"):
             if kind in {"preproc_if", "preproc_ifdef", "preproc_elif", "preproc_elifdef", "preproc_else"}:
                 # Macro names and compile-time conditions are not variable reads.
@@ -681,7 +854,7 @@ def build_dfg(root_node, *, cfg=None):
                         visit(child)
             return
 
-        if functions and kind == "conditional_expression":
+        if functions and kind in {"conditional_expression", "ternary_expression"}:
             visit_choice(node, node.child_by_field_name("condition"),
                          (node.child_by_field_name("consequence"), node.child_by_field_name("alternative")))
             return
@@ -692,7 +865,8 @@ def build_dfg(root_node, *, cfg=None):
                              (node.child_by_field_name("right"), None), skip_result=op in {"||", "or"})
                 return
 
-        if functions and kind in {
+        if functions and (is_c_family or not python) and kind in {
+            "block", "statement_block", "enhanced_for_statement", "for_in_statement",
             "compound_statement", "for_statement", "if_statement", "switch_statement",
             "while_statement", "for_range_loop",
         }:
@@ -712,6 +886,8 @@ def build_dfg(root_node, *, cfg=None):
                     body = node.child_by_field_name("body")
                     if body is not None:
                         visit(body)
+                elif kind in RANGE_FOR_TYPES:
+                    visit_for_range(node)
                 else:
                     visit_children(node)
             finally:
@@ -735,7 +911,18 @@ def build_dfg(root_node, *, cfg=None):
                 body = next((c for c in node.named_children
                              if c.type in {"class_body", "body_statement", "declaration_list"}), None)
             if body is not None:
-                visit(body)
+                scopes.append({})
+                class_fields.append(scopes[-1])
+                try:
+                    if body.type == "class_body" and (language == "java" or root_node.type == "program"):
+                        # Java method bodies may reference later field declarations.
+                        for child in sorted(body.named_children, key=lambda c: c.type != "field_declaration"):
+                            visit(child)
+                    else:
+                        visit(body)
+                finally:
+                    class_fields.pop()
+                    scopes.pop()
             return
         if kind in DECLARATOR_TYPES:
             visit_declarator(node)

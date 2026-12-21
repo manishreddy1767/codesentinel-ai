@@ -1,6 +1,6 @@
 from tree_sitter import Parser
 
-from app.language_registry import grammar_for, load_grammar
+from app.language_registry import NAMED_FUNCTION_TYPES, grammar_for, load_grammar
 
 
 def get_parser(language: str, code: str | None = None) -> Parser:
@@ -43,15 +43,14 @@ def extract_functions(root_node) -> list[str]:
 
     functions = []
 
-    function_node_types = {
-        "function_definition",
-        "function_declaration",
-        "method_declaration",
-    }
-
     def traverse(node):
 
-        if node.type in function_node_types:
+        if (node.type in {"arrow_function", "function_expression"} and node.parent is not None
+                and node.parent.type == "variable_declarator"):
+            name = node.parent.child_by_field_name("name")
+            if name is not None:
+                functions.append(name.text.decode("utf-8"))
+        elif node.type in NAMED_FUNCTION_TYPES:
 
             declarator = node.child_by_field_name(
                 "declarator"

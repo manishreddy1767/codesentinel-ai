@@ -59,14 +59,9 @@ DEFAULT_LANGUAGES = ("php", "javascript", "python", "java", "ruby", "go")
 
 # Named function-like nodes per grammar. Anonymous closures are left out:
 # they are usually a few tokens inside a named function, which is extracted.
-FUNCTION_NODES = {
-    "php": {"function_definition", "method_declaration"},
-    "javascript": {"function_declaration", "method_definition", "generator_function_declaration"},
-    "python": {"function_definition"},
-    "java": {"method_declaration", "constructor_declaration"},
-    "ruby": {"method", "singleton_method"},
-    "go": {"function_declaration", "method_declaration"},
-}
+from app.language_registry import LANGUAGES  # noqa: E402
+
+FUNCTION_NODES = {name: set(LANGUAGES[name].function_nodes) for name in DEFAULT_LANGUAGES}
 
 MIN_LINES = 2          # one-liners carry almost no signal
 MAX_BYTES = 1_000_000  # the API's own per-file limit

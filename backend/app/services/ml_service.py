@@ -36,15 +36,12 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from app.config import settings
-from app.language_registry import LANGUAGES, normalize_language
+from app.language_registry import LANGUAGES, PRIMEVUL_LANGUAGES, ml_supported, normalize_language
 
 logger = logging.getLogger("codesentinel.ml")
 
 # Original PrimeVul checkpoint recorded in reports/FINAL_EVALUATION.md.
 _PRIMEVUL_SHA256_PREFIX = "0ebdf922d637a3bc"
-
-# tree-sitter node types that are function bodies in C and C++.
-_FUNCTION_NODES = {"function_definition"}
 
 
 # ----------------------------------------------------------------------
@@ -65,6 +62,9 @@ class CodeUnit:
 def _function_name(node, source: bytes) -> str | None:
     """Walk declarator fields down to the identifier, as C/C++ nest them."""
 
+    name = node.child_by_field_name("name")
+    if name is not None:
+        return source[name.start_byte:name.end_byte].decode("utf-8")
     declarator = node.child_by_field_name("declarator")
 
     for _ in range(16):
@@ -108,7 +108,9 @@ def extract_functions(code: str, language: str) -> list[CodeUnit]:
 
     from app.services.parser_service import get_parser
 
-    parser = get_parser(language)
+    language = normalize_language(language)
+    parser = get_parser(language, code)
+    spec = LANGUAGES[language]
     source = code.encode("utf-8")
 
     units: list[CodeUnit] = []
@@ -120,10 +122,11 @@ def extract_functions(code: str, language: str) -> list[CodeUnit]:
         while stack:
             node = stack.pop()
 
-            if node.type in _FUNCTION_NODES:
+            if spec.is_graph_function(node):
+                owner = node.parent if node.type not in spec.function_nodes else node
                 units.append(
                     CodeUnit(
-                        name=_function_name(node, source),
+                        name=_function_name(owner, source),
                         start_line=node.start_point[0] + 1,
                         end_line=node.end_point[0] + 1,
                         code=source[node.start_byte:node.end_byte].decode(
@@ -193,9 +196,9 @@ def _checkpoint_languages(payload: dict, digest: str) -> list[str]:
             raise ModelUnavailable("conflicting checkpoint language metadata")
         return sorted(declarations[0])
     if datasets == {"primevul"}:
-        return ["c", "cpp"]
+        return list(PRIMEVUL_LANGUAGES)
     if not datasets and digest.startswith(_PRIMEVUL_SHA256_PREFIX):
-        return ["c", "cpp"]
+        return list(PRIMEVUL_LANGUAGES)
     raise ModelUnavailable("checkpoint training languages are unknown")
 
 
@@ -266,6 +269,9 @@ def _build_torch_predictor(checkpoint: BinaryIO, device_name: str):
     device = torch.device(device_name)
 
     model, payload = load_model_from_checkpoint(checkpoint, device, local_files_only=settings.ml_offline)
+    architecture = payload.get("config", {}).get("architecture")
+    if architecture in {"HybridClassifier", "GATv2Classifier", "RGCNClassifier", "HierarchicalGraphCodeBERTClassifier"}:
+        raise ModelUnavailable("This checkpoint requires graph inputs unavailable to the text scorer")
     model.eval()
 
     model_name = payload.get("config", {}).get("model_name", ml_config.MODEL_NAME)
@@ -454,7 +460,7 @@ def score_code(code: str, language: str) -> dict[str, Any]:
     if not supported:
         return _unavailable("checkpoint training languages are unknown", language)
     language = normalize_language(language) or language
-    if language not in supported:
+    if not ml_supported(language, supported):
         labels = "/".join(LANGUAGES[name].label for name in supported)
         return {
             **_unavailable(f"{language} is unsupported by this checkpoint (supports {labels})", language),

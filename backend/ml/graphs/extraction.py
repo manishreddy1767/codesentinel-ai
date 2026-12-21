@@ -1,10 +1,12 @@
-"""Offline C/C++ function extraction using the application's Tree-sitter CPG.
+"""Offline function extraction using the application's Tree-sitter CPG.
 
     python -m backend.ml.graphs.extraction INPUT.jsonl artifacts/cpg/run1
     python -m backend.ml.graphs.extraction TRAIN.jsonl artifacts/cpg/train --split train
     python -m backend.ml.graphs.extraction TRAIN.jsonl artifacts/shards/train --split train --shard-size 512 --resume
     python -m backend.ml.graphs.extraction INPUT.jsonl artifacts/cpg/statements --coarsen --prune
 
+Use --language multilingual for rows with explicit language tags. The
+default auto mode retains C/C++ grammar fallback for PrimeVul.
 Input rows contain func, target and optionally idx and language. Results in
 graphs.jsonl and failures.jsonl retain the one-based input line for joining
 back to source. Supply split per row or via --split to write GraphRecord
@@ -19,11 +21,21 @@ import re
 import sys
 from pathlib import Path
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from .coarsening import coarsen_cpg
 from .pruning import GraphLimits, PruningReport, prune_cpg
-from .schema import FunctionGraph, FunctionId, GraphEdge, GraphNode, GraphRecord, MaskedAnnotation, SourceSpan, Split
+from .schema import (
+    FunctionGraph,
+    FunctionId,
+    GraphEdge,
+    GraphNode,
+    GraphRecord,
+    LanguageMetadata,
+    MaskedAnnotation,
+    SourceSpan,
+    Split,
+)
 from .shards import _ShardWriter
 
 # The application uses the backend directory as its import root.
@@ -31,7 +43,7 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 if str(BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(BACKEND_ROOT))
 
-from app.language_registry import normalize_language
+from app.language_registry import LANGUAGES, PRIMEVUL_LANGUAGES, grammar_for, normalize_language
 from app.services.cpg_service import build_cpg
 from app.services.parser_service import get_parser
 
@@ -50,6 +62,7 @@ class ExtractedFunction(BaseModel):
     graph: FunctionGraph
     pruning: PruningReport | None = None
     masked_annotations: tuple[MaskedAnnotation, ...] = ()
+    language_metadata: LanguageMetadata | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 # Only match known declaration positions. In particular, never strip an
@@ -105,21 +118,24 @@ def _syntax_error(root) -> str:
     return "syntax error or missing tokens"
 
 
-def _single_function(root) -> bool:
-    """Allow C++ namespaces/templates but reject prototypes and multi-function inputs."""
-    count = 0
+def _single_function(root, spec):
+    """Locate one named function, including methods within type declarations."""
+    found = None
     stack = [root]
     while stack:
         node = stack.pop()
-        if node.type == "function_definition":
-            body = node.child_by_field_name("body")
-            if body is None or body.is_missing:
-                return False
-            count += 1
-            if count > 1:
-                return False
+        if spec.is_graph_function(node):
+            if found is not None:
+                return None
+            if spec.c_family:
+                body = node.child_by_field_name("body")
+                if body is None or body.is_missing:
+                    return None
+            found = node
+            if not spec.c_family:
+                continue  # Nested callbacks belong to the enclosing function.
         stack.extend(node.named_children)
-    return count == 1
+    return found
 
 
 def _to_graph(cpg, label):
@@ -142,14 +158,14 @@ def extract_function(
     if language is not None and not isinstance(language, str):
         return ExtractionFailure(reason="unsupported_language")
     language = normalize_language(language)
-    if language not in (None, "auto", "c", "cpp"):
+    if language not in (None, "auto") and language not in LANGUAGES:
         return ExtractionFailure(reason="unsupported_language", language=language)
     if not isinstance(code, str) or not code.strip():
         return ExtractionFailure(reason="empty_source", language=language)
     if isinstance(label, bool) or not isinstance(label, int) or label not in (0, 1):
         return ExtractionFailure(reason="invalid_label", language=language)
 
-    grammars = ("c", "cpp") if language in (None, "auto") else (language,)
+    grammars = PRIMEVUL_LANGUAGES if language in (None, "auto") else (language,)
     try:
         source = code.encode("utf-8")
     except UnicodeEncodeError:
@@ -160,6 +176,7 @@ def extract_function(
     # failed graph validation or a clean parse with multiple definitions.
     attempts = [(grammar, source, ()) for grammar in grammars]
     for grammar, candidate, edits in attempts:
+        spec = LANGUAGES[grammar]
         try:
             root = get_parser(grammar, code).parse(candidate).root_node
         except Exception as exc:
@@ -168,7 +185,7 @@ def extract_function(
         if root.has_error:
             prefix = "annotation retry " if edits else ""
             failures.append(f"{prefix}{grammar}: {_syntax_error(root)}")
-            if not edits:
+            if not edits and spec.c_family:
                 retry = _mask_annotations(source)
                 if retry:
                     attempts.append((grammar, *retry))
@@ -176,26 +193,33 @@ def extract_function(
         if edits and not _valid_recovery(root, edits):
             failures.append(f"annotation retry {grammar}: unsafe declaration context")
             continue
-        if not _single_function(root):
+        function = _single_function(root, spec)
+        if function is None:
             failures.append(f"{grammar}: expected one complete function")
             continue
         try:
-            cpg = build_cpg(root)
+            metadata = None
+            if not spec.c_family:
+                metadata = LanguageMetadata(grammar=".".join(grammar_for(grammar, code)),
+                                            function_type=function.type, data_flow=spec.data_flow)
+            cpg = build_cpg(root) if spec.c_family else build_cpg(function, language=grammar)
             if not any(node["type"] == "FUNCTION_ENTRY" for node in cpg["nodes"]):
                 return ExtractionFailure(reason="missing_cfg_entry", language=grammar)
             graph = _to_graph(cpg, label)
-            if edits and (any(n.span and n.span.end_byte > len(source) for n in graph.nodes)
-                          or not any(n.type == "FUNCTION_EXIT" for n in graph.nodes)):
+            if (edits or metadata) and (
+                any(n.span and n.span.end_byte > len(source) for n in graph.nodes)
+                or not any(n.type == "FUNCTION_EXIT" for n in graph.nodes)
+            ):
                 return ExtractionFailure(reason="invalid_graph", language=grammar,
-                                         detail="invalid recovered spans or missing CFG exit")
+                                         detail="invalid source spans or missing CFG exit")
             if coarsen:
-                graph = coarsen_cpg(graph)
+                graph = coarsen_cpg(graph, preserve_cfg_anchors=metadata is not None)
             report = None
             if limits is not None:
                 graph, report = prune_cpg(graph, limits)
             annotations = tuple(source[a:b].decode("ascii") for a, b in edits)
             return ExtractedFunction(language=grammar, graph=graph, pruning=report,
-                                     masked_annotations=annotations)
+                                     masked_annotations=annotations, language_metadata=metadata)
         except ValidationError as exc:
             error = exc.errors(include_input=False, include_context=False)[0]
             return ExtractionFailure(reason="invalid_graph", language=grammar, detail=error["msg"])
@@ -228,12 +252,18 @@ def _extract_row(row, identity, language, split, coarsen, limits):
         identity["split"] = split
         identity["function_id"] = identity.pop("idx", f"line:{identity['line']}")
 
-    selected = row.get("language") if language == "auto" else language
+    selected = row.get("language") if language in ("auto", "multilingual") else language
+    # Preserve existing PrimeVul auto streams and their resumable membership.
+    if (language == "auto" and isinstance(selected, str)
+            and normalize_language(selected) not in ("auto", *PRIMEVUL_LANGUAGES)):
+        return ExtractionFailure(reason="unsupported_language", language=normalize_language(selected))
+    if language == "multilingual" and (not isinstance(selected, str) or normalize_language(selected) not in LANGUAGES):
+        return ExtractionFailure(reason="unsupported_language")
     result = extract_function(row.get("func"), selected, row.get("target"), coarsen=coarsen, limits=limits)
     if split is None or isinstance(result, ExtractionFailure):
         return result
     return GraphRecord(**identity, language=result.language, graph=result.graph, pruning=result.pruning,
-                       masked_annotations=result.masked_annotations)
+                       masked_annotations=result.masked_annotations, language_metadata=result.language_metadata)
 
 
 def _decode_row(line):
@@ -259,6 +289,8 @@ def extract_shards(
             "mode": "extraction", "sha256": hashlib.file_digest(stream, "sha256").hexdigest(),
             "language": language, "coarsen": coarsen, "limits": limits.model_dump() if limits else None,
         }
+        if language not in ("auto", "c", "cpp"):
+            options["multilingual_flow_version"] = 2
         writer = _ShardWriter(out_dir, split, shard_size, resume, options)
         saved = writer.state
         failed, truncated = saved.failed, saved.truncated
@@ -342,7 +374,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("out_dir", type=Path)
-    parser.add_argument("--language", choices=("auto", "c", "cpp"), default="auto")
+    parser.add_argument("--language", type=normalize_language,
+                        choices=("auto", "multilingual", *LANGUAGES), default="auto")
     parser.add_argument("--split", choices=("train", "valid", "test"))
     parser.add_argument("--shard-size", type=int, help="Write indexed shards of this many graphs per file")
     parser.add_argument("--resume", action="store_true", help="Resume a sharded run with the same options")

@@ -58,11 +58,12 @@ EXPECTED_MD5 = "aa95465e9dc98ce222ab2f3aa7af5997"
 
 # CrossVul extension directory -> analyzer language. `.h` is used by both C
 # and C++ projects; it is analysed as C, as PrimeVul functions were.
+from app.language_registry import EXTENSION_TO_LANGUAGE  # noqa: E402
+
+# Keep the measured dataset's extension scope independent of future parser additions.
 EXTENSION_LANGUAGE = {
-    "c": "c", "h": "c",
-    "cpp": "cpp", "cc": "cpp", "cxx": "cpp", "hh": "cpp",
-    "java": "java", "js": "javascript", "ts": "typescript", "py": "python",
-    "go": "go", "rs": "rust", "cs": "csharp", "php": "php", "rb": "ruby",
+    ext: EXTENSION_TO_LANGUAGE["." + ext]
+    for ext in "c h cpp cc cxx hh java js ts py go rs cs php rb".split()
 }
 
 MAX_BYTES = 1_000_000  # the API's own per-file limit

@@ -15,6 +15,18 @@ pins what each one is expected to catch and not catch.
 
 from __future__ import annotations
 
+TLS_SETTINGS = {
+    "go": ("InsecureSkipVerify", r"\bInsecureSkipVerify\s*:\s*true\b"),
+    "python": ("verify", r"\b(?:requests|httpx)\.\w+\s*\([^()]*?\bverify\s*=\s*False\b"),
+    "javascript": ("rejectUnauthorized", r"\brejectUnauthorized\s*:\s*false\b"),
+    "java": ("setHostnameVerifier", r"\bsetHostnameVerifier\s*\(\s*\([^()]*\)\s*->\s*true\s*\)"),
+    "rust": ("danger_accept_invalid_certs", r"\bdanger_accept_invalid_certs\s*\(\s*true\s*\)"),
+    "php": ("CURLOPT_SSL_VERIFYPEER", r"\bCURLOPT_SSL_VERIFYPEER\s*(?:,|=>)\s*(?:false|0)\b"),
+    "ruby": ("VERIFY_NONE", r"\bverify_mode\s*=\s*OpenSSL::SSL::VERIFY_NONE\b"),
+    "csharp": ("DangerousAcceptAnyServerCertificateValidator",
+               r"\bServerCertificateCustomValidationCallback\s*=\s*(?:HttpClientHandler\.)?DangerousAcceptAnyServerCertificateValidator\b"),
+}
+
 
 def _rule(function, pattern, severity, cwe, title, description, recommendation):
     return {
@@ -57,10 +69,6 @@ LANGUAGE_RULES: dict[str, list[dict]] = {
               "Unsafe pointer conversion",
               "unsafe.Pointer bypasses Go's type and memory safety.",
               "Avoid package unsafe unless strictly required, and review every use."),
-        _rule("InsecureSkipVerify", r"\bInsecureSkipVerify\s*:\s*true\b", "HIGH", "CWE-295",
-              "TLS certificate verification disabled",
-              "InsecureSkipVerify: true accepts any certificate, allowing man-in-the-middle attacks.",
-              "Keep certificate verification on; configure RootCAs for private CAs."),
     ],
     "rust": [
         _rule("unsafe", r"\bunsafe\s*\{", "MEDIUM", "CWE-119", "Unsafe block",

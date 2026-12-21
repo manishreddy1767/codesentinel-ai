@@ -1,8 +1,8 @@
+from app.language_registry import detect_language, normalize_language
 from app.services.confidence_service import assign_confidence
 from app.services.cpg_service import build_cpg
 from app.services.cpg_vulnerability_service import link_vulnerabilities_to_cpg
 from app.services.deduplication_service import deduplicate_vulnerabilities
-from app.services.language_service import detect_language
 from app.services.parser_service import get_parser
 from app.services.risk_service import calculate_security_risk
 from app.services.taint_service import detect_taint_flows
@@ -29,7 +29,8 @@ def analyze_code(code: str, language: str | None = None):
         raise ValueError("Code cannot be empty.")
 
     # Detect language automatically if needed
-    if language is None:
+    language = normalize_language(language)
+    if language in (None, "auto"):
         language = detect_language(code)
 
     # Get Tree-sitter parser
@@ -46,9 +47,7 @@ def analyze_code(code: str, language: str | None = None):
     )
 
     # Build Code Property Graph
-    cpg = build_cpg(
-        tree.root_node
-    )
+    cpg = build_cpg(tree.root_node, language=language)
 
     # Rule-based vulnerability detection
     vulnerabilities = detect_vulnerabilities(

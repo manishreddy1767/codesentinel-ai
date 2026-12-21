@@ -45,27 +45,9 @@ are only recognised in their common call forms.
 
 from __future__ import annotations
 
-FUNCTION_TYPES = {
-    "function_definition",          # C, C++, Python, PHP
-    "method_declaration",           # Java, C#, Go, PHP
-    "constructor_declaration",      # Java, C#
-    "local_function_statement",     # C#
-    "function_declaration",         # JavaScript, TypeScript, Go, Kotlin, Swift
-    "generator_function_declaration",
-    "function_expression",
-    "function",                     # older tree-sitter-javascript
-    "arrow_function",               # JS, TS, PHP
-    "method_definition",
-    "lambda_expression",            # Java, C#
-    "func_literal",                 # Go
-    "function_item",                # Rust
-    "closure_expression",           # Rust
-    "anonymous_function",           # PHP, Kotlin
-    "method", "singleton_method",   # Ruby
-    "do_block",                     # Ruby
-    "lambda_literal",               # Kotlin, Swift
-    "init_declaration",             # Swift
-}
+from app.language_registry import FUNCTION_SCOPE_TYPES
+
+FUNCTION_TYPES = set(FUNCTION_SCOPE_TYPES)
 
 # Roots whose top-level statements execute when the file runs.
 SCRIPT_ROOTS = {"module", "program", "source_file"}
@@ -117,7 +99,7 @@ FOR_RANGE_TYPES = {
     "for_in_statement", "enhanced_for_statement", "foreach_statement", "for_range_loop",
     "for_expression", "for",
 }
-TRY_TYPES = {"try_statement", "try_expression", "begin"}
+TRY_TYPES = {"try_statement", "try_with_resources_statement", "try_expression", "begin"}
 HANDLER_TYPES = {"catch_clause", "except_clause", "catch_block", "rescue"}
 FINALLY_TYPES = {"finally_clause", "finally_block", "ensure"}
 
@@ -177,12 +159,19 @@ def _jump_kind(stmt) -> str | None:
     return None
 
 
-def build_cfg(root_node):
+def build_cfg(root_node, *, language: str | None = None):
     # Several grammars share program/source_file roots but use labels for
     # other constructs (e.g. JavaScript labelled loops).
-    is_php = root_node.type == "program" and any(c.type == "php_tag" for c in root_node.named_children)
-    is_go = root_node.type == "source_file" and any(c.type == "package_clause" for c in root_node.named_children)
-    supports_goto = root_node.type in {"translation_unit", "compilation_unit"} or is_go or is_php
+    # Standalone function subtrees lack the file's package clause or PHP tag.
+    is_php = language == "php" or (
+        root_node.type == "program" and any(c.type == "php_tag" for c in root_node.named_children)
+    )
+    is_go = language == "go" or (
+        root_node.type == "source_file" and any(c.type == "package_clause" for c in root_node.named_children)
+    )
+    supports_goto = (
+        root_node.type in {"translation_unit", "compilation_unit"} or language == "csharp" or is_go or is_php
+    )
 
     nodes: list[dict] = []
     edges: list[dict] = []
@@ -363,30 +352,30 @@ def build_cfg(root_node):
 
         jump = _jump_kind(stmt)
 
-        if jump == "break":
-            node = create_node(stmt, "BREAK")
-            connect(preds, node)
-            if ctx.get("break") is not None:
-                ctx["break_sources"].append(node)
-            return []
-        if jump == "continue":
-            node = create_node(stmt, "CONTINUE")
-            connect(preds, node)
-            if ctx.get("continue") is not None:
-                add_edge(node, ctx["continue"], "CFG_CONTINUE")
-            return []
-
-        node = create_node(stmt)
+        node = create_node(stmt, jump.upper() if jump in {"break", "continue"} else None)
         connect(preds, node)
 
-        if jump == "return":
-            add_edge(node, ctx["exit"], "CFG_RETURN")
-            return []
-        if jump == "throw":
-            target = ctx.get("handler", ctx["exit"])
-            add_edge(node, target, "CFG_THROW")
+        if jump:
+            transfer(node, jump, ctx)
             return []
         return [(node, "CFG")]
+
+    def transfer(node, jump, ctx):
+        if jump == "throw" and ctx.get("handlers"):
+            for target in ctx["handlers"]:
+                add_edge(node, target, "CFG_THROW")
+        elif "pending" in ctx and (
+            jump in {"throw", "return"} or ctx.get("break_sources") is ctx["outer_loop"]
+        ):
+            ctx["pending"].setdefault(jump, []).append((node, "CFG"))
+        elif jump == "break":
+            if ctx.get("break") is not None:
+                ctx["break_sources"].append(node)
+        elif jump == "continue":
+            if ctx.get("continue") is not None:
+                add_edge(node, ctx["continue"], "CFG_CONTINUE")
+        else:
+            add_edge(node, ctx["exit"], "CFG_RETURN" if jump == "return" else "CFG_THROW")
 
     # ------------------------------------------------------------------ #
     def if_parts(stmt):
@@ -654,6 +643,9 @@ def build_cfg(root_node):
             elif child.type in FINALLY_TYPES:
                 finalizer = child
 
+        if root_node.type != "translation_unit" and stmt.type in {"try_statement", "try_with_resources_statement"}:
+            return protected_paths(stmt, try_node, handlers, finalizer, ctx)
+
         body = try_body(stmt)
         if isinstance(body, list):
             exits = (process_statements(body, [(try_node, "CFG")], ctx)
@@ -676,6 +668,36 @@ def build_cfg(root_node):
         return [(merge, "CFG")]
 
     # ------------------------------------------------------------------ #
+    def protected_paths(stmt, entry, handlers, finalizer, ctx):
+        # Keep distinct continuations for normal and abrupt completion of finally.
+        # A handler cannot catch a throw in itself or a sibling handler.
+        pending = {}
+        protected = ctx
+        if finalizer is not None:
+            protected = {**ctx, "pending": pending, "outer_loop": ctx.get("break_sources"), "handlers": ()}
+        targets = [create_node(h, "CATCH") for h in handlers]
+        inner = {**protected, "handlers": targets} if targets else protected
+        exits = process_branch(try_body(stmt), entry, "CFG", inner)
+        otherwise = next((c for c in stmt.named_children if c.type == "else_clause"), None)
+        if exits and otherwise is not None:
+            exits = process_statements(statements_of(clause_body(otherwise)), exits, protected)
+        for handler, target in zip(handlers, targets, strict=True):
+            add_edge(entry, target, "CFG_EXCEPTION")
+            exits += process_branch(clause_body(handler), target, "CFG", protected)
+
+        normal = []
+        if exits:
+            merge = create_node(None, "TRY_MERGE", "")
+            connect(exits, merge)
+            normal = [(merge, "CFG")]
+        if finalizer is None:
+            return normal
+        cleanup = statements_of(clause_body(finalizer))
+        for jump, sources in pending.items():
+            for end, _ in process_statements(cleanup, sources, ctx):
+                transfer(end, jump, ctx)
+        return process_statements(cleanup, normal, ctx) if normal else []
+
     def function_body(function_node):
         body = function_node.child_by_field_name("body")
         if body is None:

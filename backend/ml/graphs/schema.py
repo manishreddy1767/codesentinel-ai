@@ -181,6 +181,14 @@ class PruningReport(BaseModel):
         return self.original_nodes != self.kept_nodes or self.original_edges != self.kept_edges
 
 
+class LanguageMetadata(_Record):
+    """Parser provenance outside the model input and graph fingerprint."""
+
+    grammar: str = Field(min_length=1)
+    function_type: str = Field(min_length=1)
+    data_flow: Literal["source_order", "reaching_definitions"]
+
+
 class GraphRecord(_Record):
     """Dataset identity and partition for a labelled function graph.
 
@@ -195,3 +203,23 @@ class GraphRecord(_Record):
     line: LineNumber | None = None
     pruning: PruningReport | None = None
     masked_annotations: tuple[MaskedAnnotation, ...] = ()
+    language_metadata: LanguageMetadata | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @model_validator(mode="after")
+    def check_language_metadata(self) -> Self:
+        meta = self.language_metadata
+        if meta is None:
+            return self
+        from backend.app.language_registry import LANGUAGES
+
+        spec = LANGUAGES.get(self.language)
+        if spec is None:
+            raise ValueError("language metadata requires a registered canonical language")
+        grammars = (spec.grammar, *spec.variants.values())
+        if (meta.grammar not in {".".join(g) for g in grammars}
+                or meta.function_type not in spec.graph_functions
+                or (meta.data_flow != spec.data_flow and (spec.c_family or meta.data_flow != "source_order"))):
+            raise ValueError("inconsistent graph language metadata")
+        if self.masked_annotations and self.language not in ("c", "cpp"):
+            raise ValueError("annotation masking is restricted to C/C++")
+        return self

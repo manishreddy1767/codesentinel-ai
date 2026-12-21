@@ -1,4 +1,4 @@
-"""Statement-level projection of a typed C/C++ function CPG."""
+"""Statement-level projection of a typed function CPG."""
 
 from collections import defaultdict
 
@@ -23,7 +23,7 @@ def _check_span(source: GraphNode, target: GraphNode, relation: EdgeType) -> Non
         raise ValueError(f"{relation} span mismatch from node {source.id} to {target.id}")
 
 
-def coarsen_cpg(graph: FunctionGraph) -> FunctionGraph:
+def coarsen_cpg(graph: FunctionGraph, *, preserve_cfg_anchors: bool = False) -> FunctionGraph:
     """Contract AST detail into its nearest retained ancestor.
 
     Preserve original source spans and node order. Remap IDs densely, keeping
@@ -47,12 +47,14 @@ def coarsen_cpg(graph: FunctionGraph) -> FunctionGraph:
             children[edge.source].append(edge.target)
 
     # Traverse once, independent of input IDs, span ties and edge order.
+    # Expression-bodied languages may have no *_statement syntax at all.
+    anchors_to_keep = {e.source for e in graph.edges if e.type == EdgeType.AST_CFG} if preserve_cfg_anchors else set()
     owner = {}
     stack = [(node_id, node_id) for node_id in ast if node_id not in has_parent]
     while stack:
         node_id, ancestor = stack.pop()
         kind = by_id[node_id].type
-        if kind.endswith("_statement") or kind in _BOUNDARIES:
+        if kind.endswith("_statement") or kind in _BOUNDARIES or node_id in anchors_to_keep:
             ancestor = node_id
         owner[node_id] = ancestor
         stack.extend((child, ancestor) for child in children[node_id])

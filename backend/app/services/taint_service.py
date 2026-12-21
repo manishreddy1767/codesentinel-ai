@@ -1,5 +1,6 @@
 import re
 
+from app.language_registry import detect_language, rule_profile
 from app.services.language_rules import (
     BARE_SINKS,
     EXTRA_TAINT_SINKS,
@@ -671,10 +672,11 @@ def get_sanitizers(language: str | None = None) -> set:
 def get_taint_sinks(language: str | None = None) -> dict:
     """Return language-specific taint sinks."""
 
+    language = rule_profile(language)
     if language == "python":
         return PYTHON_TAINT_SINKS
 
-    if language in ("javascript", "typescript"):
+    if language == "javascript":
         return JAVASCRIPT_TAINT_SINKS
 
     if language in TAINT_PROFILES:
@@ -843,12 +845,7 @@ def detect_taint_flows(
     language: str | None = None,
 ) -> list:
     """
-    Detect taint flows while respecting source-code order.
-
-    Supports:
-    - C/C++
-    - Python
-    - JavaScript
+    Detect taint flows in source order using the registered rule profile.
     """
 
     vulnerabilities = []
@@ -857,28 +854,9 @@ def detect_taint_flows(
     sanitized = set()
 
     if language is None:
-
-        if (
-            "console.log" in code
-            or "const " in code
-            or "let " in code
-            or "function " in code
-            or "=>" in code
-        ):
-            language = "javascript"
-
-        elif (
-            re.search(r'\bdef\s+\w+\s*\(', code)
-            or re.search(r'\bimport\s+\w+', code)
-            or re.search(r'\binput\s*\(', code)
-        ):
-            language = "python"
-
-        else:
-            language = "cpp"
-
-    if language == "typescript":
-        language = "javascript"  # same sources, sinks and syntax
+        detected = detect_language(code)
+        language = "cpp" if detected == "unknown" else detected
+    language = rule_profile(language)
 
     profile = TAINT_PROFILES.get(language)
 

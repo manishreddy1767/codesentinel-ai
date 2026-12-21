@@ -2,7 +2,7 @@ from bisect import bisect_left, bisect_right
 
 from app.services.ast_service import build_ast_graph
 from app.services.cfg_service import build_cfg
-from app.services.dfg_service import build_dfg
+from app.services.dfg_service import IDENTIFIER_TYPES, build_dfg
 
 
 def _containing_spans(ast_by_span, missing):
@@ -49,7 +49,7 @@ def _containing_spans(ast_by_span, missing):
     return matches
 
 
-def build_cpg(root_node):
+def build_cpg(root_node, *, language=None):
     """
     Builds a Code Property Graph (CPG).
 
@@ -71,11 +71,12 @@ def build_cpg(root_node):
         root_node
     )
 
-    cfg_graph = build_cfg(
-        root_node
-    )
+    cfg_graph = build_cfg(root_node) if language is None else build_cfg(root_node, language=language)
 
-    dfg_graph = build_dfg(root_node, cfg=cfg_graph)
+    dfg_graph = (
+        build_dfg(root_node, cfg=cfg_graph, language=language)
+        if language else build_dfg(root_node, cfg=cfg_graph)
+    )
 
     ast_nodes = ast_graph["nodes"]
     ast_edges = ast_graph["edges"]
@@ -238,7 +239,10 @@ def build_cpg(root_node):
 
         ast_by_span.setdefault(span, ast_node)
 
-        if ast_node.get("type") == "identifier":
+        if ast_node.get("type") in IDENTIFIER_TYPES or ast_node.get("type") in {
+            "shorthand_property_identifier", "shorthand_property_identifier_pattern",
+            "member_expression", "attribute", "field_access"
+        }:
             identifier_by_span.setdefault(span, ast_node)
 
     missing = {

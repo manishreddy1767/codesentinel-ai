@@ -40,6 +40,7 @@ from app.language_registry import (
     EXTENSION_TO_LANGUAGE,
     LANGUAGES,
     SUPPORTED_LANGUAGES,
+    language_for_path,
     normalize_language,
 )
 
@@ -79,7 +80,7 @@ class ScanResult:
 def _language_for(path: str, override: str | None) -> str | None:
     if override:
         return override
-    return EXTENSION_TO_LANGUAGE.get(PurePosixPath(path).suffix.lower())
+    return language_for_path(PurePosixPath(path).suffix)
 
 
 def _display_path(path: Path) -> str:
