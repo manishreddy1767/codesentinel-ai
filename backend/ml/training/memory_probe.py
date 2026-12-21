@@ -149,6 +149,8 @@ def main() -> None:
     parser.add_argument("--no-amp", action="store_true")
     parser.add_argument("--no-grad-checkpointing", action="store_true")
     args = parser.parse_args()
+    from backend.ml.training.freeze import require_training_allowed
+    require_training_allowed()
 
     print("=" * 78)
     print("CODESENTINEL - STAGE I: GPU MEMORY PROBE")

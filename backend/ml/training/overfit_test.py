@@ -116,6 +116,8 @@ def main() -> None:
     )
     parser.add_argument("--cpu", action="store_true")
     args = parser.parse_args()
+    from backend.ml.training.freeze import require_training_allowed
+    require_training_allowed()
 
     print("=" * 74)
     print("CODESENTINEL - STAGE J: SMALL OVERFIT TEST")

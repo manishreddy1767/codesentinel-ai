@@ -18,6 +18,9 @@ def main():
     parser.add_argument('--gamma',type=int,choices=(0,1,2),required=True)
     parser.add_argument('--weight-percent',type=int,choices=(50,100),required=True)
     args=parser.parse_args()
+    from backend.ml.training.freeze import require_training_allowed
+    if args.run:
+        require_training_allowed()
     old=Path('artifacts/checkpoints/rtx4050/hybrid-rgcn/seed42/bf16')
     profile=json.loads((old/'profile.json').read_bytes())
     root=Path('artifacts/primevul_v2')

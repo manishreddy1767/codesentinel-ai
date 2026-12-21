@@ -77,6 +77,9 @@ def main():
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    from backend.ml.training.freeze import require_training_allowed
+    if args.run:
+        require_training_allowed()
     options, env = profile(args.name)
     check_inputs(options)
     spec = json.dumps(dict(options=options, environment=env), indent=2, sort_keys=True)

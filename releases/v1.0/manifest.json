@@ -1,0 +1,46 @@
+{
+  "version": "1.0",
+  "training": "frozen",
+  "models": {
+    "primary": {
+      "name": "Hybrid R-GCN V2",
+      "epoch": 2,
+      "source": {
+        "path": "artifacts/checkpoints/primevul_v2/hybrid-rgcn/seed42-g2-w100/best_codebert.pt",
+        "sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0"
+      },
+      "checkpoint": {
+        "path": "artifacts/releases/v1.0/primary/best_codebert.pt",
+        "sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0"
+      },
+      "vocabulary": {
+        "path": "artifacts/releases/v1.0/primary/node_types.json",
+        "sha256": "659c81a019c7b6636ce6ef37865a64568f798385aed4ccc2b1362dcdaa934943"
+      },
+      "configuration": {
+        "path": "releases/v1.0/primary.json",
+        "sha256": "9df99a8b4b8040cac7acba448479c1baa5c23ea26226c956627248a4431784ea"
+      }
+    },
+    "secondary": {
+      "name": "GATv2",
+      "epoch": 2,
+      "source": {
+        "path": "artifacts/checkpoints/rtx4050/gatv2/seed42/bf16/best_codebert.pt",
+        "sha256": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea"
+      },
+      "checkpoint": {
+        "path": "artifacts/releases/v1.0/secondary/best_codebert.pt",
+        "sha256": "9b6df9e587e53c10d821db28cf9effdfdabaeb51a471bad31a2a4e76263053ea"
+      },
+      "vocabulary": {
+        "path": "artifacts/releases/v1.0/secondary/node_types.json",
+        "sha256": "659c81a019c7b6636ce6ef37865a64568f798385aed4ccc2b1362dcdaa934943"
+      },
+      "configuration": {
+        "path": "releases/v1.0/secondary.json",
+        "sha256": "0699a4e0b322d08758a068e4d7641e4ac5b8167f71b2e0cdc7af486ea0f606ea"
+      }
+    }
+  }
+}

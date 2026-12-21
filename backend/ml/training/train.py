@@ -246,6 +246,8 @@ def parse_training_args(argv=None):
 
 def main() -> None:
     args = parse_training_args()
+    from backend.ml.training.freeze import require_training_allowed
+    require_training_allowed()
     graph = args.architecture == "graphcodebert"
 
     print("=" * 70)

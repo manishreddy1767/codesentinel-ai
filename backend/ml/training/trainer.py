@@ -24,6 +24,7 @@ from backend.ml import config
 from backend.ml.models.collate import batch_to_device, forward_batch
 from backend.ml.training import checkpoint as ckpt
 from backend.ml.training.gradient_diagnostics import summarize_gradients
+from backend.ml.training.freeze import require_training_allowed
 from backend.ml.training.metrics import compute_metrics, find_best_threshold
 from backend.ml.utils.gpu import memory_report, reset_peak_memory
 
@@ -610,6 +611,7 @@ class Trainer:
         return True
 
     def train_epoch(self, epoch: int, skip_batches: int = 0) -> dict:
+        require_training_allowed(self.checkpoint_dir)
         self.model.train()
         reset_peak_memory()
 
@@ -844,6 +846,7 @@ class Trainer:
         return score > self.best_score + self.min_delta
 
     def fit(self) -> dict:
+        require_training_allowed(self.checkpoint_dir)
         print("\n" + "=" * 70)
         print("TRAINING")
         print("=" * 70)
