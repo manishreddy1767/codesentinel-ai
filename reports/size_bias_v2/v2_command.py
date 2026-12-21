@@ -6,12 +6,15 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
+import shutil
 from backend.ml.training.rtx4050 import arguments
 
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--run',action='store_true')
+    parser.add_argument('--resume',action='store_true')
     parser.add_argument('--gamma',type=int,choices=(0,1,2),required=True)
     parser.add_argument('--weight-percent',type=int,choices=(50,100),required=True)
     args=parser.parse_args()
@@ -34,24 +37,59 @@ def main():
         assert (dev/'graphcodebert'/f'primevul_{split}_chunked.jsonl').is_file()
     env=dict(os.environ,**profile['environment'])
     env.update(CODESENTINEL_PREFETCH_ONE='1',CODESENTINEL_SAVE_VALID_PREDICTIONS='1')
-    cmd=[sys.executable,'-B','-u','-m','backend.ml.training.train',*arguments(opts)]
+    if dest.resolve().parent != Path('artifacts/checkpoints/primevul_v2/hybrid-rgcn').absolute():
+        raise ValueError('Unexpected checkpoint location')
+    saved=dict(environment={k:env[k] for k in set(profile['environment'])|{'CODESENTINEL_PREFETCH_ONE','CODESENTINEL_SAVE_VALID_PREDICTIONS'}},options=opts)
+    if args.resume:
+        if not (dest/'latest_checkpoint.pt').is_file() or json.loads((dest/'profile.json').read_bytes())!=saved:
+            raise ValueError('Missing resume state or mismatched profile')
+    cli=arguments(opts)+(['--resume'] if args.resume else [])
+    cmd=[sys.executable,'-B','-u','-m','backend.ml.training.train',*cli]
     print(subprocess.list2cmdline(cmd),flush=True)
     if not args.run:
         from backend.ml.training.train import parse_training_args
-        parsed=parse_training_args(arguments(opts))
-        assert parsed.checkpoint_dir==dest and not parsed.resume
+        parsed=parse_training_args(cli)
+        assert parsed.checkpoint_dir==dest and parsed.resume==args.resume
         return
     if not __debug__:
         raise RuntimeError('Run without Python optimization')
     power=ctypes.windll.kernel32.SetThreadExecutionState
-    if not power(0x80000001):
+    if not power(0x80000003):
         raise OSError('Cannot acquire sleep hold')
     try:
-        dest.mkdir(parents=True,exist_ok=False)
-        (dest/'profile.json').write_text(json.dumps(dict(environment={k:env[k] for k in set(profile['environment'])|{'CODESENTINEL_PREFETCH_ONE','CODESENTINEL_SAVE_VALID_PREDICTIONS'}},options=opts),indent=2))
-        subprocess.run(cmd,env=env,check=True)
+        import msvcrt
+        subprocess.run([sys.executable,'-B','-c','import torch,sys; sys.exit(0 if torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False) else 1)'],env=env,check=True)
+        if shutil.disk_usage('.').free < 6*1024**3:
+            raise RuntimeError('Insufficient checkpoint space')
+        dest.mkdir(parents=True,exist_ok=args.resume)
+        with (dest/'run.lock').open('a+b') as lock, (dest/'training.log').open('a',encoding='utf8') as log:
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
+            if not args.resume:
+                (dest/'profile.json').write_text(json.dumps(saved,indent=2))
+            env['PYTHONIOENCODING']='utf-8'
+            print(time.ctime(),'sleep hold active',cmd,file=log,flush=True)
+            with subprocess.Popen(cmd,env=env,stdout=log,stderr=subprocess.STDOUT) as job:
+                print('Training PID',job.pid,flush=True)
+                with (dest/'gpu.csv').open('a',encoding='utf8') as gpu:
+                    while job.poll() is None:
+                        try:
+                            subprocess.run(['nvidia-smi','--query-gpu=timestamp,utilization.gpu,memory.used,temperature.gpu,power.draw','--format=csv,noheader,nounits'],stdout=gpu,timeout=15)
+                        except (OSError,subprocess.TimeoutExpired) as exc:
+                            print(exc,flush=True)
+                        try:job.wait(timeout=60)
+                        except subprocess.TimeoutExpired:pass
+                if job.returncode:
+                    raise RuntimeError(f'Training exited {job.returncode}, see {log.name}')
+            with (dest/'training.log').open('rb') as trace:
+                trace.seek(max(0,trace.seek(0,2)-4096))
+                if b'restored to best epoch' not in trace.read() or not (dest/'best_codebert.pt').is_file():
+                    raise RuntimeError('Best checkpoint restoration unconfirmed')
+            print(time.ctime(),'best checkpoint restored',file=log,flush=True)
     finally:
-        power(0x80000000)
+        if not power(0x80000000):
+            raise OSError('Sleep hold release failed')
+        print('Sleep hold released',flush=True)
 
 
 if __name__=='__main__':
