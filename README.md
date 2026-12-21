@@ -1,317 +1,257 @@
 # CodeSentinel AI
 
-[Frozen v1.0 models](releases/v1.0/README.md) · [Research and repository audit](research/README.md)
+**Version 1.0.0 · Updated 21 December 2026 · [MIT license](LICENSE)**
 
-[![tests](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml)
+CodeSentinel AI reviews source code in **13 languages**. Scan a file, directory or ZIP from the command line, or use the web interface and FastAPI service to review findings and export reports. The scanner parses submitted code without executing it.
 
-Source-code vulnerability detection: a FastAPI service that parses 13
-languages with tree-sitter (C, C++, Java, JavaScript, TypeScript, Python, Go,
-Rust, C#, PHP, Ruby, Kotlin, Swift), builds a code property graph
-(AST + CFG + DFG), runs rule-based and taint analysis, scores C/C++ functions
-with a CodeBERT classifier trained on PrimeVul, stores results, and serves a
-static web frontend.
+**Start with [the CLI](#scan-from-the-command-line)** for local checks or CI. **Use [the web app](#run-the-web-app)** for interactive review. Both support static analysis without a GPU, dataset or model checkpoint.
 
-## Status (30 Nov 2026)
+[Languages](#language-coverage) · [API](#api) · [Configuration](#configuration) · [Frozen models](#frozen-models-and-validation-results) · [Verification](#verification) · [Repository guide](#repository-guide)
 
-| Area | State |
-|---|---|
-| Backend API — analyze snippet / file / ZIP repository, history, stats, reports, delete, health | complete, tested |
-| AST, CFG, DFG, code property graph — 13 languages | complete, tested per construct per language |
-| Rule and taint detectors — 13 languages | complete; corpus-tested; on real CVE-fix pairs (CrossVul, 11 languages) they do **not** separate vulnerable from fixed files — see below |
-| Frontend — dashboard, analyze, results, details, history, reports, repository | complete, every page on the live API |
-| CodeBERT model — trained 6 epochs, test split evaluated once | complete (results below) |
-| Model scores in the API, results page and reports | complete (C/C++, advisory) |
-| Multi-language model (PHP, JS, Python, Java, Ruby, Go) | **complete, tested once** — F1 0.2335, PR-AUC 0.1643; see `reports/MULTILANG_DATASET_CARD.md` |
-| Command line (`codesentinel scan`, SARIF), GitHub Action, pre-commit hook | complete, checked in CI |
-| CI (Ubuntu + Windows, Docker, CLI, browser tests, lint) · Docker image | complete, green |
-| Security: debug off, optional API key, rate limit, CORS without credentials | complete, tested |
-| Tests | **899 passing**, plus 11 opt-in (1 real-checkpoint, 10 browser) |
+## Scan from the command line
 
-## Results
+Use Python 3.12 or later. From the repository root, create a virtual environment with `python -m venv .venv`. Activate it with the command for your shell.
 
-PrimeVul **test** split (25,911 functions, 695 vulnerable), scored once, at the
-threshold frozen on validation:
+| Shell | Activation command |
+| --- | --- |
+| PowerShell | `.\.venv\Scripts\Activate.ps1` |
+| Bash or Zsh | `source .venv/bin/activate` |
 
-| Detector | Precision | Recall | **F1** | **PR-AUC** |
-|---|---|---|---|---|
-| **CodeBERT (this project)** | 0.1739 | 0.3540 | **0.2332** | **0.1632** |
-| Rules engine | 0.1132 | 0.0432 | 0.0625 | 0.0305 |
-| Taint engine | 0.0000 | 0.0000 | 0.0000 | 0.0268 |
-| CodeBERT, PrimeVul paper (Ding et al.) | — | — | 0.2086 | — |
-| Chance (always positive) | 0.0268 | 1.0000 | 0.0522 | 0.0268 |
+Install the scanner and try it on one file.
 
-- The model's F1 is more than 3× the rules engine's (rules re-measured
-  after two false-positive fixes on 30 Nov) and reaches 6.1× chance
-  PR-AUC; it is at or slightly above the published CodeBERT result.
-- About **one alert in six is a real vulnerability** (246 found, 1,169 false
-  alarms, 449 missed).
-- **Main limitation: length bias.** Recall is 0 for functions under 360
-  characters and 0.57 for the longest tenth, so short vulnerable functions are
-  rarely flagged. This is why the model's score is shown beside the rule
-  findings and never changes the security score.
-
-Full results, protocol and error analysis: [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md).
-
-**Rule and taint detectors on real CVE fixes (CrossVul).** On 9,923
-before/after pairs in 11 languages, precision is 0.499 and PR-AUC 0.500
-against a 0.50 chance rate: the detectors fire on risky APIs, but those APIs
-are still present after the typical one-line fix. Details and next steps:
-[reports/CROSSVUL_EVALUATION.md](reports/CROSSVUL_EVALUATION.md); the plan to
-finish the project: [reports/COMPLETION_GUIDE.md](reports/COMPLETION_GUIDE.md).
-
-## Layout
-
-```
-backend/
-├── app/        FastAPI service: AST / CFG / DFG / CPG, rule + taint
-│               detection, risk scoring, SQLite result store, reports
-├── ml/         CodeBERT vulnerability classifier  -> backend/ml/README.md
-└── tests/      pytest suite (API, graphs, detectors, ML pipeline)
-frontend/       static pages + ES modules talking to the API
-data/           datasets, checkpoints, the analysis DB (gitignored) -> data/README.md
-reports/        final evaluation, dataset card, protocol, reproducibility, audit
-scripts/        data rebuild, training supervisor, checkpoint verification, analysis tools
-```
-
-## Setup
-
-```bash
-python -m venv .venv
-# PyTorch first: CUDA wheels are only on the PyTorch index (see requirements-ml.txt)
-.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-.venv/Scripts/python -m pip install -r backend/requirements.txt
-```
-
-| File | Installs |
-|---|---|
-| `backend/requirements-app.txt` | API only — enough to run the analyzer and frontend (no torch) |
-| `backend/requirements-ml.txt` | + ML pipeline |
-| `backend/requirements-dev.txt` / `requirements.txt` | + test suite |
-
-## Run
-
-```bash
-# API on :8000 (from backend/)
-cd backend && ../.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
-
-# Frontend on :5500 (from frontend/), then open http://localhost:5500
-cd frontend && ../.venv/Scripts/python -m http.server 5500
-```
-
-### Command line
-
-```bash
-pip install .                                    # provides the `codesentinel` command
-codesentinel scan src/                           # file, directory or .zip
-codesentinel scan . --format sarif -o results.sarif
-codesentinel scan . --fail-on high               # exit 1 if any HIGH or CRITICAL finding
-codesentinel scan app.zip --format markdown -o report.md
+```sh
+python -m pip install -e .
 codesentinel languages
+codesentinel scan backend/app/main.py
 ```
 
-Formats: `text` (default), `json`, `sarif` (2.1.0, for GitHub code scanning
-and other CI tools) and `markdown`. `--min-severity` hides lower findings from
-the report without changing the `--fail-on` gate. Vendored directories
-(`node_modules`, `vendor`, …), files over 1 MB and non-UTF-8 files are skipped
-and counted. Nothing is stored or executed. `--ml` adds CodeBERT scores for
-C/C++ when run from a source checkout with torch and a trained checkpoint.
+For your own project, replace the example paths with a source directory or ZIP archive.
 
-### In CI and before each commit
+```sh
+codesentinel scan src/ --min-severity medium
+codesentinel scan src/ --format sarif -o results.sarif --fail-on high
+codesentinel scan app.zip --format markdown -o report.md
+codesentinel scan src/ --format json -o findings.json
+```
 
-GitHub Action — scans and uploads SARIF to the repository's
-Security → Code scanning tab, with alerts on pull-request diffs:
+- The default report is plain text. JSON, Markdown and SARIF 2.1.0 are also available.
+- `--fail-on high` returns exit code 1 for HIGH or CRITICAL findings. `--min-severity` filters the displayed report independently. Exit code 2 indicates a usage or scan error.
+- Check skipped-file counts before interpreting a clean report. The scanner skips unsupported, oversized and non-UTF-8 files and excludes common dependency directories.
+- The CLI does not write analysis history to the API database. Treat exported reports as sensitive because findings can include source lines.
+
+### CI and pre-commit
+
+The [GitHub Action](action.yml) produces SARIF. The [repository workflow](.github/workflows/codesentinel-scan.yml) shows the scan and upload steps. For a local checkout, the following steps fit inside a GitHub Actions job.
 
 ```yaml
-permissions: { contents: read, security-events: write }
+permissions:
+  contents: read
+  security-events: write
 steps:
   - uses: actions/checkout@v4
   - id: scan
-    uses: manishreddy1767/codesentinel-ai@main
+    uses: ./
     with:
-      paths: src
-      exclude: "tests/* vendor/*"
-      fail-on: HIGH          # optional: fail the job
+      paths: backend/app
+      fail-on: HIGH
   - uses: github/codeql-action/upload-sarif@v3
-    if: always()
-    with: { sarif_file: "${{ steps.scan.outputs.sarif-file }}" }
+    if: always() && steps.scan.outputs.sarif-file != ''
+    with:
+      sarif_file: ${{ steps.scan.outputs.sarif-file }}
 ```
 
-This repository scans itself the same way
-(`.github/workflows/codesentinel-scan.yml`).
+The [pre-commit hook](.pre-commit-hooks.yaml) checks staged files. Review a finding before suppressing its line with a `codesentinel: ignore` comment. Reports count suppressed findings.
 
-pre-commit hook — blocks commits that add HIGH or CRITICAL findings:
+## Run the web app
 
-```yaml
-repos:
-  - repo: https://github.com/manishreddy1767/codesentinel-ai
-    rev: main
-    hooks:
-      - id: codesentinel
-```
+### Docker Compose
 
-A reviewed line can be silenced with a `codesentinel: ignore` comment; such
-lines are counted in every report.
-
-### With Docker
-
-```bash
+```sh
 docker compose up --build
-# web UI:   http://localhost:8000/ui/
-# API docs: http://localhost:8000/docs
 ```
 
-One container serves the API and the web UI, runs as a non-root user, and
-keeps analyses in the `codesentinel-data` volume. Model scores are off in the
-default image; build with `WITH_ML=1` (in `docker-compose.yml`) and put
-`checkpoints/best_codebert.pt` and `checkpoints/decision_policy.json` in the
-volume to enable them. `DEBUG` is off by default: unexpected errors return a
-generic message with an error id that matches the server log.
+Open the [web interface](http://localhost:8000/ui/), [interactive API docs](http://localhost:8000/docs) or [health check](http://localhost:8000/health). Compose serves the UI and API together, stores history in the `codesentinel-data` volume and omits PyTorch by default. Set `API_KEY` before exposing the service to other users.
 
-### Deploying
+### Local Python environment
 
-Every setting is an environment variable (or a line in `backend/.env`):
+After the editable install, use one terminal to serve the API and UI together. Run from the repository root.
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `API_KEY` | unset | when set, every route except `/health` needs `X-API-Key: <key>`; enter it in the UI under Settings → API connection |
-| `RATE_LIMIT_PER_MINUTE` | `0` (off; `30` in Docker) | analyses per client IP per minute; excess requests get 429 with `Retry-After` |
-| `CORS_ALLOW_ORIGINS` | local dev origins | comma-separated origins allowed to call the API from a browser; credentials are never allowed |
-| `DEBUG` | `false` | when true, error responses include exception text |
-| `DATABASE_PATH` | `data/codesentinel.db` | SQLite file for stored analyses |
-| `SERVE_FRONTEND` | unset (set in Docker) | directory of the web UI to serve at `/ui/` |
-| `MAX_UPLOAD_BYTES`, `MAX_ARCHIVE_BYTES`, `MAX_REPOSITORY_FILES` | 1 MB, 20 MB, 500 | upload limits |
-| `ML_ENABLED`, `ML_CHECKPOINT_PATH`, `ML_POLICY_PATH`, `ML_DEVICE` | on, `data/checkpoints/…`, cpu | model scores |
+**PowerShell**
 
-The rate limit keys on the client's socket address. Behind a reverse proxy
-every user shares the proxy's address, so rate-limit in the proxy instead
-and leave `RATE_LIMIT_PER_MINUTE=0`.
+```powershell
+$env:SERVE_FRONTEND = (Resolve-Path .\frontend).Path
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-Interactive API docs: <http://127.0.0.1:8000/docs>. Analyses are stored in
-`data/codesentinel.db`; set `DATABASE_PATH` to move it. Source code is never
-stored — only findings and a SHA-256 of the input.
+**Linux or macOS**
+
+```sh
+SERVE_FRONTEND="$PWD/frontend" python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+For API-only development, omit `SERVE_FRONTEND`. To serve the frontend separately, run `python -m http.server 5500 --directory frontend` in a second terminal and open <http://localhost:5500>.
 
 ## API
 
-| Method | Path | Purpose |
-|---|---|---|
-| GET | `/health` | status, version, storage, per-language parser and ML-model checks |
-| GET | `/supported-languages` | languages, extensions, parser availability |
-| POST | `/analyze` | analyze a code snippet (JSON); C/C++ also get per-function model scores |
-| POST | `/analyze/file` | analyze one uploaded source file (≤ 1 MB) |
-| POST | `/analyze/repository` | analyze every source file in a ZIP (≤ 20 MB, 500 files); never extracted or executed |
-| GET | `/analyses` | stored analyses, newest first; `limit`, `offset`, `language`, `risk_level` |
-| GET | `/analyses/stats` | totals across stored analyses |
-| GET | `/analysis/{id}` | one stored analysis, exactly as first returned |
-| GET | `/analysis/{id}/report` | download as Markdown (`format=markdown`) or JSON |
-| DELETE | `/analysis/{id}` | delete a stored analysis |
+With the server running, submit a small Python example. The request requires `code` and `language`. The filename is optional.
 
-## Supported languages
+```python
+import json
+from urllib.request import Request, urlopen
 
-| Language | Extensions | Typical findings |
-|---|---|---|
-| C, C++ | `.c .h .cpp .cc .cxx .hpp .hh` | unsafe copies, format strings, command injection, weak crypto |
-| Java | `.java` | `Runtime.exec`, SQL concatenation, `ObjectInputStream`, weak crypto |
-| JavaScript, TypeScript | `.js .mjs .cjs .ts .tsx .mts .cts` | `eval`, `innerHTML`, `child_process`, SQL templates |
-| Python | `.py` | `eval`, `os.system`, `shell=True`, SQL formatting, pickle/yaml |
-| Go | `.go` | `exec.Command`, SQL via `Sprintf`, `template.HTML`, `fmt.Printf(var)`, TLS verify off |
-| Rust | `.rs` | shell `Command`, SQL via `format!`, `unsafe`, `transmute` |
-| C# | `.cs` | `Process.Start`, `SqlCommand` concatenation/interpolation, `BinaryFormatter`, `Html.Raw`, XXE |
-| PHP | `.php` | `system`/`shell_exec`, `mysqli_query` with `$_GET`, `eval`, `unserialize`, dynamic `include`, echoed superglobals |
-| Ruby | `.rb` | `system`/backticks with `#{}`, `find_by_sql`, `eval`, `Marshal.load`, `html_safe` |
-| Kotlin | `.kt .kts` | `Runtime.exec`, `rawQuery` templates, `ObjectInputStream`, `addJavascriptInterface` |
-| Swift | `.swift` | `Process`, `sqlite3_exec` interpolation, `NSKeyedUnarchiver`, `Insecure.MD5` |
-
-Every language also gets hardcoded-secret and weak-crypto checks. The
-language list lives in one place, `backend/app/language_registry.py`; rules
-for the eight languages added on 30 Nov are in
-`backend/app/services/language_rules.py`.
-
-## Static analysis coverage
-
-CFG and DFG construction covers all thirteen languages: if/else/elif/elsif,
-while/until, do-while/repeat-while, C-style and range for loops (including
-Go's three `for` forms and Rust `loop`), break/continue/next, return,
-throw/raise/panic, try/catch/rescue/finally/ensure (and Swift `do`/`catch`,
-`guard`), parameters, declarations, plain/compound/destructuring assignment,
-and module-level script code. Known limits — `switch`/`match`/`when` as one
-node, flow-insensitive DFG across branches — are documented at the top of
-`backend/app/services/cfg_service.py` and `dfg_service.py`.
-
-Detectors cover, per language, the classes listed in
-`backend/tests/test_language_corpus.py`. That file is a regression corpus,
-not a benchmark; measured real-data results (C/C++ only — PrimeVul has no
-other languages) are in `reports/FINAL_EVALUATION.md`.
-
-## Model scores in the API
-
-For C and C++ input, `/analyze` and `/analyze/file` also return an
-`ml_prediction` section: every function is scored by the trained CodeBERT
-classifier and compared with the threshold frozen on the validation split
-(`data/checkpoints/decision_policy.json`). The results page shows it as a
-separate panel and the Markdown report includes it.
-
-It is deliberately additive: it never creates findings and never changes the
-security score, because at its operating point the model is a ranking signal
-for review, not a verdict (see `reports/FINAL_EVALUATION.md`). Other languages
-are reported as not applicable — the model was trained on C/C++ only.
-
-The model loads lazily on CPU on the first C/C++ request (~0.5 GB RAM). If the
-checkpoint or policy is missing, the policy is older than the checkpoint, or
-torch is not installed, the section reports `available: false` with the
-reason and the rest of the analysis is unaffected. `GET /health` reports
-`checks.ml_model` without loading it. Settings (env vars): `ML_ENABLED`,
-`ML_CHECKPOINT_PATH`, `ML_POLICY_PATH`, `ML_DEVICE` (`cpu`/`cuda`),
-`ML_MAX_FUNCTIONS` (50).
-
-## ML module
-
-A hierarchical [`microsoft/codebert-base`](https://huggingface.co/microsoft/codebert-base)
-classifier that predicts whether a function is vulnerable (`1`) or benign (`0`),
-trained on PrimeVul. Full documentation — data pipeline, class imbalance,
-chunking, architecture, training, checkpoint/resume, threshold selection and
-evaluation — is in **[backend/ml/README.md](backend/ml/README.md)**; the exact
-command sequence is in [reports/REPRODUCIBILITY.md](reports/REPRODUCIBILITY.md).
-
-## Tests
-
-From the repository root (the root `conftest.py` sets up both import roots
-and gives every test its own throwaway analysis database):
-
-```bash
-.venv/Scripts/python -m pytest backend/tests -q
+payload = {"language": "python", "code": "def add(a, b):\n    return a + b\n"}
+request = Request(
+    "http://127.0.0.1:8000/analyze",
+    data=json.dumps(payload).encode(),
+    headers={"Content-Type": "application/json"},
+)
+with urlopen(request, timeout=30) as response:
+    print(json.load(response))
 ```
 
-No dataset, checkpoint or GPU is required; ML tests use a fake model, and the
-one test that scores with the real checkpoint runs only with
-`CODESENTINEL_ML_E2E=1`. 899 tests pass on a CPU-only install. Browser tests
-(Playwright) run with `CODESENTINEL_E2E=1`; see `backend/tests/e2e/`.
+If authentication is enabled, add the `X-API-Key` header or enter the key under **Settings → API connection** in the UI.
 
-## Documentation
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/health` | Check service, storage, parser and model availability |
+| GET | `/supported-languages` | Inspect registered languages, extensions and available parsers |
+| POST | `/analyze` | Analyze a JSON snippet |
+| POST | `/analyze/file` | Upload a source file |
+| POST | `/analyze/repository` | Analyze supported files inside a ZIP |
+| GET | `/analyses` | Browse history with pagination, language and risk filters |
+| GET | `/analyses/stats` | Summarize stored results |
+| GET | `/analysis/{id}` | Retrieve a stored result |
+| GET | `/analysis/{id}/report` | Export JSON or Markdown |
+| DELETE | `/analysis/{id}` | Remove a stored result |
 
-| Document | Contents |
-|---|---|
-| [reports/COMPLETION_GUIDE.md](reports/COMPLETION_GUIDE.md) | step-by-step guide to completing the project, with a definition of done |
-| [reports/PROGRESS_REPORT.md](reports/PROGRESS_REPORT.md) | what is done, what is left, estimates and recommended order |
-| [reports/CROSSVUL_EVALUATION.md](reports/CROSSVUL_EVALUATION.md) | rule and taint detectors on 9,923 real CVE-fix pairs in 11 languages |
-| [reports/FINAL_EVALUATION.md](reports/FINAL_EVALUATION.md) | test results, epoch trend, threshold and calibration, hybrids, error analysis |
-| [reports/COMPLETION_AUDIT.md](reports/COMPLETION_AUDIT.md) | every requirement with status and evidence |
-| [reports/REPRODUCIBILITY.md](reports/REPRODUCIBILITY.md) | environment and the exact commands, data to test evaluation |
-| [reports/EXPERIMENT_PROTOCOL.md](reports/EXPERIMENT_PROTOCOL.md) | the evaluation protocol, fixed in advance, and its recorded deviations |
-| [reports/DATASET_CARD.md](reports/DATASET_CARD.md) | PrimeVul as used here: leakage audit, splits, imbalance |
-| [reports/RESEARCH_CONTRIBUTION.md](reports/RESEARCH_CONTRIBUTION.md) | what was proposed vs built, and which claims are measured |
-| [PROJECT_STATUS.md](PROJECT_STATUS.md) | phase-by-phase status |
-| [backend/ml/README.md](backend/ml/README.md) | the ML pipeline in detail |
+### Configuration
 
-## Roadmap
+[Application settings](backend/app/config.py) read environment variables and a `.env` file in the working directory. The [Compose file](docker-compose.yml) supplies its own container settings.
 
-Done on 30 Nov: CLI, CI, pull-request scanning, Docker, hardening, browser
-tests (Phase 1 of [the completion guide](reports/COMPLETION_GUIDE.md)).
-Not implemented yet — estimates are rough:
+| Setting | Default or behavior |
+| --- | --- |
+| `API_KEY` | Unset. When configured, analysis, history and language routes require a key. Health remains public. |
+| `RATE_LIMIT_PER_MINUTE` | 0 locally, 30 in Compose. The limiter uses the client socket address. |
+| `CORS_ALLOW_ORIGINS` | Local development origins on ports 3000, 5173 and 5500 |
+| `DEBUG` | False. Keep disabled on shared deployments. |
+| `DATABASE_PATH` | SQLite history in `data/codesentinel.db` by default |
+| `SERVE_FRONTEND` | Optional static directory mounted at `/ui/` |
+| `MAX_UPLOAD_BYTES` | 1,000,000 bytes per uploaded file |
+| `MAX_ARCHIVE_BYTES` | 20,000,000 bytes per ZIP |
+| `MAX_REPOSITORY_FILES` | 500 files |
+| `MAX_REPOSITORY_TOTAL_BYTES` | 50,000,000 bytes across repository contents |
 
-| Item | What it involves | Estimate |
-|---|---|---|
-| **Detector trust** | line-level CrossVul scoring against the fix diffs, sanitizer-aware rules, more taint sources and sinks | ~4–6 days |
-| **More languages — model** | dataset built and audited (6 languages, 1,741 vulnerable training functions); six-epoch Run 2 completed; epoch 3 selected; test PR-AUC 0.1643, F1 0.2335 | per-language API integration and confidence work remain |
+Protect the database and reports as source-derived data. Behind a reverse proxy, configure per-client limits at the proxy to avoid grouping users under one address.
 
-Also not implemented: GraphCodeBERT and GATv2 graph models, multi-seed training
-runs, and a fix for the model's length bias.
+## Language coverage
+
+The [language registry](backend/app/language_registry.py) maps file extensions and aliases to Tree-sitter grammars, function types, analysis rules and model eligibility. The [regression corpus](backend/tests/test_language_corpus.py) contains representative examples for each language.
+
+| Language | Extensions | Example checks |
+| --- | --- | --- |
+| C | `.c .h` | Unsafe copies, format strings |
+| C++ | `.cpp .cc .cxx .hpp .hh` | Memory operations, command execution |
+| Python | `.py` | Dynamic evaluation, unsafe deserialization, disabled TLS verification |
+| Java | `.java` | SQL concatenation, object deserialization, hostname verification |
+| JavaScript | `.js .mjs .cjs` | Dynamic evaluation, HTML sinks, TLS settings |
+| TypeScript | `.ts .tsx .mts .cts` | JavaScript rules with TypeScript or TSX parsing |
+| PHP | `.php` | Dynamic includes, shell execution, unsafe deserialization |
+| Go | `.go` | SQL formatting, command execution, TLS verification |
+| Rust | `.rs` | Unsafe operations, shell commands, certificate checks |
+| C# | `.cs` | SQL construction, unsafe serialization, certificate callbacks |
+| Ruby | `.rb` | Shell interpolation, unsafe loading, TLS verification |
+| Kotlin | `.kt .kts` | SQL templates, JavaScript bridges |
+| Swift | `.swift` | Process execution, SQL interpolation, weak cryptography |
+
+### What the graphs capture
+
+The parser produces an **abstract syntax tree (AST)** with source spans. The **control-flow graph (CFG)** records possible execution paths. The **data-flow graph (DFG)** connects variable definitions to uses. The **code property graph (CPG)** combines these representations using source locations.
+
+- **C and C++** use CFG-based reaching definitions and model switch fallthrough, nested switches, breaks, labels and jumps.
+- **Python, Java, JavaScript and TypeScript** use reaching definitions within functions. Fixtures cover branch joins, loop back edges, exception handling, Python imports and comprehensions, Java fields and resources, and asynchronous callbacks and closures.
+- **Go, Rust, C#, PHP, Ruby, Kotlin and Swift** retain source-order definition linking. Their branch-sensitive data flow is more limited.
+
+Rule and taint checks run separately from graph construction. Findings need human review. Dynamic dispatch, aliases, computed properties, implicit exceptions and asynchronous execution order can obscure flows. A missing graph or skipped file indicates a coverage gap.
+
+See the [multilingual audit](reports/MULTILINGUAL_CPG_AUDIT.md), [verification report](reports/LANGUAGE_GRAPH_VERIFICATION.md) and [graph fixtures](backend/tests/test_language_graph_semantics.py). The [historical CrossVul evaluation](reports/CROSSVUL_EVALUATION.md) documents how often risky API patterns persisted after fixes. It predates the latest rule changes.
+
+## Optional model scores in the scanner
+
+The API and CLI use a **text classifier** for optional function-level scores. The existing CodeBERT configuration targets C/C++. Scores appear separately from static findings and do not change the security score. Use `--ml` in the CLI to request them.
+
+From a source checkout, install PyTorch and the [ML requirements](backend/requirements-ml.txt). Supply a compatible checkpoint, validation-selected policy and tokenizer. The default configuration uses these settings.
+
+| Setting | Default |
+| --- | --- |
+| `ML_ENABLED` / `ML_OFFLINE` | Both true |
+| `ML_CHECKPOINT_PATH` | `data/checkpoints/best_codebert.pt` |
+| `ML_POLICY_PATH` | `data/checkpoints/decision_policy.json` |
+| `ML_TOKENIZER_PATH` | Unset, uses the local model cache in offline mode |
+| `ML_DEVICE` / `ML_BATCH_SIZE` | CPU / 4 |
+| `ML_MAX_FUNCTIONS` / `ML_REPOSITORY_SECONDS` | 50 functions / 60 seconds |
+
+Check `/health` and the response's `ml_prediction` field for availability. Static analysis remains usable when scoring is unavailable. The [text scorer](backend/app/services/ml_service.py) rejects graph checkpoints. Pointing `ML_CHECKPOINT_PATH` at a frozen graph model will not enable graph inference.
+
+## Frozen models and validation results
+
+**Model training for v1.0 was frozen on 21 December 2026.** The [release manifest](releases/v1.0/manifest.json) records the primary and secondary models. No ensemble or automatic fallback was selected.
+
+| Role | Model | Selected epoch | Validation recall at 5% FPR | Validation PR-AUC |
+| --- | --- | ---: | ---: | ---: |
+| [Primary](releases/v1.0/primary.json) | Hybrid R-GCN V2 | 2 | 54.64% | 26.53% |
+| [Secondary](releases/v1.0/secondary.json) | GATv2 | 2 | 45.17% | 19.51% |
+
+Both runs used seed 42 and selected checkpoints by validation recall at a 5% false-positive rate (FPR), with PR-AUC breaking ties. **The cohorts differ.** Hybrid used expanded v2 graphs and GATv2 used the original pipeline. The table cannot establish a head-to-head improvement. The frozen graph models have no reported test-split evaluation.
+
+### Interpreting the primary model
+
+The Hybrid combines GraphCodeBERT with a two-layer relational graph convolutional network. It trained on 158,005 aligned PrimeVul functions, including 4,515 positives. Training stopped after epoch 5 and restored epoch 2.
+
+| Validation operating point | Threshold | Actual FPR | Precision | Recall | F2 | Full-source recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Empirical 5% FPR budget | 0.642432451248169 | 4.97% | 25.67% | 54.64% | 44.58% | 36.12% |
+| Saved F2 threshold | 0.63 | 5.84% | 24.57% | 60.55% | 46.83% | 40.03% |
+
+At the 5% budget, Hybrid detected **259 of 474 scored positives** and flagged 750 negatives. Another 243 positive functions were excluded from scoring. Counting them as misses gives **259 of 717 positives**, or **36.12% full-source recall**. The pooled threshold also flagged 262 of 265 negatives with more than 1,024 original nodes. Review project and graph-size effects before choosing an operating threshold.
+
+Read the [training report](reports/hybrid_v2_results/README.md) for epoch metrics and cohort comparisons, and the [release notes](releases/v1.0/README.md) for dependencies, thresholds and known limitations.
+
+### Artifact integrity
+
+Release metadata is tracked in Git. The local checkpoint copies under `artifacts/releases/v1.0/` are Git-ignored and must be transferred separately. With those copies present, verify SHA-256 fingerprints from the repository root.
+
+```sh
+python -B releases/v1.0/verify.py
+```
+
+Verification reads files without loading datasets or running inference. Graph inference requires compatible vocabularies, 34 directed relations and 773 node features. Hybrid also depends on matching tokenization and chunk settings. Preserve the original and release artifacts. The workspace training guard applies to launchers, resume commands and trainer runs.
+
+## Verification
+
+For development, use the [development requirements](backend/requirements-dev.txt), which include ML and application dependencies. The following CPU setup runs targeted checks without training.
+
+```sh
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r backend/requirements-dev.txt
+python -m pytest -q backend/tests/test_multilingual_registry.py backend/tests/test_language_graph_semantics.py
+python -m pytest -q backend/tests/test_language_corpus.py backend/tests/test_cli.py backend/tests/test_api.py
+git diff --check
+```
+
+The [21 December verification run](reports/LANGUAGE_GRAPH_VERIFICATION.md) covered a broader set of graph, API, CLI, model compatibility and language tests. It recorded **1,054 passes and one skipped opt-in model test**. These are regression results. They do not measure vulnerability detection accuracy.
+
+## Repository guide
+
+| Path | Contents |
+| --- | --- |
+| [backend/app](backend/app/) | FastAPI routes, CLI, parsers, graph builders, rules, scoring and persistence |
+| [backend/ml](backend/ml/) | Graph extraction, feature caches, datasets, models and evaluation |
+| [backend/tests](backend/tests/) | Synthetic fixtures, regression tests and integration checks |
+| [frontend](frontend/) | Browser UI and JavaScript modules |
+| [releases/v1.0](releases/v1.0/) | Frozen model metadata, configurations and fingerprint verification |
+| [reports](reports/) | Evaluation evidence, dataset cards, audits and limitations |
+| [research](research/README.md) | Experiment archive and reproducibility guide |
+| [data](data/README.md) | Local dataset and artifact guidance |
+| [scripts](scripts/) | Maintenance and verification utilities |
+
+For historical context, see the [architecture guide](docs/ARCHITECTURE.md), [earlier CodeBERT evaluation](reports/FINAL_EVALUATION.md) and [change log](CHANGELOG.md). Use the release manifest for the current frozen model identities.
