@@ -40,14 +40,14 @@ class CPGAlignment:
         if (hidden_states.ndim != 3 or hidden_states.size(0) != len(self.chunks)
                 or hidden_states.size(1) < max(len(c.input_ids) for c in self.chunks)):
             raise ValueError("expected contextual states matching the aligned chunks")
-        rows = []
-        for node in self.nodes:
-            if node.tokens:
-                chunks, positions = zip(*node.tokens)
-                rows.append(hidden_states[list(chunks), list(positions)].mean(dim=0))
-            else:
-                rows.append(hidden_states.new_zeros(hidden_states.size(-1)))
-        return torch.stack(rows)
+        # Use the v2 feature builder's FP32 segmented mean. Empty bags yield zeros.
+        width = hidden_states.size(1)
+        counts = torch.tensor([len(n.tokens) for n in self.nodes], device=hidden_states.device, dtype=torch.long)
+        ids = torch.tensor([j * width + p for n in self.nodes for j, p in n.tokens],
+                           device=hidden_states.device, dtype=torch.long)
+        return torch.nn.functional.embedding_bag(
+            ids, hidden_states.flatten(0, 1), counts.cumsum(0) - counts, mode="mean",
+        )
 
 
 def _graph_dfg(graph, source):

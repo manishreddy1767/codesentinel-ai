@@ -40,6 +40,7 @@ from app.language_registry import (
     EXTENSION_TO_LANGUAGE,
     LANGUAGES,
     SUPPORTED_LANGUAGES,
+    analysis_capabilities,
     language_for_path,
     normalize_language,
 )
@@ -216,6 +217,7 @@ def scan(
                 continue
             findings.append({**finding, "file": name})
         entry.update(findings=len(findings), security_risk=analysis["security_risk"])
+        entry["capabilities"] = analysis.get("capabilities")
         if with_ml:
             from app.services.ml_service import score_code
 
@@ -241,6 +243,28 @@ def _sorted(findings):
 
 def render_text(result: ScanResult) -> str:
     lines = []
+    notes = set()
+    for entry in result.files:
+        if prediction := entry.get("ml_prediction"):
+            if prediction["available"]:
+                name = prediction["model"].get("name", "CodeBERT")
+                lines.append(f"{entry['path']}  ML max {prediction['max_score']:.6f}  "
+                             f"{name}  threshold {prediction['threshold']}  "
+                             f"{prediction['flagged_count']} flagged, {prediction['functions_skipped']} skipped")
+                for fn in prediction["functions"]:
+                    status = "review" if fn["flagged"] else "below threshold"
+                    lines.append(f"  function {fn['name'] or '(unnamed)'} L{fn['start_line']}-{fn['end_line']}  "
+                                 f"{fn['score']:.6f}  margin {fn['threshold_margin']:+.6f}  {status}"
+                                 + ("  truncated" if fn["truncated"] else ""))
+                notes.add(prediction["note"])
+            else:
+                lines.append(f"{entry['path']}  ML unavailable ({prediction['reason']})")
+            for fn in prediction.get("unscored", []):
+                lines.append(f"  unscored {fn['name'] or '(snippet)'} L{fn['start_line']}-{fn['end_line']}  "
+                             f"{fn['reason']}")
+    lines.extend(sorted(notes))
+    if lines:
+        lines.append("Static findings")
     for f in _sorted(result.findings):
         location = f"{f['file']}:{f.get('line') or '?'}"
         lines.append(f"{location}  {str(f.get('severity', '')).upper():8} {f.get('cwe') or '-':8} "
@@ -325,6 +349,10 @@ def render_sarif(result: ScanResult) -> str:
             "results": results,
         }],
     }
+    reviews = [{"path": f["path"], "prediction": f["ml_prediction"]} for f in result.files if f.get("ml_prediction")]
+    if reviews:
+        # Keep ML outside localized SARIF results and CI severity gates.
+        sarif["runs"][0]["properties"] = {"functionReviews": reviews}
     return json.dumps(sarif, indent=2) + "\n"
 
 
@@ -347,6 +375,7 @@ def render_markdown(result: ScanResult, title: str) -> str:
             "files_with_findings": sum(1 for f in result.files if f.get("findings")),
         },
         "vulnerabilities": result.findings,
+        "files": result.files,
         "skipped": result.skipped,
     }
     return markdown_report(document)
@@ -377,7 +406,7 @@ def _parser() -> argparse.ArgumentParser:
     scan_cmd.add_argument("--exclude", action="append", default=[], metavar="GLOB",
                           help="skip paths matching this glob (repeatable), e.g. 'tests/*'")
     scan_cmd.add_argument("--ml", action="store_true",
-                          help="add CodeBERT scores for C/C++ (needs torch and a trained checkpoint)")
+                          help="add optional C/C++ function scores using the configured model")
 
     commands.add_parser("languages", help="list supported languages and extensions")
     return parser
@@ -388,7 +417,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "languages":
         for spec in LANGUAGES.values():
-            print(f"{spec.id:11} {spec.label:11} {' '.join(spec.extensions)}")
+            policy = analysis_capabilities(spec.id)["ml_policy"]
+            print(f"{spec.id:11} {spec.label:11} {' '.join(spec.extensions)}  ML={policy}")
         return 0
 
     language = None

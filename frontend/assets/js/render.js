@@ -184,7 +184,7 @@ function renderFinding(vulnerability, index) {
 }
 
 /**
- * CodeBERT per-function scores. Kept visually separate from the findings:
+ * Per-function scores. Kept visually separate from the findings:
  * the model is a ranking signal for review, not a detector, and it does not
  * change the security score above it. Returns null when the analysis carries
  * no ML section at all (repository uploads, older stored results).
@@ -198,13 +198,20 @@ export function renderMLPanel(result) {
 
   const head = el("div", "flex flex-wrap items-center gap-2 mb-2");
   head.appendChild(el("span", "material-symbols-outlined text-[18px] text-primary-container", "psychology"));
-  head.appendChild(el("span", "font-headline-md text-[14px] font-bold text-on-surface", "CodeBERT model score"));
+  const staticOnly = result.capabilities?.ml_policy === "static_only";
+  head.appendChild(el("span", "font-headline-md text-[14px] font-bold text-on-surface",
+    staticOnly ? "Static analysis only" : `${ml.model?.name || "CodeBERT"} model score`));
   panel.appendChild(head);
+
+  for (const fn of ml.unscored || []) {
+    panel.appendChild(el("p", "font-code-md text-[12px] text-on-surface-variant",
+      `Unscored · ${fn.name || "(snippet)"} · lines ${fn.start_line}–${fn.end_line} · ${fn.reason}`));
+  }
 
   if (!ml.available) {
     panel.appendChild(
       el("p", "font-body-md text-[12px] text-on-surface-variant",
-        `Not scored: ${ml.reason || "model unavailable"}.`),
+        staticOnly ? result.capabilities.limitation : `Not scored: ${ml.reason || "model unavailable"}.`),
     );
     return panel;
   }
@@ -222,7 +229,8 @@ export function renderMLPanel(result) {
 
   const table = el("table", "w-full text-left font-code-md text-[12px]");
   const headRow = el("tr", "text-on-surface-variant/70");
-  ["Function", "Lines", "Score", ""].forEach((label) => headRow.appendChild(el("th", "py-1 pr-3 font-medium", label)));
+  ["Function", "Range", "Score", "Margin", "Review"].forEach((label) =>
+    headRow.appendChild(el("th", "py-1 pr-3 font-medium", label)));
   const thead = el("thead");
   thead.appendChild(headRow);
   table.appendChild(thead);
@@ -233,19 +241,24 @@ export function renderMLPanel(result) {
     row.appendChild(el("td", "py-1 pr-3 text-on-surface", fn.name || "(whole snippet)"));
     row.appendChild(el("td", "py-1 pr-3 text-on-surface-variant", `${fn.start_line}–${fn.end_line}`));
     row.appendChild(el("td", "py-1 pr-3 text-on-surface", Number(fn.score).toFixed(3)));
+    const margin = fn.threshold_margin;
+    row.appendChild(el("td", "py-1 pr-3 text-on-surface-variant",
+      margin == null ? "—" : `${margin >= 0 ? "+" : ""}${Number(margin).toFixed(6)}`));
     row.appendChild(
       el("td", `py-1 ${fn.flagged ? "text-error font-bold" : "text-on-surface-variant/60"}`,
-        fn.flagged ? "review" : "—"),
+        `${fn.flagged ? "review" : "—"}${fn.truncated ? " · truncated" : ""}`),
     );
     tbody.appendChild(row);
   });
   table.appendChild(tbody);
-  panel.appendChild(table);
+  const scroller = el("div", "overflow-x-auto");
+  scroller.appendChild(table);
+  panel.appendChild(scroller);
 
   if (ml.functions_skipped) {
     panel.appendChild(
       el("p", "font-body-md text-[11px] text-on-surface-variant mt-2",
-        `${ml.functions_skipped} more function(s) not scored (per-request limit).`),
+        `${ml.functions_skipped} function(s) not scored due to limits or missing model inputs.`),
     );
   }
 
@@ -293,6 +306,16 @@ export function renderResult(container, result) {
       );
     }
     renderFileTable(container, result.files);
+    for (const file of result.files) {
+      if (!file.ml_prediction) continue;
+      const details = el("details", "mb-3");
+      details.appendChild(el("summary", "cursor-pointer font-code-md text-[12px] py-2",
+        `Function review · ${file.path}`));
+      details.addEventListener("toggle", () => {
+        if (details.open && details.children.length === 1) details.appendChild(renderMLPanel(file));
+      });
+      container.appendChild(details);
+    }
   }
 
   const findings = (result.vulnerabilities || [])
@@ -302,17 +325,17 @@ export function renderResult(container, result) {
   if (!findings.length) {
     const wrap = el("div", "flex flex-col items-center justify-center py-12 px-6 text-center gap-2");
     wrap.appendChild(el("span", "material-symbols-outlined text-[40px] text-primary-container", "verified"));
-    wrap.appendChild(el("p", "font-headline-md text-[16px] font-bold text-on-surface", "No vulnerabilities detected"));
+    wrap.appendChild(el("p", "font-headline-md text-[16px] font-bold text-on-surface", "No static findings"));
     wrap.appendChild(
       el("p", "font-body-md text-[13px] text-on-surface-variant max-w-md leading-relaxed",
-        "The rule and taint analyzers found nothing in this snippet. " +
-        "This is not a guarantee that the code is secure - it means these " +
-        "detectors did not fire."),
+        "The static checks found no matching rules or taint paths. Review any function scores separately. " +
+        "These checks cannot establish that the code is secure."),
     );
     container.appendChild(wrap);
     return;
   }
 
+  container.appendChild(el("h3", "font-headline-md font-bold my-3", "Static findings"));
   findings.forEach((v, i) => container.appendChild(renderFinding(v, i)));
 }
 
@@ -393,7 +416,7 @@ export function renderFileTable(container, files) {
   const wrap = el("div", "overflow-x-auto rounded-xl border border-white/10 mb-4");
   const table = el("table", "w-full text-left font-body-md text-[13px]");
   const head = el("tr", "bg-white/5 text-on-surface-variant text-[11px] uppercase tracking-wider");
-  ["File", "Language", "Score", "Risk", "Findings", "Model"].forEach((h) =>
+  ["File", "Language", "Static score", "Risk", "Findings", "ML max"].forEach((h) =>
     head.appendChild(el("th", "px-3 py-2 font-medium", h)),
   );
   const thead = el("thead");
@@ -418,10 +441,11 @@ export function renderFileTable(container, files) {
       // Model column: max function score, highlighted when above threshold.
       const ml = file.ml_prediction;
       row.appendChild(
-        ml
+        ml?.available
           ? el("td", `px-3 py-2 font-code-md ${ml.flagged ? "text-error font-bold" : "text-on-surface-variant"}`,
             `${Number(ml.max_score).toFixed(3)}${ml.flagged ? " review" : ""}`)
-          : el("td", "px-3 py-2 text-on-surface-variant/50", "—"),
+          : el("td", "px-3 py-2 text-on-surface-variant/50",
+            file.capabilities?.ml_policy === "static_only" ? "Static only" : ml?.reason || file.ml_reason || "—"),
       );
     }
     body.appendChild(row);

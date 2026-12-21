@@ -1,5 +1,5 @@
 """
-CodeBERT vulnerability scores for the analysis API.
+Hybrid R-GCN V2 scores for the analysis API with explicit legacy CodeBERT support.
 
 The trained classifier (backend/ml) predicts, per *function*, whether that
 function is vulnerable. This module makes that prediction available to the
@@ -7,21 +7,16 @@ API without letting it change anything else:
 
 * It is **additive**. The result is returned as a separate `ml_prediction`
   section. It does not create findings and does not move the rule-based
-  security score: at the validation-selected threshold the model is right
-  about one alert in six, which is useful as a ranking signal for review
-  but not as a verdict.
+  security score. Model scores are review signals.
 * It is **optional**. If torch/transformers are not installed, the
   checkpoint or decision policy is missing, or loading fails, the section
   says so (`available: false` with a reason) and the analysis still
   succeeds.
-* Only languages identified for the loaded checkpoint are scored.
-* It uses the **frozen decision policy** (`decision_policy.json`) written by
-  `select_threshold.py` on the validation split: the same threshold and the
-  same optional calibration as the reported test evaluation.
+* Only C/C++ languages covered by the validated checkpoint are scored.
+* The model and policy are bound by SHA-256 and selected on validation only.
 
 The model is loaded once, lazily, on the first request that needs it, on the
-device in `settings.ml_device` (CPU by default, so the API never competes
-with a training run for the GPU).
+device in `settings.ml_device`. Hybrid automatically falls back to CPU.
 """
 
 from __future__ import annotations
@@ -36,7 +31,7 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from app.config import settings
-from app.language_registry import LANGUAGES, PRIMEVUL_LANGUAGES, ml_supported, normalize_language
+from app.language_registry import LANGUAGES, PRIMEVUL_LANGUAGES, ml_eligible, ml_supported, normalize_language
 
 logger = logging.getLogger("codesentinel.ml")
 
@@ -153,7 +148,7 @@ def extract_functions(code: str, language: str) -> list[CodeUnit]:
 
 # predict(list_of_function_sources) -> list of raw probabilities in [0, 1].
 # Legacy predictors return only probabilities.
-PredictFn = Callable[[list[str]], list[float] | list[tuple[float, bool]]]
+PredictFn = Callable[[list[str]], list[float] | list[tuple[float, bool] | str | None]]
 
 
 @dataclass
@@ -191,7 +186,11 @@ def _checkpoint_languages(payload: dict, digest: str) -> list[str]:
             if key in section:
                 datasets.add(str(section[key]).strip().lower())
 
+    if datasets and datasets != {"primevul"}:
+        raise ModelUnavailable("checkpoint dataset is not validated for C/C++ language scoring")
     if declarations:
+        if not declarations[0].issubset(PRIMEVUL_LANGUAGES):
+            raise ModelUnavailable("checkpoint languages are outside the validated C/C++ scope")
         if any(names != declarations[0] for names in declarations):
             raise ModelUnavailable("conflicting checkpoint language metadata")
         return sorted(declarations[0])
@@ -220,7 +219,7 @@ def policy_path() -> Path:
 def _load_policy(path: Path) -> dict:
     if not path.exists():
         raise ModelUnavailable(
-            f"decision policy not found ({path.name}); run select_threshold.py"
+            f"decision policy not found ({path.name})"
         )
 
     policy = json.loads(path.read_text(encoding="utf-8"))
@@ -232,6 +231,8 @@ def _load_policy(path: Path) -> dict:
 
     if "threshold" not in policy:
         raise ModelUnavailable("decision policy has no threshold")
+    if type(policy["threshold"]) not in (int, float) or not 0 <= policy["threshold"] <= 1:
+        raise ModelUnavailable("decision policy threshold must be a probability")
 
     return policy
 
@@ -313,12 +314,38 @@ def _build_torch_predictor(checkpoint: BinaryIO, device_name: str):
     return predict, payload
 
 
+_ROOT = Path(__file__).resolve().parents[3]
+_PRODUCTION = _ROOT / "releases/v1.0/production.json"
+_PRODUCTION_SHA = "191752ed331d1e8ba55f68ebf4e28ab63dc8d70e0b566a8ceec6a4c228d8b852"
+
+
+def _load_hybrid(stream, policy, digest):
+    import sys
+
+    manifest_bytes = _PRODUCTION.read_bytes().replace(b"\r\n", b"\n")
+    if hashlib.sha256(manifest_bytes).hexdigest() != _PRODUCTION_SHA:
+        raise ModelUnavailable("Hybrid production manifest mismatch")
+    manifest = json.loads(manifest_bytes)
+    if policy != manifest["policy"] or digest != manifest["checkpoint"]["sha256"]:
+        raise ModelUnavailable("checkpoint or policy does not match the frozen Hybrid release")
+    vocabulary = checkpoint_path().with_name("node_types.json").read_bytes()
+    if hashlib.sha256(vocabulary).hexdigest() != manifest["vocabulary"]["sha256"]:
+        raise ModelUnavailable("Hybrid vocabulary mismatch")
+    if str(_ROOT) not in sys.path:
+        sys.path.append(str(_ROOT))
+    from backend.ml.hybrid_inference import HybridPredictor
+
+    tokenizer = _resolve(settings.ml_tokenizer_path) if settings.ml_tokenizer_path else None
+    predict = HybridPredictor(stream, vocabulary, manifest, settings.ml_device, tokenizer_path=tokenizer)
+    return LoadedModel(predict, policy["threshold"], None, predict.info)
+
+
 def _load() -> LoadedModel:
     checkpoint = checkpoint_path()
 
     if not checkpoint.exists():
         raise ModelUnavailable(
-            f"model checkpoint not found ({checkpoint.name}); train the model first"
+            f"model checkpoint not found ({checkpoint.name})"
         )
 
     policy = _load_policy(policy_path())
@@ -326,8 +353,8 @@ def _load() -> LoadedModel:
     expected = policy.get("checkpoint_sha256")
     if not isinstance(expected, str) or len(expected) != 64 or any(c not in "0123456789abcdefABCDEF" for c in expected):
         raise ModelUnavailable(
-            "decision policy lacks a valid full checkpoint SHA-256; "
-            "regenerate it with select_threshold.py on validation data"
+            "decision policy lacks a valid full checkpoint SHA-256. "
+            "Restore the release policy or regenerate it from the matching validation evidence."
         )
 
     # Load from the verified handle even if the checkpoint path is replaced.
@@ -336,7 +363,10 @@ def _load() -> LoadedModel:
         if digest != expected.lower():
             raise ModelUnavailable("decision policy checkpoint SHA-256 mismatch")
         stream.seek(0)
-        predict, payload = _build_torch_predictor(stream, settings.ml_device)
+        if settings.ml_backend == "hybrid":
+            return _load_hybrid(stream, policy, digest)
+        device = "cpu" if settings.ml_device == "auto" else settings.ml_device
+        predict, payload = _build_torch_predictor(stream, device)
     languages = _checkpoint_languages(payload, digest)
 
     calibrate = None
@@ -412,6 +442,15 @@ class MLScorer:
     def loaded(self) -> bool:
         return self._model is not None
 
+    def status(self):
+        # Health probes must not trigger inference or wait on a cold start.
+        model = self._model
+        if model is not None:
+            return {"status": "loaded", "model": dict(model.info), "threshold": model.threshold}
+        if self._error:
+            return {"status": "unavailable", "reason": "model loading failed"}
+        return None
+
 
 _scorer = MLScorer()
 
@@ -436,9 +475,11 @@ def set_scorer(scorer: MLScorer) -> MLScorer:
 def _unavailable(reason: str, language: str) -> dict[str, Any]:
     return {
         "available": False,
+        "scope": "function",
         "reason": reason,
         "language": language,
         "functions": [],
+        "model": {"name": "Hybrid R-GCN V2" if settings.ml_backend == "hybrid" else "CodeBERT"},
     }
 
 
@@ -448,6 +489,12 @@ def score_code(code: str, language: str) -> dict[str, Any]:
     Returns the `ml_prediction` section of the analysis response.
     """
 
+    language = normalize_language(language) or language
+    if not ml_eligible(language):
+        return {
+            **_unavailable("Static analysis only. ML scoring is validated for C/C++ only", language),
+            "unsupported_language": True,
+        }
     if not settings.ml_enabled:
         return _unavailable("ML scoring is disabled (ML_ENABLED=false)", language)
 
@@ -459,29 +506,50 @@ def score_code(code: str, language: str) -> dict[str, Any]:
     supported = model.info.get("supported_languages", [])
     if not supported:
         return _unavailable("checkpoint training languages are unknown", language)
-    language = normalize_language(language) or language
     if not ml_supported(language, supported):
-        labels = "/".join(LANGUAGES[name].label for name in supported)
         return {
-            **_unavailable(f"{language} is unsupported by this checkpoint (supports {labels})", language),
+            **_unavailable(f"{language} is unsupported by this checkpoint", language),
             "unsupported_language": True,
         }
 
     try:
         units = extract_functions(code, language)
         limit = max(1, settings.ml_max_functions)
-        skipped = max(0, len(units) - limit)
+        limited = max(0, len(units) - limit)
+        unscored = []
         units = units[:limit]
 
         raw = []
         truncated = []
-        for prediction in model.predict([unit.code for unit in units]):
+        scored = []
+        sources = [unit.code for unit in units]
+        if model.info.get("name") == "Hybrid R-GCN V2" and len(sources) == 1 and sources[0].strip() == code.strip():
+            # Preserve leading and trailing whitespace on standalone functions.
+            # The trained tokenizer uses offsets in the unmodified input.
+            sources[0] = code
+        predictions = model.predict(sources)
+        if len(predictions) != len(units):
+            raise ValueError(f"model returned {len(predictions)} scores for {len(units)} functions")
+        for unit, prediction in zip(units, predictions, strict=True):
+            if prediction is None or isinstance(prediction, str):
+                unscored.append({"name": unit.name, "start_line": unit.start_line, "end_line": unit.end_line,
+                                 "reason": prediction or "extraction_failure"})
+                continue
+            scored.append(unit)
             probability, was_truncated = prediction if isinstance(prediction, tuple) else (prediction, False)
             raw.append(float(probability))
             truncated.append(was_truncated)
+        skipped = limited + len(unscored)
+        if not scored:
+            return {**_unavailable("No usable function graph", language),
+                    "functions_skipped": skipped, "model": dict(model.info),
+                    "unscored": unscored, "functions_limited": limited}
+        units = scored
         scores = model.calibrate(raw) if model.calibrate else raw
         if len(raw) != len(units) or len(scores) != len(units):
             raise ValueError(f"model returned {len(scores)} scores for {len(units)} functions")
+        if any(not 0 <= score <= 1 for score in scores):
+            raise ValueError("invalid model probability")
     except Exception as error:  # noqa: BLE001
         logger.exception("ML scoring failed")
         return _unavailable(f"scoring failed: {error}", language)
@@ -491,7 +559,8 @@ def score_code(code: str, language: str) -> dict[str, Any]:
             "name": unit.name,
             "start_line": unit.start_line,
             "end_line": unit.end_line,
-            "score": round(score, 6),
+            "score": score if model.info.get("name") == "Hybrid R-GCN V2" else round(score, 6),
+            "threshold_margin": score - model.threshold,
             "flagged": score >= model.threshold,
             "truncated": was_truncated,
         }
@@ -502,6 +571,9 @@ def score_code(code: str, language: str) -> dict[str, Any]:
 
     return {
         "available": True,
+        "scope": "function",
+        "unscored": unscored,
+        "functions_limited": limited,
         "reason": None,
         "language": language,
         "threshold": model.threshold,
@@ -511,11 +583,12 @@ def score_code(code: str, language: str) -> dict[str, Any]:
         "functions": functions,
         "functions_skipped": skipped,
         "functions_truncated": sum(truncated),
-        "model": model.info,
+        "model": dict(model.info),
         "note": (
-            "Ranking signal for review, not a verdict: scores are compared "
-            "with a threshold chosen on the validation split. The rule-based "
-            "security score is not affected."
+            "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. "
+            "The signed margin is score minus threshold, not statistical confidence. "
+            "Near-threshold decisions can change with precision. Truncation can omit relevant code. "
+            "Project and function size can affect accuracy. Static risk is unchanged."
         ),
     }
 
@@ -527,13 +600,14 @@ def ml_status() -> dict[str, Any]:
         return {"status": "disabled"}
 
     scorer = get_scorer()
-    if scorer.loaded:
-        return {"status": "loaded"}
+    if state := scorer.status():
+        return state
 
-    missing = [
-        path.name for path in (checkpoint_path(), policy_path()) if not path.exists()
-    ]
+    paths = [checkpoint_path(), policy_path()]
+    if settings.ml_backend == "hybrid":
+        paths.extend([_PRODUCTION, checkpoint_path().with_name("node_types.json")])
+    missing = [path.name for path in paths if not path.is_file()]
     if missing:
         return {"status": "unavailable", "missing": missing}
 
-    return {"status": "not_loaded"}
+    return {"status": "not_loaded", "backend": settings.ml_backend}

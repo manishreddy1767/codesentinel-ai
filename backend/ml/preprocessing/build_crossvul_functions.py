@@ -79,7 +79,7 @@ def extract_functions(code: str, language: str):
 
     source = code.encode("utf-8", errors="replace")
     tree = get_parser(language, code).parse(source)
-    wanted = FUNCTION_NODES[language]
+    wanted = FUNCTION_NODES.get(language, LANGUAGES[language].function_nodes)
     found, stack = [], [tree.root_node]
     while stack:
         node = stack.pop()

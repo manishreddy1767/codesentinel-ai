@@ -1,0 +1,15 @@
+{
+  "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+  "comparison": ">=",
+  "epoch": 2,
+  "fn": 215,
+  "fp": 750,
+  "objective": "recall_at_fpr_5pct",
+  "predictions_sha256": "ec85bd794dcc2daedaffddf9ee3897b0d3d4960040c9a61f25330628342db668",
+  "score": "sigmoid",
+  "selected_on": "validation",
+  "threshold": 0.642432451248169,
+  "tn": 14343,
+  "tp": 259,
+  "validation_sha256": "8e02e7c872ecfaf585cbf98b98b055f95a7b0502a255c305b27f28c8642be809"
+}

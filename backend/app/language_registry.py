@@ -221,16 +221,38 @@ def rule_profile(language: str | None) -> str | None:
     return LANGUAGES[name].rule_profile if name in LANGUAGES else name
 
 
+def ml_eligible(language: str) -> bool:
+    """Deployment allowlist independent of checkpoint self-declarations."""
+    return normalize_language(language) in PRIMEVUL_LANGUAGES
+
+
+def analysis_capabilities(language: str) -> dict:
+    spec = LANGUAGES[normalize_language(language)]
+    eligible = ml_eligible(spec.id)
+    return {
+        "graphs": ["AST", "CFG", "DFG", "CPG"],
+        "data_flow": spec.data_flow,
+        "static_checks": ["rules", "taint"],
+        "ml_eligible": eligible,
+        "ml_policy": "optional" if eligible else "static_only",
+        "limitation": (
+            "Optional C/C++ scoring requires verified model assets. "
+            "Functions without a usable graph receive no Hybrid score."
+            if eligible else
+            f"Static analysis only. ML performance for {spec.label} has not been validated for deployment."
+        ),
+    }
+
+
 def ml_supported(language: str, declared, *, frozen_graph: bool = False) -> bool:
-    """Require a model declaration. The frozen graph models only cover PrimeVul."""
+    """The same language gate applies to text and frozen graph checkpoints."""
     name = normalize_language(language)
     if isinstance(declared, str):
         declared = declared.split(",")
-    return (
-        name in LANGUAGES
-        and name in {normalize_language(item) for item in (declared or ())}
-        and (not frozen_graph or name in PRIMEVUL_LANGUAGES)
-    )
+    if not isinstance(declared, (list, tuple, set, frozenset)) or not all(isinstance(x, str) for x in declared):
+        return False
+    names = {normalize_language(item) for item in declared}
+    return ml_eligible(language) and name in names and names.issubset(PRIMEVUL_LANGUAGES)
 
 
 # Distinctive syntax before ambiguous tokens such as import, let and def.
@@ -242,8 +264,8 @@ _SIGNATURES = (
     ("kotlin", r"\bfun\s+\w+\s*\(|\bval\s+\w+\s*[:=]"),
     ("csharp", r"\b(?:using System|Console\.Write|public static void Main\b)"),
     ("cpp", r"\bstd::|\busing namespace\b|#include\s*<iostream>"),
-    ("c", r"#include\s*<\w+\.h>|\b(?:int|void)\s+main\s*\("),
     ("java", r"\b(?:public|private)\s+class\b|\bpublic static void main\b|System\.out\.|import java\."),
+    ("c", r"#include\s*<\w+\.h>|\b(?:int|void)\s+main\s*\("),
     ("ruby", r"^\s*(?:puts\b|require\s+['\"]|def\s+[\w.?!]+[^:\n]*$)"),
     ("python", r"^\s*(?:async\s+)?def\s+\w+\s*\(|^\s*(?:from\s+\S+\s+import|elif)\b|\b(?:print|input)\("),
     ("typescript", r"\b(?:interface|type)\s+\w+\s*[={]|\b\w+\s*:\s*(?:string|number|boolean)\b"),

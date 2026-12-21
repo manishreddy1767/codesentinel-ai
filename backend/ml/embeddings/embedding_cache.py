@@ -120,23 +120,12 @@ def read_cached_embeddings(
         raise ValueError(f"invalid cached embeddings for {identity}") from exc
 
 
-class EmbeddingCache:
-    """One frozen encoder per cache handle. Safe to reopen across processes."""
+class EncoderFingerprint:
+    """Compute frozen feature identities without opening a writable cache."""
 
-    def __init__(self, path: str | Path, encoder: FrozenGraphCodeBERT):
-        self.path = Path(path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, encoder: FrozenGraphCodeBERT):
         self.encoder = encoder
-        self.hits = self.misses = 0
         self._versions = None
-        with closing(sqlite3.connect(self.path)) as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS node_embeddings (
-                fingerprint TEXT PRIMARY KEY, checksum BLOB NOT NULL, payload BLOB NOT NULL
-            ) WITHOUT ROWID""")
-            db.execute("""CREATE INDEX IF NOT EXISTS embedding_graph_lookup ON node_embeddings (
-                json_extract(fingerprint, '$.graph'), json_extract(fingerprint, '$.split'),
-                json_extract(fingerprint, '$.function_id')
-            )""")
 
     def _model_hash(self):
         model = self.encoder.encoder
@@ -184,6 +173,24 @@ class EmbeddingCache:
             "model": self._model_hash(), "tokenizer": _tokenizer_hash(self.encoder.tokenizer),
             "configuration": _digest(settings),
         })
+
+
+class EmbeddingCache(EncoderFingerprint):
+    """One frozen encoder per cache handle. Safe to reopen across processes."""
+
+    def __init__(self, path: str | Path, encoder: FrozenGraphCodeBERT):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        super().__init__(encoder)
+        self.hits = self.misses = 0
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS node_embeddings (
+                fingerprint TEXT PRIMARY KEY, checksum BLOB NOT NULL, payload BLOB NOT NULL
+            ) WITHOUT ROWID""")
+            db.execute("""CREATE INDEX IF NOT EXISTS embedding_graph_lookup ON node_embeddings (
+                json_extract(fingerprint, '$.graph'), json_extract(fingerprint, '$.split'),
+                json_extract(fingerprint, '$.function_id')
+            )""")
 
     def encode(
         self, code: str, record: GraphRecord, *, dfg: dict | None = None,

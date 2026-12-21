@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-21",
+  "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+  "epoch": 2,
+  "warm_requests_per_fixture": 10,
+  "omp_num_threads": 3,
+  "runs": [
+    {
+      "device": "cuda",
+      "rss_before_mib": 57.99609375,
+      "cold_c_ms": 9502.096500000334,
+      "c": {
+        "median_ms": 64.55135000032897,
+        "max_ms": 70.09329999982583,
+        "score_range": [
+          0.09534945338964462,
+          0.09534945338964462
+        ],
+        "static_findings": 1
+      },
+      "cpp": {
+        "median_ms": 64.18544999996811,
+        "max_ms": 76.74539999970875,
+        "score_range": [
+          0.10087862610816956,
+          0.10087862610816956
+        ],
+        "static_findings": 0
+      },
+      "rss_after_mib": 1965.20703125,
+      "peak_working_set_mib": 1965.20703125,
+      "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+      "peak_allocated_mib": 749.56005859375,
+      "peak_reserved_mib": 766
+    },
+    {
+      "device": "cpu",
+      "rss_before_mib": 58.421875,
+      "cold_c_ms": 8465.73989999979,
+      "c": {
+        "median_ms": 101.60645000041768,
+        "max_ms": 108.4249000005002,
+        "score_range": [
+          0.09513866901397705,
+          0.09513866901397705
+        ],
+        "static_findings": 1
+      },
+      "cpp": {
+        "median_ms": 85.00709999998435,
+        "max_ms": 92.72380000038538,
+        "score_range": [
+          0.10049450397491455,
+          0.10049450397491455
+        ],
+        "static_findings": 0
+      },
+      "rss_after_mib": 1764.21484375,
+      "peak_working_set_mib": 1839.234375
+    }
+  ]
+}

@@ -14,7 +14,7 @@ class AnalyzeRequest(BaseModel):
 
     language: str = Field(
         ...,
-        description="Programming language of the source code",
+        description="Registered language or auto to infer from filename and source",
     )
 
     filename: str | None = Field(
@@ -29,7 +29,7 @@ class AnalyzeRequest(BaseModel):
 
         language = normalize_language(value)
 
-        if language not in SUPPORTED_LANGUAGES:
+        if language != "auto" and language not in SUPPORTED_LANGUAGES:
             raise ValueError(
                 "Unsupported language. Supported languages are: "
                 + ", ".join(sorted(SUPPORTED_LANGUAGES))

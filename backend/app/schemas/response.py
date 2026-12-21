@@ -38,19 +38,31 @@ class SecurityRisk(BaseModel):
     severity_counts: dict[str, int]
 
 
-class MLFunctionScore(BaseModel):
+class MLFunctionSpan(BaseModel):
     name: str | None = None
     start_line: int
     end_line: int
+
+
+class UnscoredFunction(MLFunctionSpan):
+    reason: str
+
+
+class MLFunctionScore(MLFunctionSpan):
     score: float = Field(..., ge=0.0, le=1.0)
+    threshold_margin: float | None = None
     flagged: bool
     truncated: bool = False
 
 
 class MLPrediction(BaseModel):
-    """CodeBERT per-function scores. Additive: never changes `security_risk`."""
+    """Optional function scores. These never change the static security risk."""
 
     available: bool
+    scope: str = "function"
+    unscored: list[UnscoredFunction] = Field(default_factory=list)
+    functions_limited: int = 0
+    unsupported_language: bool = False
     reason: str | None = None
     language: str | None = None
     threshold: float | None = None
@@ -68,6 +80,7 @@ class AnalyzeResponse(BaseModel):
     analysis_id: str
     filename: str | None = None
     language: str
+    capabilities: dict | None = None
 
     security_risk: SecurityRisk
 

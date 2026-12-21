@@ -1,0 +1,121 @@
+{
+  "architecture": {
+    "architecture": "HybridClassifier",
+    "chunk_overlap": 128,
+    "dropout": 0.2,
+    "graph": {
+      "architecture": "RGCNClassifier",
+      "dropout": 0.2,
+      "feature_mode": "combined",
+      "hidden_dim": 128,
+      "input_dim": 773,
+      "num_layers": 2,
+      "num_relations": 34,
+      "pooling": "mean"
+    },
+    "graph_checkpoint_version": 1,
+    "max_chunks": 8,
+    "max_length": 512,
+    "transformer": {
+      "architecture": "HierarchicalGraphCodeBERTClassifier",
+      "chunk_pooling": "cls",
+      "dropout": 0.2,
+      "function_pooling": "mean",
+      "hidden_size": 768,
+      "model_name": "microsoft/graphcodebert-base"
+    }
+  },
+  "checkpoint": {
+    "path": "artifacts/releases/v1.0/primary/best_codebert.pt",
+    "sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0"
+  },
+  "epoch": 2,
+  "fingerprints": {
+    "configuration": "4a12b51301bdc17416de1f2a39c5fb18f740a02b0b8d171efd4ce51433366194",
+    "model": "1beaa426b34af2845cd158337293c61d33f99b48f244d04c9ef20f06a0300573",
+    "pipeline": "ef42694e389d695e420bdadb6e39c866a377c1e47885f2a2c9287e6aaee3b095",
+    "tokenizer": "b9aad4c0f8fe7c33026ec03c76c8570ddf61ef1f9d93f77dedd49466239701e7"
+  },
+  "languages": [
+    "c",
+    "cpp"
+  ],
+  "name": "Hybrid R-GCN V2",
+  "policy": {
+    "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+    "comparison": ">=",
+    "epoch": 2,
+    "fn": 215,
+    "fp": 750,
+    "objective": "recall_at_fpr_5pct",
+    "predictions_sha256": "ec85bd794dcc2daedaffddf9ee3897b0d3d4960040c9a61f25330628342db668",
+    "score": "sigmoid",
+    "selected_on": "validation",
+    "threshold": 0.642432451248169,
+    "tn": 14343,
+    "tp": 259,
+    "validation_sha256": "8e02e7c872ecfaf585cbf98b98b055f95a7b0502a255c305b27f28c8642be809"
+  },
+  "preprocessing": {
+    "add_reverse": true,
+    "coarsen": true,
+    "dfg": "retained",
+    "grammar": "auto",
+    "input_dim": 773,
+    "max_edges": 2048,
+    "max_nodes": 512,
+    "migration": "v2",
+    "options": {
+      "max_chunks": 8,
+      "max_length": 512,
+      "overlap": 128
+    },
+    "pooling": "mean-visible",
+    "semantic_dim": 768,
+    "storage": "float16"
+  },
+  "relations": {
+    "forward": {
+      "AST": 0,
+      "AST_CFG": 15,
+      "AST_DFG": 16,
+      "CFG": 1,
+      "CFG_BREAK": 5,
+      "CFG_CASE": 10,
+      "CFG_CONTINUE": 6,
+      "CFG_DEFAULT": 11,
+      "CFG_EXCEPTION": 9,
+      "CFG_FALLTHROUGH": 12,
+      "CFG_FALSE": 3,
+      "CFG_GOTO": 13,
+      "CFG_LOOP_BACK": 4,
+      "CFG_RETURN": 7,
+      "CFG_THROW": 8,
+      "CFG_TRUE": 2,
+      "DEF_USE": 14
+    },
+    "reverse": {
+      "AST": 17,
+      "AST_CFG": 32,
+      "AST_DFG": 33,
+      "CFG": 18,
+      "CFG_BREAK": 22,
+      "CFG_CASE": 27,
+      "CFG_CONTINUE": 23,
+      "CFG_DEFAULT": 28,
+      "CFG_EXCEPTION": 26,
+      "CFG_FALLTHROUGH": 29,
+      "CFG_FALSE": 20,
+      "CFG_GOTO": 30,
+      "CFG_LOOP_BACK": 21,
+      "CFG_RETURN": 24,
+      "CFG_THROW": 25,
+      "CFG_TRUE": 19,
+      "DEF_USE": 31
+    }
+  },
+  "vocabulary": {
+    "path": "artifacts/releases/v1.0/primary/node_types.json",
+    "sha256": "659c81a019c7b6636ce6ef37865a64568f798385aed4ccc2b1362dcdaa934943"
+  }
+}

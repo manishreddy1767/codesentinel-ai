@@ -20,8 +20,7 @@ services:
       # e.g. API_KEY=$(openssl rand -hex 24) in a .env file next to this one.
       API_KEY: "${API_KEY:-}"
     volumes:
-      # Stored analyses, and optionally checkpoints/best_codebert.pt +
-      # checkpoints/decision_policy.json for model scores.
+      # Stored analyses. Optional Hybrid assets are mounted separately (README).
       - codesentinel-data:/srv/data
     restart: unless-stopped
 

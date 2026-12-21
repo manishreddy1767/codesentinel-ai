@@ -1,4 +1,4 @@
-from app.language_registry import detect_language, normalize_language
+from app.language_registry import analysis_capabilities, detect_language, normalize_language
 from app.services.confidence_service import assign_confidence
 from app.services.cpg_service import build_cpg
 from app.services.cpg_vulnerability_service import link_vulnerabilities_to_cpg
@@ -95,6 +95,7 @@ def analyze_code(code: str, language: str | None = None):
 
     return {
         "language": language,
+        "capabilities": analysis_capabilities(language),
         "cpg": cpg,
         "vulnerabilities": vulnerabilities,
         "vulnerability_summary": vulnerability_summary,

@@ -93,7 +93,7 @@ For API-only development, omit `SERVE_FRONTEND`. To serve the frontend separatel
 
 ## API
 
-With the server running, submit a small Python example. The request requires `code` and `language`. The filename is optional.
+With the server running, submit a small Python example. The request requires `code` and `language`. Set `language` to `auto` to use a recognized filename extension first and source heuristics otherwise. Explicit language names take priority.
 
 ```python
 import json
@@ -177,20 +177,31 @@ See the [multilingual audit](reports/MULTILINGUAL_CPG_AUDIT.md), [verification r
 
 ## Optional model scores in the scanner
 
-The API and CLI use a **text classifier** for optional function-level scores. The existing CodeBERT configuration targets C/C++. Scores appear separately from static findings and do not change the security score. Use `--ml` in the CLI to request them.
+The `capabilities` object in the language catalog and analysis results lists graph types, data-flow mode, static checks and the ML policy. Only C and C++ are eligible for optional scoring. Every other supported language uses static analysis until its ML performance is validated for deployment. A checkpoint cannot opt another language in. Check `ml_prediction.available` for actual scoring status. Repository results carry capabilities per file.
 
-From a source checkout, install PyTorch and the [ML requirements](backend/requirements-ml.txt). Supply a compatible checkpoint, validation-selected policy and tokenizer. The default configuration uses these settings.
+The API defaults to **Hybrid R-GCN V2 epoch 2** for C/C++. Request it in the CLI with `codesentinel scan src/ --ml --format json`. The scanner evaluates each usable function separately. Graph failures stay unscored. Scores never change static findings or the security score.
+
+Install PyTorch and [ML dependencies](backend/requirements-ml.txt) in a source checkout. Supply the frozen primary checkpoint and its sibling `node_types.json`, plus an offline Hugging Face cache for `microsoft/graphcodebert-base` including the tokenizer. The scanner checks the [production manifest](releases/v1.0/production.json) and [validation policy](releases/v1.0/hybrid_policy.json) before scoring.
 
 | Setting | Default |
 | --- | --- |
-| `ML_ENABLED` / `ML_OFFLINE` | Both true |
-| `ML_CHECKPOINT_PATH` | `data/checkpoints/best_codebert.pt` |
-| `ML_POLICY_PATH` | `data/checkpoints/decision_policy.json` |
-| `ML_TOKENIZER_PATH` | Unset, uses the local model cache in offline mode |
-| `ML_DEVICE` / `ML_BATCH_SIZE` | CPU / 4 |
-| `ML_MAX_FUNCTIONS` / `ML_REPOSITORY_SECONDS` | 50 functions / 60 seconds |
+| `ML_ENABLED` | True. Set false for static-only scanning. |
+| `ML_BACKEND` | `hybrid`. Legacy `codebert` requires explicit text checkpoint and policy paths. |
+| `ML_CHECKPOINT_PATH` | `artifacts/releases/v1.0/primary/best_codebert.pt` |
+| `ML_POLICY_PATH` | `releases/v1.0/hybrid_policy.json` |
+| `ML_TOKENIZER_PATH` | Optional local tokenizer directory. Hybrid always loads offline. |
+| `ML_DEVICE` | `auto` prefers CUDA and falls back to CPU. Use `cpu` to force CPU execution. |
+| `ML_MAX_FUNCTIONS` / `ML_REPOSITORY_SECONDS` | 50 functions per file and a 60-second repository scoring budget |
 
-Check `/health` and the response's `ml_prediction` field for availability. Static analysis remains usable when scoring is unavailable. The [text scorer](backend/app/services/ml_service.py) rejects graph checkpoints. Pointing `ML_CHECKPOINT_PATH` at a frozen graph model will not enable graph inference.
+The operating threshold is **0.642432451248169**, selected for recall at a validation FPR of at most 5%. The checkpoint's saved F2 threshold remains unchanged. Precision differences between devices can affect borderline decisions.
+
+- Read `vulnerabilities` for localized rule and taint findings. A low ML score never suppresses these findings. Static severity alone controls CI gates.
+- Check `ml_prediction.available` and `model` for actual scoring status, epoch, checkpoint hash and device. A cold service reports `not_loaded` on `/health` until the first eligible request.
+- Each entry in `ml_prediction.functions` describes a whole function. Its range identifies the function. The signed `threshold_margin` is the score minus the review threshold. It does not estimate statistical confidence or identify a vulnerable line.
+- Inspect `unscored` for extraction and alignment failures, `functions_limited` for the request cap and `truncated` for partial model inputs. A missing score is never a negative prediction.
+- In SARIF exports, only static findings become alerts. Optional ML results appear in `runs[].properties.functionReviews`. See the [scanner benchmark](reports/SCANNER_INFERENCE.md) for measured latency and memory usage.
+
+For Docker, build with `WITH_ML=1` and mount the release primary directory at `/srv/artifacts/releases/v1.0/primary` and the Hugging Face cache at `/home/codesentinel/.cache/huggingface`, both read-only. Check the [production audit](reports/HYBRID_PRODUCTION.md) for verification and limitations.
 
 ## Frozen models and validation results
 

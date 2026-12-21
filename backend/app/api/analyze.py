@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.api.errors import internal_error
+from app.language_registry import detect_language
 from app.schemas.request import AnalyzeRequest
 from app.schemas.response import AnalyzeResponse
 from app.services.analyzer import analyze_code
@@ -23,10 +24,10 @@ def analyze(request: AnalyzeRequest):
     """
 
     try:
-        result = analyze_code(
-            code=request.code,
-            language=request.language,
-        )
+        language = request.language
+        if language == "auto":
+            language = detect_language(request.code, filename=request.filename)
+        result = analyze_code(code=request.code, language=language)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
     except Exception as error:

@@ -34,6 +34,7 @@ def build_response(
         "analysis_id": str(uuid4()),
         "filename": filename,
         "language": result["language"],
+        "capabilities": result.get("capabilities"),
         "security_risk": result["security_risk"],
         "vulnerability_summary": result["vulnerability_summary"],
         "vulnerabilities": result["vulnerabilities"],

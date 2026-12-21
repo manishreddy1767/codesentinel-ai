@@ -10,7 +10,7 @@ from torch_geometric.data import Data
 
 from .features import NodeFeatures, structural_features
 from .relations import RELATION_IDS, REVERSE_RELATION_IDS, encode_edges
-from .schema import GraphRecord
+from .schema import FunctionGraph, GraphRecord
 from .vocabulary import NodeTypeVocabulary
 
 if TYPE_CHECKING:
@@ -90,7 +90,17 @@ def to_pyg_data(
     and byte length. Degrees describe the original graph before reverse edges.
     Pass embeddings=None and semantic_dim=0 for a structural-only ablation.
     """
-    graph = record.graph
+    data = graph_features(record.graph, embeddings, vocabulary, add_reverse=add_reverse, semantic_dim=semantic_dim)
+    data.function_id = record.function_id
+    data.split = record.split
+    return data
+
+
+def graph_features(
+    graph: FunctionGraph, embeddings: NodeEmbeddings | None, vocabulary: NodeTypeVocabulary,
+    *, add_reverse: bool = False, semantic_dim: int | None = None,
+) -> FunctionData:
+    """Shared model inputs without assigning live source to a dataset split."""
     structural = torch.tensor(structural_features(graph, vocabulary), dtype=torch.float32, device="cpu")
     if embeddings is None:
         if semantic_dim != 0:
@@ -111,8 +121,6 @@ def to_pyg_data(
         edge_index=triples[:, :2].t().contiguous(),
         edge_type=triples[:, 2].contiguous(),
         y=torch.tensor([int(graph.label)], dtype=torch.long, device="cpu"),
-        function_id=record.function_id,
-        split=record.split,
         matched=matched,
         truncated_mask=truncated_mask,
     )

@@ -13,7 +13,7 @@ it would make a real installation problem look like an intentional limitation.
 
 from fastapi import APIRouter
 
-from app.language_registry import ALIASES, LANGUAGES, SUPPORTED_LANGUAGES
+from app.language_registry import ALIASES, LANGUAGES, SUPPORTED_LANGUAGES, analysis_capabilities
 
 router = APIRouter(tags=["Metadata"])
 
@@ -49,6 +49,7 @@ async def supported_languages():
                 "label": info.get("label", name),
                 "extensions": info.get("extensions", []),
                 "parser_available": _parser_available(name),
+                "capabilities": analysis_capabilities(name),
             }
         )
 

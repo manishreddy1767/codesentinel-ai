@@ -88,8 +88,8 @@ def test_unavailable_model_is_reported_once_and_not_retried():
 
 
 def test_incompatible_file_does_not_block_later_supported_language():
-    ml_service.set_scorer(_fake(0.9, languages=["python"]))
-    body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE, "b.py": "print(1)"})).json()
+    ml_service.set_scorer(_fake(0.9, languages=["cpp"]))
+    body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE, "b.cpp": C_FILE})).json()
     assert body["ml_summary"]["files_scored"] == 1
     assert body["files"][0]["ml_prediction"] is None
     assert body["files"][1]["ml_prediction"]["available"]

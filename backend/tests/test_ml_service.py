@@ -42,6 +42,11 @@ TWO_FUNCTIONS_C = (
 )
 
 
+@pytest.fixture(autouse=True)
+def legacy_text_backend(monkeypatch):
+    monkeypatch.setattr(settings, "ml_backend", "codebert")
+
+
 def _fake(scores, threshold=0.5, calibrate=None, calls=None):
     """A scorer whose model returns `scores` (cycled) for any input."""
 
@@ -293,9 +298,9 @@ def test_default_ml_paths_ignore_working_directory(tmp_path, monkeypatch):
     monkeypatch.delenv("ML_CHECKPOINT_PATH", raising=False)
     monkeypatch.delenv("ML_POLICY_PATH", raising=False)
     config = Settings(_env_file=None)
-    directory = Path(__file__).resolve().parents[2] / "data" / "checkpoints"
-    assert Path(config.ml_checkpoint_path) == directory / "best_codebert.pt"
-    assert Path(config.ml_policy_path) == directory / "decision_policy.json"
+    root = Path(__file__).resolve().parents[2]
+    assert Path(config.ml_checkpoint_path) == root / "artifacts/releases/v1.0/primary/best_codebert.pt"
+    assert Path(config.ml_policy_path) == root / "releases/v1.0/hybrid_policy.json"
 
 
 def test_ml_path_environment_overrides(tmp_path, monkeypatch):
@@ -426,6 +431,8 @@ def test_missing_policy_is_refused(tmp_path, monkeypatch):
 @pytest.mark.parametrize("payload", [
     {}, {"config": {"dataset": "CrossVul"}}, {"languages": []},
     {"extra": {"languages": ["unknown"]}}, {"languages": ["c"], "config": {"languages": ["python"]}},
+    {"languages": ["Python", "JS"]}, {"languages": ["c", "python"]},
+    {"languages": ["c"], "dataset": "CrossVul"},
 ])
 def test_unknown_checkpoint_languages_fail_closed(tmp_path, monkeypatch, payload):
     _files(tmp_path, monkeypatch, {"selected_on": "validation", "threshold": 0.5})
@@ -458,7 +465,7 @@ def test_valid_files_reach_the_predictor_with_policy_threshold(tmp_path, monkeyp
         seen["args"] = (Path(checkpoint.name).name, device)
         return (lambda sources: [0.5] * len(sources)), {
             "epoch": 6,
-            "config": {"model_name": "microsoft/codebert-base", "supported_languages": ["Python", "JS"]},
+            "config": {"model_name": "microsoft/codebert-base", "supported_languages": ["C++"]},
         }
 
     monkeypatch.setattr(ml_service, "_build_torch_predictor", fake_build)
@@ -470,10 +477,11 @@ def test_valid_files_reach_the_predictor_with_policy_threshold(tmp_path, monkeyp
     assert loaded.calibrate is None
     assert loaded.info["trained_epochs"] == 6
     assert loaded.info["policy_objective"] == "f1"
-    assert loaded.info["supported_languages"] == ["javascript", "python"]
+    assert loaded.info["supported_languages"] == ["cpp"]
     ml_service.set_scorer(MLScorer(lambda: loaded))
     assert not score_code(TWO_FUNCTIONS_C, "c")["available"]
-    assert score_code("def f(): return 1", "python")["available"]
+    assert not score_code("def f(): return 1", "python")["available"]
+    assert score_code("int f(){return 1;}", "C++")["available"]
 
 
 # ----------------------------------------------------------------------

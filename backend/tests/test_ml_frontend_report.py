@@ -140,6 +140,32 @@ def test_panel_explains_unavailable_model_and_absent_section():
     assert absent is None
 
 
+def test_static_only_analysis_explains_policy_in_ui_and_report():
+    result = {
+        **BASE,
+        "language": "python",
+        "capabilities": {"ml_policy": "static_only", "limitation": "No validated Python model."},
+        "ml_prediction": {"available": False, "reason": "C/C++ only"},
+    }
+    (panel,) = _render(result)
+    assert "Static analysis only" in panel["text"]
+    assert "No validated Python model." in panel["text"]
+    assert "## Static analysis only" in render_markdown(result)
+    assert "CodeBERT model score" not in render_markdown(result)
+
+
+def test_panel_explains_function_range_margin_and_unscored_functions():
+    ml = {
+        **AVAILABLE,
+        "model": {"name": "Hybrid R-GCN V2"},
+        "functions": [{**AVAILABLE["functions"][0], "truncated": True, "threshold_margin": 0.69}],
+        "unscored": [{"name": "other", "start_line": 12, "end_line": 16, "reason": "parse_failure"}],
+    }
+    (panel,) = _render({**BASE, "ml_prediction": ml})
+    for value in ("Hybrid R-GCN V2", "Range", "+0.690000", "truncated", "other", "parse_failure"):
+        assert value in panel["text"]
+
+
 def test_panel_renders_hostile_function_names_as_text():
     hostile = '<img src=x onerror="alert(1)">'
     ml = {**AVAILABLE, "functions": [{**AVAILABLE["functions"][0], "name": hostile}]}

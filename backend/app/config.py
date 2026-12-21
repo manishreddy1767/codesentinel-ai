@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -59,14 +60,14 @@ class Settings(BaseSettings):
     # the frontend is served separately, as in local development.
     serve_frontend: str | None = None
 
-    # CodeBERT scoring (app/services/ml_service.py). Relative paths are
+    # C/C++ scoring (app/services/ml_service.py). Relative paths are
     # resolved against the repository root. The model is loaded lazily on the
     # first C/C++ analysis; if anything is missing the API reports the ML
     # section as unavailable and every other part of the analysis still runs.
-    # CPU by default so the API never competes with a training run for the GPU.
     ml_enabled: bool = True
-    ml_checkpoint_path: str = "data/checkpoints/best_codebert.pt"
-    ml_policy_path: str = "data/checkpoints/decision_policy.json"
+    ml_backend: Literal["hybrid", "codebert"] = "hybrid"
+    ml_checkpoint_path: str = "artifacts/releases/v1.0/primary/best_codebert.pt"
+    ml_policy_path: str = "releases/v1.0/hybrid_policy.json"
     # ML_TOKENIZER_PATH points to a local pretrained tokenizer directory.
     # Otherwise use the checkpoint's tokenizer ID from the Hugging Face cache.
     ml_tokenizer_path: str | None = None
@@ -80,7 +81,7 @@ class Settings(BaseSettings):
         path = Path(value)
         return value if path.is_absolute() else str(_REPO_ROOT / path)
 
-    ml_device: str = "cpu"
+    ml_device: Literal["auto", "cpu", "cuda"] = "auto"
     ml_max_functions: int = 50
     ml_batch_size: int = 4
     # Total seconds a repository scan may spend on model scores.

@@ -32,6 +32,42 @@ def _sorted_findings(findings: list[dict]) -> list[dict]:
     )
 
 
+def _model_review(entry, heading="##"):
+    ml = entry["ml_prediction"]
+    if (entry.get("capabilities") or {}).get("ml_policy") == "static_only":
+        return [f"{heading} Static analysis only", "", _cell(ml.get("reason")), ""]
+    name = (ml.get("model") or {}).get("name", "CodeBERT")
+    lines = [f"{heading} {_cell(name)} model score", ""]
+    if not ml.get("available"):
+        lines += [f"Not scored: {_cell(ml.get('reason'))}.", ""]
+    else:
+        threshold = ml["threshold"]
+        display = str(threshold) if name == "Hybrid R-GCN V2" else f"{threshold:.4f}"
+        lines += [
+            f"Threshold {display} (selected on the validation split). "
+            f"{ml.get('flagged_count', 0)} of {len(ml.get('functions') or [])} functions at or above it.",
+            "",
+            "| Function | Function range | Score | Review | Margin | Truncated |",
+            "|---|---|---|---|---|---|",
+        ]
+        for fn in ml.get("functions") or []:
+            margin = fn.get("threshold_margin")
+            distance = f"{margin:+.6f}" if margin is not None else "—"
+            score = f"{fn['score']:.6f}" if name == "Hybrid R-GCN V2" else f"{fn['score']:.3f}"
+            lines.append(
+                f"| {_cell(fn.get('name') or '(whole snippet)')} | {fn.get('start_line')}–{fn.get('end_line')} "
+                f"| {score} | {'yes' if fn.get('flagged') else 'no'} | {distance} "
+                f"| {'yes' if fn.get('truncated') else 'no'} |"
+            )
+        lines += ["", ml.get("note") or "The model score does not affect the security score above.", ""]
+    for fn in ml.get("unscored", []):
+        lines += [f"Unscored {_cell(fn.get('name') or '(snippet)')} at lines "
+                  f"{fn['start_line']}–{fn['end_line']} ({_cell(fn['reason'])}).", ""]
+    if ml.get("functions_limited"):
+        lines += [f"{ml['functions_limited']} more functions exceeded the scoring limit.", ""]
+    return lines
+
+
 def render_markdown(analysis: dict[str, Any]) -> str:
     risk = analysis.get("security_risk") or {}
     summary = analysis.get("vulnerability_summary") or {}
@@ -65,7 +101,7 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     for severity in SEVERITY_ORDER:
         lines.append(f"| {severity} | {counts.get(severity, 0)} |")
 
-    lines += ["", "## Findings", ""]
+    lines += ["", "## Findings from static analysis", ""]
 
     if not findings:
         lines.append(
@@ -106,32 +142,15 @@ def render_markdown(analysis: dict[str, Any]) -> str:
                 lines.append(f"**Recommendation:** {_cell(finding['recommendation'])}")
                 lines.append("")
 
-    ml = analysis.get("ml_prediction")
-    if ml:
-        lines += ["## CodeBERT model score", ""]
-        if not ml.get("available"):
-            lines += [f"Not scored: {_cell(ml.get('reason'))}.", ""]
-        else:
-            lines += [
-                f"Threshold {ml.get('threshold'):.4f} (selected on the validation split). "
-                f"{ml.get('flagged_count', 0)} of {len(ml.get('functions') or [])} "
-                "function(s) at or above it.",
-                "",
-                "| Function | Lines | Score | Above threshold |",
-                "|---|---|---|---|",
-            ]
-            for fn in ml.get("functions") or []:
-                lines.append(
-                    f"| {_cell(fn.get('name') or '(whole snippet)')} "
-                    f"| {fn.get('start_line')}–{fn.get('end_line')} "
-                    f"| {fn.get('score', 0):.3f} | {'yes' if fn.get('flagged') else 'no'} |"
-                )
-            lines += [
-                "",
-                "The model score is a ranking signal for review, not a verdict, "
-                "and does not affect the security score above.",
-                "",
-            ]
+    if analysis.get("ml_prediction"):
+        lines.extend(_model_review(analysis))
+    if is_repo:
+        for entry in analysis.get("files", []):
+            if entry.get("ml_prediction"):
+                lines += [f"### {_cell(entry.get('path'))}", ""]
+                lines.extend(_model_review(entry, "####"))
+            elif entry.get("ml_reason"):
+                lines += [f"{_cell(entry['path'])} was unscored. {_cell(entry['ml_reason'])}", ""]
 
     if is_repo and analysis.get("skipped"):
         lines += ["## Skipped archive members", "", "| Reason | Count |", "|---|---|"]

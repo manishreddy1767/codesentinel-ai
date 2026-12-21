@@ -56,7 +56,7 @@ def test_registry_graph_and_model_routes(lang):
     for ext in spec.extensions:
         assert language_for_path("folder/X" + ext.upper()) == lang
         assert detect_language("print(1)", filename="x" + ext) == lang
-    assert ml_supported(lang, [lang])
+    assert ml_supported(lang, [lang]) == (lang in ("c", "cpp"))
     assert ml_supported(lang, [lang], frozen_graph=True) == (lang in ("c", "cpp"))
     assert ml_supported(lang, PRIMEVUL_LANGUAGES) == (lang in ("c", "cpp"))
     assert analyze_code(code, lang)["language"] == lang

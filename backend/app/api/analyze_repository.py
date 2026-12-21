@@ -34,7 +34,7 @@ from uuid import uuid4
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.config import settings
-from app.language_registry import EXTENSION_TO_LANGUAGE
+from app.language_registry import EXTENSION_TO_LANGUAGE, ml_eligible
 from app.services.analyzer import analyze_code
 from app.services.ml_service import score_code
 from app.services.result_service import build_response
@@ -110,7 +110,8 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     # budget runs out are counted, not silently dropped.
     ml_summary = {
         "available": False, "reason": "no compatible files scored",
-        "files_scored": 0, "files_flagged": 0, "files_skipped_for_time": 0,
+        "files_scored": 0, "files_flagged": 0, "files_skipped_for_time": 0, "files_without_graph": 0,
+        "functions_scored": 0, "functions_unscored": 0, "functions_limited": 0,
         "budget_seconds": settings.ml_repository_seconds, "threshold": None,
     }
     ml_spent = 0.0
@@ -179,25 +180,35 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                 continue
 
             ml_prediction = None
-            if not ml_broken:
+            ml_reason = ml_summary["reason"] if ml_broken and ml_eligible(language) else None
+            if ml_eligible(language) and not ml_broken:
                 if ml_spent >= settings.ml_repository_seconds:
                     ml_summary["files_skipped_for_time"] += 1
+                    ml_reason = "Repository scoring time budget exhausted"
                 else:
                     started = time.perf_counter()
                     ml_prediction = score_code(code, language)
                     ml_spent += time.perf_counter() - started
+                    ml_summary["functions_unscored"] += len(ml_prediction.get("unscored", []))
+                    ml_summary["functions_limited"] += ml_prediction.get("functions_limited", 0)
                     if ml_prediction["available"]:
                         ml_summary.update(available=True, reason=None,
+                                          model=ml_prediction.get("model"),
                                           threshold=ml_prediction["threshold"])
+                        ml_summary["functions_scored"] += len(ml_prediction["functions"])
                         ml_summary["files_scored"] += 1
                         ml_summary["files_flagged"] += bool(ml_prediction["flagged"])
                     elif ml_prediction.get("unsupported_language"):
+                        ml_reason = ml_prediction["reason"]
                         ml_prediction = None
+                    elif ml_prediction.get("functions_skipped"):
+                        # Graph coverage is file-specific. Continue with the next file.
+                        ml_summary["files_without_graph"] += 1
                     else:
                         # Same reason for every file (no checkpoint, no torch):
                         # stop asking, report it once.
                         ml_broken = True
-                        ml_summary["reason"] = ml_prediction["reason"]
+                        ml_reason = ml_summary["reason"] = ml_prediction["reason"]
                         ml_prediction = None
 
             for finding in result["vulnerabilities"]:
@@ -212,6 +223,8 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                     "vulnerabilities": result["vulnerabilities"],
                     "error": None,
                     "ml_prediction": ml_prediction,
+                    "ml_reason": ml_reason,
+                    "capabilities": result.get("capabilities"),
                 }
             )
 

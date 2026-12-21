@@ -3,10 +3,7 @@
 #   docker compose up --build            # http://localhost:8000/ui/
 #   docker build --build-arg WITH_ML=1 . # also install CPU PyTorch for model scores
 #
-# Analyses are stored in /srv/data (a volume). Model scores additionally need
-# data/checkpoints/best_codebert.pt and decision_policy.json in that volume;
-# without them the API reports the model as unavailable and everything else
-# works.
+# Mount the frozen primary directory and GraphCodeBERT cache read-only for ML.
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -28,6 +25,7 @@ RUN if [ "$WITH_ML" = "1" ]; then \
 
 COPY backend/app backend/app
 COPY backend/ml backend/ml
+COPY releases/v1.0/production.json releases/v1.0/hybrid_policy.json releases/v1.0/
 COPY frontend frontend
 
 # Run as an unprivileged user; only the data volume is writable.
