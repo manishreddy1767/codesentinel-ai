@@ -42,7 +42,16 @@ def test_profile_matches_trainer(name, monkeypatch):
         assert args.model == f"microsoft/{args.chunked_dir.name}-base"
 
 
-def test_preview_and_resume_guard(monkeypatch, tmp_path):
+def test_release_blocks_training(monkeypatch):
+    from backend.ml.training import freeze
+
+    assert freeze.MANIFEST.is_file()
+    monkeypatch.setattr(sys, "argv", ["rtx4050", "gatv2", "--run"])
+    with pytest.raises(RuntimeError, match="training is frozen"):
+        presets.main()
+
+
+def test_preview_and_resume_guard(monkeypatch, tmp_path, synthetic_training_workspace):
     calls = []
     monkeypatch.setattr(presets, "ROOT", tmp_path)
     monkeypatch.setattr(presets, "check_inputs", lambda options: None)

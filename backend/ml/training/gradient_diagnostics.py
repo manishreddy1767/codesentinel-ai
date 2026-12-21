@@ -13,7 +13,7 @@ def _norm_summary(values, limit):
         "clipped": clipped,
         "clip_fraction": clipped / len(values) if values else None,
         "max": float(norms.max()) if values else None,
-        **{f"p{q}": value for q, value in zip(levels, quantiles)},
+        **{f"p{q}": value for q, value in zip(levels, quantiles, strict=False)},
     }
 
 

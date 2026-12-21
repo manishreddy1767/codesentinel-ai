@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import os
+import random
 import sys
 import time
 from pathlib import Path
@@ -14,21 +15,19 @@ from unittest.mock import patch
 
 from backend.ml.training.rtx4050 import arguments, profile
 
-opts, env = profile("hybrid-rgcn")
-os.environ.update(env)
+os.environ.update((settings := profile("hybrid-rgcn"))[1])
 import torch
 
 from backend.ml.training import train
+from backend.ml.training.losses import build_criterion
 from backend.ml.training.metrics import compute_metrics
 
+opts, env = settings
 root = Path('artifacts/pilots/optimization42').resolve()
 pilot = root.parent / "stability42"
 data = pilot / "data"
 ratio = 1992/56
 sqrt = math.sqrt(ratio)
-import random
-
-from backend.ml.training.losses import build_criterion
 
 grid = [(name, 1e-5, 1. if name=='balanced' else ratio, 10, 32)
         for name in ('weighted','focal','balanced','hard')]
@@ -106,7 +105,7 @@ def run(name, lr, weight, clip, batch):
     assert t.pos_weight_value==weight and not t.pin_memory and not t.num_workers
     assert t.seed==42 and t.global_step==0
     for split,d in (("train",t.train_dataset),("valid",t.valid_dataset)):
-        assert list(zip(d.ids,d.targets))==cohorts[split]
+        assert list(zip(d.ids,d.targets, strict=False))==cohorts[split]
     actual=[]
     seen=set()
     def observe(model,inputs,out):
@@ -117,7 +116,9 @@ def run(name, lr, weight, clip, batch):
     assert len(actual)==t.global_step==t.scheduler.last_epoch==train_stats["optimizer_updates"]==2048//batch
     assert not any(train_stats[k] for k in ("oom_retries","skipped_batches","amp_skips"))
     diag=train_stats["gradient_diagnostics"]
-    assert [diag["by_class"][s]["examples"] for s in ("negative","positive")]==([1024,1024] if name=='balanced' else [1992,56])
+    assert [diag["by_class"][s]["examples"] for s in ("negative", "positive")] == (
+        [1024, 1024] if name == "balanced" else [1992, 56]
+    )
     assert math.isfinite(train_stats["max_unclipped_norm"])
     assert all(torch.isfinite(p).all() for p in t.model.parameters())
     print(name,"validating",len(actual),"updates",flush=True)

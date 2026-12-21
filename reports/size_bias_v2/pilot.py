@@ -1,25 +1,34 @@
 """One-pass training-only sampling and pooling controls on original v2 development features."""
-import os,sys,ctypes,time,gc,json,hashlib,sqlite3
-from .prepare import DEV,ROOT,WORK,OUT,N,V,sha,read,write
+import ctypes
+import gc
+import hashlib
+import json
+import os
+import sqlite3
+import time
+
+from .prepare import DEV, OUT, ROOT, WORK, N, V, read, sha, write
+
 os.environ.update(HF_HUB_OFFLINE='1',TOKENIZERS_PARALLELISM='false',CUBLAS_WORKSPACE_CONFIG=':4096:8',
     OMP_NUM_THREADS='2',MKL_NUM_THREADS='2')
 import numpy as np
 import torch
+from sklearn.metrics import average_precision_score, roc_curve
 from transformers import AutoTokenizer
-from backend.ml.models.gnn_config import GNNConfig
-from backend.ml.models.graph_pooling import build_graph_pool
-from backend.ml.models.rgcn_classifier import RGCNClassifier
-from backend.ml.models.hybrid_classifier import HybridClassifier
-from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
-from backend.ml.models.graphcodebert_dataset import GraphCodeBERTDataset
-from backend.ml.models.hybrid_dataset import make_hybrid_collate_fn
-from backend.ml.training.trainer import Trainer
-from backend.ml.utils.seed import set_seed
+
+from backend.ml.embeddings.embedding_cache import _checksum, _decode, _graph_hash
 from backend.ml.graphs.pyg import to_pyg_data
 from backend.ml.graphs.shards import ShardedGraphDataset
 from backend.ml.graphs.vocabulary import NodeTypeVocabulary
-from backend.ml.embeddings.embedding_cache import _graph_hash,_decode,_checksum
-from sklearn.metrics import roc_curve,average_precision_score
+from backend.ml.models.gnn_config import GNNConfig
+from backend.ml.models.graph_pooling import build_graph_pool
+from backend.ml.models.graphcodebert_classifier import HierarchicalGraphCodeBERTClassifier
+from backend.ml.models.graphcodebert_dataset import GraphCodeBERTDataset
+from backend.ml.models.hybrid_classifier import HybridClassifier
+from backend.ml.models.hybrid_dataset import make_hybrid_collate_fn
+from backend.ml.models.rgcn_classifier import RGCNClassifier
+from backend.ml.training.trainer import Trainer
+from backend.ml.utils.seed import set_seed
 
 ARMS=['mean','attention','normalized','stratified','hard']
 class Normalized(torch.nn.Module):
@@ -43,7 +52,9 @@ class Store:
         self.db=sqlite3.connect(self.path.resolve().as_uri()+'?mode=ro&immutable=1',uri=True,check_same_thread=False)
     def get(self,i):
         rec=self.graphs[i]
-        key,cs,blob=self.db.execute('SELECT key,e.checksum,payload FROM tokens t JOIN node_embeddings e ON t.key=e.fingerprint WHERE i=?',(i,)).fetchone()
+        key, cs, blob = self.db.execute(
+            "SELECT key,e.checksum,payload FROM tokens t JOIN node_embeddings e ON t.key=e.fingerprint WHERE i=?", (i,)
+        ).fetchone()
         meta=json.loads(key)
         assert meta['function_id']==rec.function_id==self.index[i,0] and meta['split']==self.s
         assert meta['graph']==_graph_hash(rec) and _checksum(key,blob)==cs
@@ -85,7 +96,13 @@ def mine(t,store,plan):
         assert len(eligible)==2*k
         picked.extend(sorted(eligible,key=lambda i:(-float(values[i]),i))[:k])
     chosen=set(picked)
-    write('mining.csv',[dict(index=i,id=store.index[i,0],group=groups[i],score=float(values[i]),selected=int(i in chosen)) for i in sorted(order)])
+    write(
+        "mining.csv",
+        [
+            dict(index=i, id=store.index[i, 0], group=groups[i], score=float(values[i]), selected=int(i in chosen))
+            for i in sorted(order)
+        ],
+    )
     return time.monotonic()-start
 
 def run(arm,indices,store,valid,collate,plan,*,seed=42,gamma=0,weight_scale=1.):
@@ -99,11 +116,13 @@ def run(arm,indices,store,valid,collate,plan,*,seed=42,gamma=0,weight_scale=1.):
     enc=HierarchicalGraphCodeBERTClassifier(local_files_only=True,dropout=.2,gradient_checkpointing=True,chunk_micro_batch=4)
     model=HybridClassifier(enc,g,.2)
     initial=hashlib.sha256()
-    for p in model.parameters():initial.update(p.detach().numpy().tobytes())
+    for p in model.parameters():
+        initial.update(p.detach().numpy().tobytes())
     if arm=='attention':
         with torch.random.fork_rng(devices=[]):
             g.pool=build_graph_pool(GNNConfig(pooling='attention'))
-    if arm=='normalized':g.pool=Normalized()
+    if arm == "normalized":
+        g.pool = Normalized()
     torch.cuda.reset_peak_memory_stats()
     t=Trainer(model,train,valid,collate,torch.device('cuda'),pos_weight=weight_scale*(N-59)/59,
         epochs=1,batch_size=4,eval_batch_size=4,learning_rate=1e-5,weight_decay=.01,warmup_ratio=.06,
@@ -167,8 +186,10 @@ def main():
             assert saved['cohorts']==sha(OUT/'cohorts.json') and saved['predictions']==sha(OUT/(arm+'.csv'))
             continue
         idx=plan['natural']
-        if arm=='stratified':idx=plan['stratified']
-        if arm=='hard':idx=sorted(plan['positive']+[int(r['index']) for r in read('mining.csv') if r['selected']=='1'])
+        if arm == "stratified":
+            idx = plan["stratified"]
+        if arm == "hard":
+            idx = sorted(plan["positive"] + [int(r["index"]) for r in read("mining.csv") if r["selected"] == "1"])
         gc.collect()
         torch.cuda.empty_cache()
         run(arm,idx,tr,valid,collate,plan)
@@ -178,5 +199,7 @@ def main():
 if __name__=='__main__':
     power=ctypes.windll.kernel32.SetThreadExecutionState
     assert power(0x80000001)
-    try:main()
-    finally:power(0x80000000)
+    try:
+        main()
+    finally:
+        power(0x80000000)

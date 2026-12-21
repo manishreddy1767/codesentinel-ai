@@ -9,7 +9,6 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-OUT=Path(__file__).resolve().parent
 sys.path.insert(0,str(Path.cwd()))
 os.environ.update(HF_HUB_OFFLINE="1", TOKENIZERS_PARALLELISM="false")
 import torch
@@ -19,6 +18,8 @@ from backend.ml.embeddings.cpg_alignment import align_cpg_to_bpe
 from backend.ml.embeddings.embedding_cache import _checksum, _decode, _graph_hash
 from backend.ml.graphs.extraction import get_parser
 from backend.ml.graphs.schema import GraphRecord
+
+OUT=Path(__file__).resolve().parent
 
 torch.set_num_threads(1)
 torch.set_num_interop_threads(1)
@@ -45,7 +46,8 @@ def save(name,rows):
 def span_bin(n,cuts):
     lo=1
     for c in cuts:
-        if n<=c:return f'{lo}-{c}'
+        if n <= c:
+            return f"{lo}-{c}"
         lo=c+1
     return f'{lo}+'
 
@@ -92,7 +94,11 @@ def audit():
     db=sqlite3.connect((dev/'valid.sqlite3').resolve().as_uri()+'?mode=ro',uri=True)
     db.execute('pragma query_only=ON')
     tok=AutoTokenizer.from_pretrained('microsoft/graphcodebert-base',local_files_only=True,use_fast=True)
-    records=(GraphRecord.model_validate_json(line) for p in sorted((root/'valid').glob('graph-shard-*.jsonl')) for line in p.open('rb'))
+    records = (
+        GraphRecord.model_validate_json(line)
+        for p in sorted((root / "valid").glob("graph-shard-*.jsonl"))
+        for line in p.open("rb")
+    )
     nested=csvrows(Path('reports/nested_thresholds/decisions.csv'))
     rows=[]
     for i,(p,rec,o) in enumerate(zip(csvrows(pred),records,nested,strict=True)):
@@ -100,7 +106,9 @@ def audit():
         r=valid[fid]
         assert str(fid)==p['function_id']==o['function_id'] and p['split']==rec.split=='valid'
         assert r['target']==int(p['label'])==rec.graph.label==int(o['label'])
-        key,checksum,payload=db.execute('SELECT key,e.checksum,payload FROM tokens t JOIN node_embeddings e ON t.key=e.fingerprint WHERE i=?',(i,)).fetchone()
+        key, checksum, payload = db.execute(
+            "SELECT key,e.checksum,payload FROM tokens t JOIN node_embeddings e ON t.key=e.fingerprint WHERE i=?", (i,)
+        ).fetchone()
         data=json.loads(key)
         code=r['func']
         assert data['function_id']==fid and data['source']==hashlib.sha256(code.encode()).hexdigest()
@@ -117,7 +125,8 @@ def audit():
             extra=len(alt.chunks)-8
         s=shapes(code,rec.language)
         cwe=r.get('cwe')
-        if isinstance(cwe,list):cwe='|'.join(map(str,cwe))
+        if isinstance(cwe, list):
+            cwe = "|".join(map(str, cwe))
         rows.append(dict(function_id=fid,project=r['project'].casefold(),cwe=cwe or 'unknown',
             label=r['target'],probability=float(p['probability']),decision=int(float(p['probability'])>=0.6477982401847839),
             robust=int(o['robust_5_hybrid']),lines=len(code.splitlines()),nodes=pr.original_nodes,
@@ -125,7 +134,8 @@ def audit():
             pruned=pr.truncated,truncated=emb.truncated,token_loss=bool(mask.any()),fully_lost=lost,
             partial=int(mask.sum())-lost,remaining12=chunk12,extra_chunks=extra,
             def_use=sum(e.type=='DEF_USE' for e in rec.graph.edges),**s))
-        if i%2500==0:print(i,flush=True)
+        if i % 2500 == 0:
+            print(i, flush=True)
     db.close()
     assert len(rows)==len(set(r['function_id'] for r in rows))==14876
     assert sum(r['truncated'] for r in rows)==747
@@ -137,12 +147,32 @@ def breakdown(rows):
     for r in rows:
         r['length']=span_bin(r['lines'],[10,30,60,120])
         r['graph']=span_bin(r['nodes'],[32,128,256,512,1024])
-        r['loss']='both' if r['truncated'] and r['pruned'] else 'tokens' if r['truncated'] else 'pruning' if r['pruned'] else 'neither'
+        r["loss"] = (
+            "both"
+            if r["truncated"] and r["pruned"]
+            else "tokens"
+            if r["truncated"]
+            else "pruning"
+            if r["pruned"]
+            else "neither"
+        )
         r['flow']=span_bin(r['def_use']+1,[1,11,51])
         r['all']='all'
     result=[]
     for policy in ('decision','robust'):
-        for name in ['all','project','cwe','length','graph','loss','flow','truncated','pruned','token_loss',*list(rows[0])[list(rows[0]).index('pointer'):list(rows[0]).index('length')]]:
+        for name in [
+            "all",
+            "project",
+            "cwe",
+            "length",
+            "graph",
+            "loss",
+            "flow",
+            "truncated",
+            "pruned",
+            "token_loss",
+            *list(rows[0])[list(rows[0]).index("pointer") : list(rows[0]).index("length")],
+        ]:
             for k in sorted(set(r[name] for r in rows)):
                 a=[r for r in rows if r[name]==k]
                 c=Counter((r['label'],r[policy]) for r in a)

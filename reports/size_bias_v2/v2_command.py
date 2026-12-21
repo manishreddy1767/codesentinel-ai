@@ -3,11 +3,12 @@ import argparse
 import ctypes
 import json
 import os
-from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
-import shutil
+from pathlib import Path
+
 from backend.ml.training.rtx4050 import arguments
 
 
@@ -42,7 +43,13 @@ def main():
     env.update(CODESENTINEL_PREFETCH_ONE='1',CODESENTINEL_SAVE_VALID_PREDICTIONS='1')
     if dest.resolve().parent != Path('artifacts/checkpoints/primevul_v2/hybrid-rgcn').absolute():
         raise ValueError('Unexpected checkpoint location')
-    saved=dict(environment={k:env[k] for k in set(profile['environment'])|{'CODESENTINEL_PREFETCH_ONE','CODESENTINEL_SAVE_VALID_PREDICTIONS'}},options=opts)
+    saved = dict(
+        environment={
+            k: env[k]
+            for k in set(profile["environment"]) | {"CODESENTINEL_PREFETCH_ONE", "CODESENTINEL_SAVE_VALID_PREDICTIONS"}
+        },
+        options=opts,
+    )
     if args.resume:
         if not (dest/'latest_checkpoint.pt').is_file() or json.loads((dest/'profile.json').read_bytes())!=saved:
             raise ValueError('Missing resume state or mismatched profile')
@@ -61,7 +68,18 @@ def main():
         raise OSError('Cannot acquire sleep hold')
     try:
         import msvcrt
-        subprocess.run([sys.executable,'-B','-c','import torch,sys; sys.exit(0 if torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False) else 1)'],env=env,check=True)
+
+        subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-c",
+                "import torch,sys; sys.exit(0 if torch.cuda.is_available() and "
+                "torch.cuda.is_bf16_supported(including_emulation=False) else 1)",
+            ],
+            env=env,
+            check=True,
+        )
         if shutil.disk_usage('.').free < 6*1024**3:
             raise RuntimeError('Insufficient checkpoint space')
         dest.mkdir(parents=True,exist_ok=args.resume)
@@ -80,8 +98,10 @@ def main():
                             subprocess.run(['nvidia-smi','--query-gpu=timestamp,utilization.gpu,memory.used,temperature.gpu,power.draw','--format=csv,noheader,nounits'],stdout=gpu,timeout=15)
                         except (OSError,subprocess.TimeoutExpired) as exc:
                             print(exc,flush=True)
-                        try:job.wait(timeout=60)
-                        except subprocess.TimeoutExpired:pass
+                        try:
+                            job.wait(timeout=60)
+                        except subprocess.TimeoutExpired:
+                            pass
                 if job.returncode:
                     raise RuntimeError(f'Training exited {job.returncode}, see {log.name}')
             with (dest/'training.log').open('rb') as trace:

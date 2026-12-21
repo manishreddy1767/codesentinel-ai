@@ -5,16 +5,18 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-out=Path(__file__).resolve().parent
-baseline=Path('artifacts/cpg_audit_v2/baseline').resolve()
-sys.path.insert(0,str(baseline))
+sys.path.insert(0,str(Path('artifacts/cpg_audit_v2/baseline').resolve()))
 from backend.ml.graphs import extraction as ex
 
+out=Path(__file__).resolve().parent
+baseline=Path('artifacts/cpg_audit_v2/baseline').resolve()
 assert baseline in Path(ex.__file__).parents
 
 def read(p):
     with p.open('rb') as f:
-        for line in f: yield json.loads(line)
+        for line in f:
+            yield json.loads(line)
+
 
 def counts(g,tag):
     types=Counter(e.type for e in g.edges)
@@ -31,7 +33,8 @@ rows=[]
 for shard in sorted(Path('artifacts/cpg/primevul_project_disjoint/valid').glob('graph-shard-*.jsonl')):
     for record in read(shard):
         fid=record['function_id']
-        if fid not in scores:continue
+        if fid not in scores:
+            continue
         row=src[fid]
         raw=ex.extract_function(row['func'],row.get('language'),1,coarsen=True).graph
         current,report=ex.prune_cpg(raw,ex.GraphLimits())

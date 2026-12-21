@@ -42,7 +42,11 @@ def prepare(split,ids,projects):
     assert len(old)==prev["graphs"]
     counts=Counter()
     parts=set()
-    with source.open("rb") as src,Path("reports/cpg_audit_v2",split+".csv").open() as audit,manifest.with_suffix(".tmp").open("wb") as dest:
+    with (
+        source.open("rb") as src,
+        Path("reports/cpg_audit_v2", split + ".csv").open() as audit,
+        manifest.with_suffix(".tmp").open("wb") as dest,
+    ):
         for i,(raw,a) in enumerate(zip(src,csv.DictReader(audit),strict=True),1):
             r=json.loads(raw)
             key=r["idx"]
@@ -56,9 +60,11 @@ def prepare(split,ids,projects):
             assert status in {"failed","same","recovered","changed"}
             ref=old.pop(key,None)
             assert bool(ref)==(status in {"same","changed"})
-            if ref: assert ref["split"]==split and ref["source_line"]==i
+            if ref:
+                assert ref["split"] == split and ref["source_line"] == i
             counts[status]+=1
-            if status=="failed":continue
+            if status == "failed":
+                continue
             item=dict(function_id=key,split=split,source_line=i,graph_index=counts["included"],
                       label=r["target"],project=project,status=status,v1_index=ref["graph_index"] if ref else None,
                       graph_sha256=a["graph_digest"],source_sha256=hashlib.sha256(r["func"].encode()).hexdigest())
@@ -67,7 +73,8 @@ def prepare(split,ids,projects):
             counts["positive" if r["target"] else "negative"]+=1
     assert not old
     projects.update(parts)
-    if manifest.exists():assert digest(manifest)==digest(manifest.with_suffix(".tmp"))
+    if manifest.exists():
+        assert digest(manifest) == digest(manifest.with_suffix(".tmp"))
     manifest.with_suffix(".tmp").replace(manifest)
     return dict(counts,projects=len(parts),source_sha256=sha,sha256=digest(manifest),old_manifest=digest(oldfile))
 
@@ -76,7 +83,8 @@ def main():
     OUTPUT.mkdir(parents=True,exist_ok=True)
     FEATURES.mkdir(exist_ok=True)
     for file in ("node_types.json","relations.json"):
-        if not (FEATURES/file).exists():shutil.copyfile(V1/file,FEATURES/file)
+        if not (FEATURES / file).exists():
+            shutil.copyfile(V1 / file, FEATURES / file)
         assert digest(FEATURES/file)==digest(V1/file)
     ids,projects=set(),set()
     summary={s:prepare(s,ids,projects) for s in SPLITS}
@@ -90,11 +98,16 @@ def main():
             ds=ShardedGraphDataset(STORE/s,split=s)
             assert len(ds)==summary[s]["included"]
             assert sum(1 for _ in (STORE/s/"failures.jsonl").open("rb"))==summary[s]["failed"]
-            put(STORE/s/"fingerprints.json",{p.name:digest(p) for p in sorted((STORE/s).glob("graph-*")) if p.is_file()})
+            put(
+                STORE / s / "fingerprints.json",
+                {p.name: digest(p) for p in sorted((STORE / s).glob("graph-*")) if p.is_file()},
+            )
             print(s,"verified count",len(ds),flush=True)
 
 if __name__=="__main__":
     power=ctypes.windll.kernel32.SetThreadExecutionState
     assert power(0x80000001)
-    try:main()
-    finally:power(0x80000000)
+    try:
+        main()
+    finally:
+        power(0x80000000)

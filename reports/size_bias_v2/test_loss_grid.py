@@ -1,7 +1,9 @@
+from types import SimpleNamespace
+
+import numpy as np
 import pytest
 import torch
-import numpy as np
-from types import SimpleNamespace
+
 from backend.ml.training.losses import build_criterion
 from backend.ml.training.trainer import Trainer
 
@@ -34,13 +36,13 @@ def test_per_function_accumulation(gamma,scale):
 
 
 def test_ties_and_bootstrap():
+    from reports.size_bias_v2.audit import best, metric
     from reports.size_bias_v2.loss_results import resample
-    from reports.size_bias_v2.audit import best,metric
     y=np.array([0]*40+[1]*5)
     s=np.array([.7]*4+[.1]*36+[.7,.9,.6,.3,.1])
     groups=np.arange(len(y))%2
     w=np.array([[1,1],[2,1],[1,2]])
-    for counts,val in zip(w,resample(y,s,groups,w)):
+    for counts,val in zip(w,resample(y,s,groups,w), strict=False):
         idx=np.repeat(np.arange(len(y)),counts[groups])
         a,b=y[idx],s[idx]
         m=metric(a,b,b>=best(a,b))

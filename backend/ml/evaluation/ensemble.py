@@ -67,7 +67,11 @@ class Policy:
         return self.score(x) >= self.threshold
 
 
-def candidates(x, y, weights=np.linspace(0, 1, 21), ratios=np.geomspace(.25, 4, 41)):
+_WEIGHTS = np.linspace(0, 1, 21)
+_RATIOS = np.geomspace(.25, 4, 41)
+
+
+def candidates(x, y, weights=_WEIGHTS, ratios=_RATIOS):
     stack = LogisticRegression(C=1, max_iter=1000).fit(checked(x), y)
     for name in ("gat", "hybrid", "max"):
         yield Policy(name)

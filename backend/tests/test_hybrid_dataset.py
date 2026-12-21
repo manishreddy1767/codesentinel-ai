@@ -63,7 +63,7 @@ def test_bucket_width_follows_join_and_preserves_windows(tmp_path):
     from backend.ml.training.graph_training import GraphTrainingDataset
 
     rows = [row(i, 0, 4) for i in range(6)]
-    for r, width in zip(rows, [0, 3, 2, 0, 1, 0]):
+    for r, width in zip(rows, [0, 3, 2, 0, 1, 0], strict=False):
         r["chunks"][0]["node_ids"] = [4] * width
     pairs = HybridDataset(inputs(tmp_path, rows), [graph(i, 0) for i in range(5, 0, -1)],
                           missing_graph="skip")

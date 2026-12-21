@@ -2,8 +2,9 @@
 import json
 import shutil
 from pathlib import Path
+
 import torch
-from verify import ROOT, HERE, EXPECTED, sha, verify
+from verify import EXPECTED, HERE, ROOT, sha, verify
 
 models = {}
 for role, name, folder in [
@@ -25,7 +26,7 @@ for role, name, folder in [
     target.mkdir(parents=True, exist_ok=True)
     def entry(path):
         return dict(path=path.relative_to(ROOT).as_posix(), sha256=sha(path))
-    def archive(path):
+    def archive(path, target=target):
         copy = target / path.name
         if not copy.exists():
             with path.open("rb") as source, copy.open("xb") as dest:

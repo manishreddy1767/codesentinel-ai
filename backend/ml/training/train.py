@@ -154,10 +154,14 @@ def build_argparser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--focal-gamma", type=float, default=2.0)
     parser.add_argument("--checkpoint-dir", type=Path)
-    parser.add_argument("--architecture", "--model-type", choices=("codebert", "graphcodebert", "gatv2", "rgcn", "hybrid"))
+    parser.add_argument(
+        "--architecture", "--model-type", choices=("codebert", "graphcodebert", "gatv2", "rgcn", "hybrid")
+    )
     parser.add_argument("--graph-dir", type=Path, help="Graph root containing train/ and valid/ shards")
     parser.add_argument("--vocabulary", type=Path, help="Defaults to GRAPH_DIR/node_types.json")
-    parser.add_argument("--embedding-cache", type=Path, help="SQLite cache or directory with train.sqlite3 and valid.sqlite3")
+    parser.add_argument(
+        "--embedding-cache", type=Path, help="SQLite cache or directory with train.sqlite3 and valid.sqlite3"
+    )
     parser.add_argument("--structural-only", action="store_true")
     parser.add_argument("--add-reverse", action="store_true")
     parser.add_argument("--max-nodes", type=int, default=4096)

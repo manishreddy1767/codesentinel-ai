@@ -1,7 +1,8 @@
 """Bounded v2 loss screen. Prior mean and production checkpoints are read-only."""
-from . import pilot as p
-import json
 import gc
+import json
+
+from . import pilot as p
 
 GRID=((0,1.),(2,1.),(1,1.),(1,.5),(2,.5))
 
@@ -37,5 +38,7 @@ def main():
 if __name__=='__main__':
     power=p.ctypes.windll.kernel32.SetThreadExecutionState
     assert power(0x80000001)
-    try:main()
-    finally:power(0x80000000)
+    try:
+        main()
+    finally:
+        power(0x80000000)

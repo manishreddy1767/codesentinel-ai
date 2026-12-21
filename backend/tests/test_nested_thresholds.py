@@ -11,7 +11,7 @@ def test_tied_scores_and_per_fold_budget(cap):
     fold = np.arange(800) // 200
     scores = rng.integers(0, 51, size=800)/50
     for bins in (fold, fold*0):
-        def objective(c):
+        def objective(c, bins=bins):
             d = scores >= c
             for b in set(bins):
                 n = (bins == b) & (y == 0)

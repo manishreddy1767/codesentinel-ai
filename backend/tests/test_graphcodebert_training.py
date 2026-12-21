@@ -17,7 +17,7 @@ from backend.ml.training.trainer import Trainer
 
 
 @pytest.fixture
-def synthetic(tmp_path, monkeypatch):
+def synthetic(tmp_path, monkeypatch, synthetic_training_workspace):
     def encoder(*args, **kwargs):
         return RobertaModel(RobertaConfig(
             vocab_size=16, hidden_size=16, num_hidden_layers=1, num_attention_heads=2,

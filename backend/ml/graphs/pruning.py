@@ -59,7 +59,10 @@ def _remaining_edges(edges, selected, chosen, available):
     return sorted(candidates, key=_rank)[:available]
 
 
-def prune_cpg(graph: FunctionGraph, limits: GraphLimits = GraphLimits()) -> tuple[FunctionGraph, PruningReport]:
+_DEFAULT_LIMITS = GraphLimits()
+
+
+def prune_cpg(graph: FunctionGraph, limits: GraphLimits = _DEFAULT_LIMITS) -> tuple[FunctionGraph, PruningReport]:
     """Keep original relations only, with dense IDs after pruning.
 
     Prefer one complete CFG path, then representative relation types before

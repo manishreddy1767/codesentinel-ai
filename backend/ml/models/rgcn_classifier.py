@@ -26,10 +26,13 @@ class _ResidualRelationalConv(nn.Module):
         return self.norm(x + self.dropout(F.gelu(update)))
 
 
+_DEFAULT_CONFIG = GNNConfig()
+
+
 class RGCNClassifier(nn.Module):
     """One raw logit per PyG function graph, suitable for BCEWithLogitsLoss."""
 
-    def __init__(self, config: GNNConfig = GNNConfig()):
+    def __init__(self, config: GNNConfig = _DEFAULT_CONFIG):
         super().__init__()
         if config.hidden_dim < 2:
             raise ValueError("hidden_dim must be at least 2 for LayerNorm")

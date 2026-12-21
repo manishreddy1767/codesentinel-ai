@@ -40,12 +40,13 @@ def run(s):
             assert len(relations)==2*e
             assert all((a.source,a.target,a.relation_id+17)==(b.target,b.source,b.relation_id)
                        and 0<=a.source<n and 0<=a.target<n and 0<=a.relation_id<17
-                       for a,b in zip(relations[:e],relations[e:]))
+                       for a,b in zip(relations[:e],relations[e:], strict=False))
             meta.append((r.function_id,stats['nodes'],n,e,int(graph.label)))
             f.write(x.tobytes())
             stats.update(nodes=n,edges=e,count=1,pruned=int(r.pruning.truncated))
             by_label[str(int(graph.label))]+=1
-            if (i+1)%25000==0:print(s,i+1,flush=True)
+            if (i + 1) % 25000 == 0:
+                print(s, i + 1, flush=True)
     assert stats['count']==account['included'] and by_label['1']==account['positive']
     assert tmp.stat().st_size==20*stats['nodes']
     tmp.replace(path)
@@ -62,6 +63,8 @@ if __name__=='__main__':
     assert __debug__ and power(0x80000001)
     try:
         for s in SPLITS:
-            while not (STORE/s/'fingerprints.json').exists():time.sleep(10)
+            while not (STORE / s / "fingerprints.json").exists():
+                time.sleep(10)
             run(s)
-    finally:power(0x80000000)
+    finally:
+        power(0x80000000)

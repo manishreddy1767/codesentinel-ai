@@ -18,7 +18,7 @@ from backend.ml.training.trainer import Trainer
 
 
 @pytest.fixture
-def build(tmp_path, monkeypatch):
+def build(tmp_path, monkeypatch, synthetic_training_workspace):
     monkeypatch.setenv("CODESENTINEL_GNN_HIDDEN_DIM", "8")
     monkeypatch.setenv("CODESENTINEL_GNN_NUM_LAYERS", "1")
     monkeypatch.setattr(config, "USE_AMP", True)

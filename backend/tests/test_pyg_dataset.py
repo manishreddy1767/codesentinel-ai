@@ -23,7 +23,7 @@ def store(tmp_path):
     codes = ["int f(int x){return x;}", "int g(int x){x++;return x;}"]
     records = [
         GraphRecord(function_id=key, split="train", graph=extract_function(code, "c", i, coarsen=True).graph)
-        for i, (key, code) in enumerate(zip((7, "7"), codes))
+        for i, (key, code) in enumerate(zip((7, "7"), codes, strict=False))
     ]
     folder = tmp_path / "train"
     write_graph_shards(records, folder, split="train", shard_size=1)
@@ -46,7 +46,7 @@ def test_lazy_batching_across_shards_preserves_identity(store, cache, workers):
     args, codes, records = store
     dataset = LazyPyGDataset(*args, split="train", add_reverse=True, semantic_dim=8)
     assert len(dataset) == 2
-    expected = [cache.encode(c, r) for c, r in zip(codes, records)]
+    expected = [cache.encode(c, r) for c, r in zip(codes, records, strict=False)]
     dataset = pickle.loads(pickle.dumps(dataset))
     batch, = DataLoader(dataset, batch_size=2, num_workers=workers)
     assert batch.validate()
@@ -75,7 +75,7 @@ def test_missing_database_is_not_created(store):
 
 def test_ablation_only_removes_semantic_columns(store, cache):
     (folder, path, vocab), codes, records = store
-    for code, record in zip(codes, records):
+    for code, record in zip(codes, records, strict=False):
         cache.encode(code, record)
     baseline = GNNConfig(input_dim=13, pooling="attention")
     both = LazyPyGDataset.from_config(folder, vocab, baseline, split="train", cache_path=path, add_reverse=True)

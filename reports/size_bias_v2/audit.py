@@ -1,14 +1,18 @@
 """Size diagnostics, project-transfer thresholds and exact matched comparisons."""
-from .prepare import OUT,DEV,SEED,LIMITS,read,write,sha
+import csv
+import json
 from collections import defaultdict
-import csv,json
+
 import numpy as np
-from scipy.stats import spearmanr,pearsonr
-from sklearn.metrics import average_precision_score,roc_auc_score,roc_curve
+from scipy.stats import pearsonr, spearmanr
 from sklearn.linear_model import LogisticRegression
-from sklearn.preprocessing import StandardScaler
-from sklearn.pipeline import make_pipeline
+from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+from .prepare import DEV, OUT, SEED, read, sha, write
+
 
 def arrays(rows):
     return {k:np.array([r[k] if k in ('project','status') else int(r[k]) for r in rows]) for k in rows[0]}
@@ -43,15 +47,17 @@ def transfer(y,s,k):
 
 def match(x,keys):
     groups=defaultdict(lambda:[[],[]])
-    for i,y in enumerate(x['label']):groups[tuple(x[key][i] for key in keys)][y].append(i)
+    for i, y in enumerate(x["label"]):
+        groups[tuple(x[key][i] for key in keys)][y].append(i)
     rng=np.random.default_rng(SEED)
     pairs=[]
     for neg,pos in groups.values():
         rng.shuffle(neg)
         rng.shuffle(pos)
-        pairs.extend(zip(pos,neg))
+        pairs.extend(zip(pos,neg, strict=False))
     a,b=np.array(pairs).T
-    for key in keys:assert np.array_equal(x[key][a],x[key][b])
+    for key in keys:
+        assert np.array_equal(x[key][a], x[key][b])
     assert len(set(a)|set(b))==2*len(a)
     return a,b
 
@@ -72,7 +78,8 @@ def evaluate(x,scores,prefix=''):
             if m.any() and len(set(y[m]))==2:
                 bygroup.append(dict(model=name,group=group,**metric(y[m],s[m],d[m])))
         for key in ['nodes','kept','lines','bytes','edges','chunks']:
-            if key not in x:continue
+            if key not in x:
+                continue
             for condition,mask in [('all',y>=0),('negative',y==0),('positive',y==1)]:
                 corr.append(dict(model=name,size=key,subset=condition,
                                  spearman=spearmanr(s[mask],x[key][mask]).statistic,
@@ -80,7 +87,10 @@ def evaluate(x,scores,prefix=''):
         for keys in [('nodes',),('project','nodes'),('project','lines'),('project','nodes','lines')]:
             a,b=match(x,keys)
             if not prefix and name=='hybrid':
-                write('_'.join(keys)+'_pairs.csv',[dict(positive=x['id'][i],negative=x['id'][j]) for i,j in zip(a,b)])
+                write(
+                    "_".join(keys) + "_pairs.csv",
+                    [dict(positive=x["id"][i], negative=x["id"][j]) for i, j in zip(a, b, strict=False)],
+                )
             concordance=(s[a]>s[b]).astype(float)+.5*(s[a]==s[b])
             ids=np.r_[a,b]
             matched.append(dict(model=name,matching='+'.join(keys),pairs=len(a),
@@ -104,19 +114,24 @@ def main():
     assert sha(folder/'hybrid-rgcn.csv')==json.loads((folder/'hybrid-rgcn.json').read_bytes())['predictions']
     with (folder/'hybrid-rgcn.csv').open() as f:
         p={int(r['function_id']):(int(r['label']),float(r['probability'])) for r in csv.DictReader(f)}
-    assert len(p)==len(x['id']) and all(p[i][0]==y for i,y in zip(x['id'],x['label']))
+    assert len(p)==len(x['id']) and all(p[i][0]==y for i,y in zip(x['id'],x['label'], strict=False))
     def size(a):return np.log1p(np.column_stack([a[k] for k in ('nodes','edges','lines','bytes','kept')]))
     fit=make_pipeline(StandardScaler(),LogisticRegression(max_iter=1000,random_state=42))
     fit.fit(size(tr),tr['label'])
     scores=dict(hybrid=np.array([p[i][1] for i in x['id']]),size_logistic=fit.predict_proba(size(x))[:,1],
                 **{k:x[k] for k in ['nodes','kept','edges','bytes','lines','chunks']})
     k=evaluate(x,scores)
-    write('baselines.csv',[dict(id=x['id'][i],fold=k[i],**{key:v[i] for key,v in scores.items()}) for i in range(len(k))])
+    write(
+        "baselines.csv",
+        [dict(id=x["id"][i], fold=k[i], **{key: v[i] for key, v in scores.items()}) for i in range(len(k))],
+    )
     per=[]
     for project in sorted(set(x['project'])):
         for label in [0,1]:
             m=(x['project']==project)&(x['label']==label)
-            if sum(m)<10:continue
+            if sum(m) < 10:
+                continue
             per.append(dict(project=project,label=label,n=int(sum(m)),rho=spearmanr(scores['hybrid'][m],x['nodes'][m]).statistic))
     write('project_correlations.csv',per)
-if __name__=='__main__':main()
+if __name__ == "__main__":
+    main()

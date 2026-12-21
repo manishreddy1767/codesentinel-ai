@@ -122,7 +122,9 @@ class _ShardWriter:
 
     def _register(self, record):
         if record.split != self.state.manifest.split:
-            raise ValueError(f"function {record.function_id!r} belongs to {record.split}, expected {self.state.manifest.split}")
+            raise ValueError(
+                f"function {record.function_id!r} belongs to {record.split}, expected {self.state.manifest.split}"
+            )
         if record.function_id in self.ids:
             raise ValueError(f"duplicate function ID {record.function_id!r} in {record.split}")
         self.ids.add(record.function_id)

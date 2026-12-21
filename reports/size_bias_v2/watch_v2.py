@@ -29,13 +29,15 @@ def main():
     kernel=ctypes.windll.kernel32
     kernel.OpenProcess.restype=ctypes.c_void_p
     handle=kernel.OpenProcess(0x100000,False,int(sys.argv[1]))
-    if not handle:raise OSError('Launcher unavailable')
+    if not handle:
+        raise OSError("Launcher unavailable")
     proc=ctypes.c_void_p(handle)
     try:
         path=root/'latest_checkpoint.pt'
         stamp=None
         while True:
-            if not kernel.SetThreadExecutionState(0x80000003):raise OSError('Power request failed')
+            if not kernel.SetThreadExecutionState(0x80000003):
+                raise OSError("Power request failed")
             if path.exists() and path.stat().st_mtime_ns!=stamp:
                 try:
                     current=path.stat().st_mtime_ns
@@ -44,8 +46,10 @@ def main():
                 except Exception as exc:
                     print(time.ctime(),repr(exc),file=sys.stderr,flush=True)
             status=kernel.WaitForSingleObject(proc,30000)
-            if status==0:break
-            if status!=258:raise OSError('Cannot observe launcher')
+            if status == 0:
+                break
+            if status != 258:
+                raise OSError("Cannot observe launcher")
         trace=(root/'training.log').read_text(encoding='utf8')
         print(json.dumps(dict(restored='best checkpoint restored' in trace,
                               best_file=(root/'best_codebert.pt').exists())),flush=True)

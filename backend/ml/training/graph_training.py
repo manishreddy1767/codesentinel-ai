@@ -38,7 +38,7 @@ class GraphTrainingDataset:
         self.dataset = dataset
         if not len(dataset):
             raise ValueError("empty graph split")
-        self.ids, self.targets, self.chunk_counts, self.sizes = zip(*_metadata(dataset))
+        self.ids, self.targets, self.chunk_counts, self.sizes = zip(*_metadata(dataset), strict=False)
         if len(set(self.ids)) != len(self.ids):
             raise ValueError("duplicate function ID")
 

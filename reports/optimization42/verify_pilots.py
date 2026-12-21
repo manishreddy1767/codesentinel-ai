@@ -56,7 +56,8 @@ def compare(names):
         labels=[train[i][1] for i in draws]
         assert (sum(labels),len(set(draws)))==((1024,1080) if name=='balanced' else (56,2048))
         if name!='balanced':
-            if batches_ref is None:batches_ref=batches
+            if batches_ref is None:
+                batches_ref = batches
             assert batches==batches_ref
         else:
             assert all(sum(train[i][1] for i in b)==2 for b in batches)
@@ -82,7 +83,8 @@ def compare(names):
         a.update(heldout_recall=float(held[y==1].mean()),heldout_fpr=float(held[y==0].mean()))
         train_stats=result['train']
         assert a['updates']==64 and not any(train_stats[k] for k in ('oom_retries','amp_skips','skipped_batches'))
-        if name=='weighted':baseline=d
+        if name == "weighted":
+            baseline = d
         gain=w@np.bincount(idx,weights=(d.astype(int)-baseline)*y,minlength=n)
         lo,hi=np.percentile(gain[denom>0]/denom[denom>0],[2.5,97.5])
         grad=train_stats['gradient_diagnostics']['by_class']

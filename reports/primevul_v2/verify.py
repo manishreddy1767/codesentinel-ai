@@ -1,12 +1,19 @@
 """Read-only integrity and batching audit for development splits."""
-from .build import STORE,FEATURES,OUTPUT,SPLITS,ROOT,original,digest,put,V1
-from pathlib import Path
-import json,hashlib,sqlite3,sys,ctypes,time
+import ctypes
+import hashlib
+import json
+import sqlite3
+import sys
 from contextlib import closing
+from pathlib import Path
+
 import numpy as np
+
 from backend.ml.graphs.batching import GraphBudgetBatchSampler
 from backend.ml.graphs.pyg_dataset import LazyPyGDataset
 from backend.ml.graphs.vocabulary import NodeTypeVocabulary
+
+from .build import FEATURES, OUTPUT, SPLITS, STORE, V1, digest, original, put
 
 DEST=Path(__file__).resolve().parent
 DEV=FEATURES/'development'
@@ -67,14 +74,23 @@ def verify(s):
     assert (index[:,1]==np.cumsum(index[:,2])-index[:,2]).all()
     assert len(index)==info['verified'] and index[:,2].sum()==len(mat)
     paths=[DEV/name/f'primevul_{s}_chunked.jsonl' for name in ('codebert','graphcodebert')]
-    for p in paths: assert digest(p)==spec[p.parent.name+'_sha256']
+    for p in paths:
+        assert digest(p) == spec[p.parent.name + "_sha256"]
     widths=[]
     seen=set()
     projects=set()
     hits=0
-    with immutable(path) as db, immutable(V1/'development'/path.name) as prior, manifest.open('rb') as m, paths[0].open('rb') as p,paths[1].open('rb') as g:
+    with (
+        immutable(path) as db,
+        immutable(V1 / "development" / path.name) as prior,
+        manifest.open("rb") as m,
+        paths[0].open("rb") as p,
+        paths[1].open("rb") as g,
+    ):
         sql='SELECT key,t.checksum,e.checksum FROM tokens t JOIN node_embeddings e ON t.key=e.fingerprint WHERE i=?'
-        for i,(item,code,guided,ix) in enumerate(zip(map(json.loads,m),map(json.loads,p),map(json.loads,g),index,strict=True)):
+        for i, (item, code, guided, ix) in enumerate(
+            zip(map(json.loads, m), map(json.loads, p), map(json.loads, g), index, strict=True)
+        ):
             fid,_,_,_,y=map(int,ix)
             assert fid==item['function_id'] and y==item['label'] and fid not in seen
             seen.add(fid)
@@ -88,7 +104,8 @@ def verify(s):
                 old=prior.execute(sql,(item['v1_index'],)).fetchone()
                 assert old and db.execute(sql,(i,)).fetchone()==old
                 hits+=1
-            if (i+1)%25000==0:print(s,'audited',i+1,flush=True)
+            if (i + 1) % 25000 == 0:
+                print(s, "audited", i + 1, flush=True)
     with (STORE/s/'failures.jsonl').open('rb') as failures:
         excluded={r['project'].strip().casefold() for r in map(json.loads,failures)}
     assert len(projects | excluded)==account['projects']
@@ -119,4 +136,5 @@ if __name__=='__main__':
             assert not ids.intersection(a) and not projects.intersection(b)
             ids.update(a)
             projects.update(b)
-    finally:power(0x80000000)
+    finally:
+        power(0x80000000)

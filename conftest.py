@@ -60,3 +60,11 @@ def _isolated_analysis_store(tmp_path, monkeypatch):
     previous = ml_service.set_scorer(ml_service.MLScorer())
     yield
     ml_service.set_scorer(previous)
+
+
+@pytest.fixture
+def synthetic_training_workspace(tmp_path, monkeypatch):
+    """Isolate synthetic launcher tests from the installed release manifest."""
+    from backend.ml.training import freeze
+
+    monkeypatch.setattr(freeze, "MANIFEST", tmp_path / "releases/v1.0/manifest.json")

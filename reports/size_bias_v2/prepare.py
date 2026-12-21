@@ -1,8 +1,11 @@
 """Deterministic, bounded PrimeVul v2 development cohorts."""
-from pathlib import Path
+import csv
+import hashlib
+import json
 from collections import Counter
+from pathlib import Path
+
 import numpy as np
-import csv, hashlib, json
 
 ROOT=Path('artifacts/primevul_v2')
 DEV=ROOT/'features/development'
@@ -13,9 +16,15 @@ V=4096
 SEED=42
 LIMITS=[32,128,256,512,1024]
 def sha(path):
-    with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
 def read(name):
-    with (OUT/name).open() as f:return list(csv.DictReader(f))
+    with (OUT / name).open() as f:
+        return list(csv.DictReader(f))
+
+
 def write(name,rows):
     tmp=(OUT/name).with_suffix('.tmp')
     with tmp.open('w',newline='') as f:
@@ -73,7 +82,8 @@ def main():
     selected={r['id'] for r in natural}
     quotas=[n*bins[i]/len(pos) for i in range(6)]
     q=[int(v) for v in quotas]
-    for j in sorted(range(6),key=lambda i:q[i]-quotas[i])[:n-sum(q)]:q[j]+=1
+    for j in sorted(range(6), key=lambda i: q[i] - quotas[i])[: n - sum(q)]:
+        q[j] += 1
     candidates=[]
     random_neg=[]
     for j,k in enumerate(q):
@@ -86,8 +96,10 @@ def main():
     cohorts=dict(natural=indices(natural),stratified=indices(pos+random_neg),valid=indices(valid),
                  candidates=indices(candidates),quota=q,positive=indices(pos))
     for name,indices_ in cohorts.items():
-        if name!='quota':assert len(indices_)==len(set(indices_))
+        if name != "quota":
+            assert len(indices_) == len(set(indices_))
     assert len(pos)==59 and sum(r['label'] for r in valid)==125
     print(len(pos),bins,q,len(valid),flush=True)
     (OUT/'cohorts.json').write_text(json.dumps(cohorts,sort_keys=True))
-if __name__=='__main__':main()
+if __name__ == "__main__":
+    main()

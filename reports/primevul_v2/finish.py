@@ -1,8 +1,11 @@
 """Cross-check sealed development artifacts, model metrics, and physical storage."""
-from .build import ROOT,FEATURES,V1,STORE,OUTPUT,SPLITS,original,digest,put
-from pathlib import Path
+import csv
+import json
+import shutil
 from collections import Counter
-import csv,json,hashlib,shutil,sys
+from pathlib import Path
+
+from .build import FEATURES, OUTPUT, ROOT, SPLITS, STORE, digest, original, put
 
 OUT=Path(__file__).resolve().parent
 def read(p):
@@ -52,7 +55,18 @@ def finish():
         assert account['positive']+failed[1]==source['vulnerable']['total']
         assert account['negative']+failed[0]==source['benign']['total']
         assert feat['generated']==account['recovered']+account['changed']
-        for field in ('generated','reused','generated_token_bytes','generated_embedding_bytes','reused_token_bytes','reused_embedding_bytes','nodes','matched','guided_truncated','bytes'):
+        for field in (
+            "generated",
+            "reused",
+            "generated_token_bytes",
+            "generated_embedding_bytes",
+            "reused_token_bytes",
+            "reused_embedding_bytes",
+            "nodes",
+            "matched",
+            "guided_truncated",
+            "bytes",
+        ):
             total[field]+=feat[field]
         summary[s]=dict(account,failed_positive=failed[1],failed_negative=failed[0],
                         batch_hashes=audit['plans'],cache_sha256=feat['database_sha256'])
@@ -68,7 +82,8 @@ def finish():
     fixed={(r['model'],r['cohort'],r['cap']):r for r in rows(OUT/'metrics.csv') if r['rule']=='frozen'}
     for name in ('Hybrid R-GCN','GATv2'):
         for cap in ('1','5','10','20'):
-            get=lambda c:fixed[name,c,cap]
+            def get(c, name=name, cap=cap):
+                return fixed[name,c,cap]
             for field in ('tp','fp','tn','fn','positive','n'):
                 assert int(get('matched')[field])+int(get('recovered')[field])==int(get('expanded')[field])
                 assert int(get('same')[field])+int(get('changed')[field])==int(get('matched')[field])

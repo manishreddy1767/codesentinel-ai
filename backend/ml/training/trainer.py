@@ -23,8 +23,8 @@ from torch.utils.data import DataLoader
 from backend.ml import config
 from backend.ml.models.collate import batch_to_device, forward_batch
 from backend.ml.training import checkpoint as ckpt
-from backend.ml.training.gradient_diagnostics import summarize_gradients
 from backend.ml.training.freeze import require_training_allowed
+from backend.ml.training.gradient_diagnostics import summarize_gradients
 from backend.ml.training.metrics import compute_metrics, find_best_threshold
 from backend.ml.utils.gpu import memory_report, reset_peak_memory
 
@@ -939,8 +939,12 @@ class Trainer:
                     "gradient_diagnostics": stats["gradient_diagnostics"],
                     "train_seconds": stats["seconds"],
                     "global_step": self.global_step,
-                    "peak_cuda_mib": torch.cuda.max_memory_allocated(self.device) / 2**20 if self.device.type == "cuda" else 0,
-                    "reserved_cuda_mib": torch.cuda.max_memory_reserved(self.device) / 2**20 if self.device.type == "cuda" else 0,
+                    "peak_cuda_mib": torch.cuda.max_memory_allocated(self.device) / 2**20
+                    if self.device.type == "cuda"
+                    else 0,
+                    "reserved_cuda_mib": torch.cuda.max_memory_reserved(self.device) / 2**20
+                    if self.device.type == "cuda"
+                    else 0,
                     "oom_retries_total": stats["oom_retries"],
                     "skipped_batches_total": stats["skipped_batches"],
                     "optimizer_updates": stats["optimizer_updates"],

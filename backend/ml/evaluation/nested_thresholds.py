@@ -111,9 +111,9 @@ def main():
         counts = np.array([np.bincount(index[mask],minlength=n) for mask in
                            (d & (y==1),d & (y==0),~d & (y==1),~d & (y==0))]).T
         base = dict(rule=r,cap=c,model=m)
-        for project,ct in zip(projects,counts):
+        for project,ct in zip(projects,counts, strict=False):
             details.append(dict(**base,project=project,fold=outer[g==project][0]+1,
-                                **dict(zip(("tp","fp","fn","tn"),ct)),**rates(ct)))
+                                **dict(zip(("tp","fp","fn","tn"),ct, strict=False)),**rates(ct)))
         fpr = rates(counts)["fpr"]
         row = dict(**base,**rates(counts.sum(0)),over=sum(fpr>c/100),
                    eligible=sum(np.isfinite(fpr)),median=np.nanmedian(fpr),worst=np.nanmax(fpr))

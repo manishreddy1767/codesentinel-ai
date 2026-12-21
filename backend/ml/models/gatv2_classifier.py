@@ -26,6 +26,9 @@ class _ResidualAttention(nn.Module):
         return self.norm(x + self.dropout(F.gelu(update)))
 
 
+_DEFAULT_CONFIG = GNNConfig()
+
+
 class GATv2Classifier(nn.Module):
     """Return one raw logit per graph for BCEWithLogitsLoss.
 
@@ -34,7 +37,7 @@ class GATv2Classifier(nn.Module):
     edges, including any explicit loop-back edges, without adding new ones.
     """
 
-    def __init__(self, config: GNNConfig = GNNConfig(), *, heads: int = 4):
+    def __init__(self, config: GNNConfig = _DEFAULT_CONFIG, *, heads: int = 4):
         super().__init__()
         width = config.hidden_dim
         if type(heads) is not int or heads < 1 or width % heads:

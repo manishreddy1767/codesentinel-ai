@@ -1,11 +1,17 @@
 """Intervene on the frozen production classifier on the common validation subset."""
+import json
+import time
 from pathlib import Path
-from .pilot import Store,OUT,torch,ctypes,AutoTokenizer,make_hybrid_collate_fn,set_seed
-from .prepare import write,read,sha
-from .audit import arrays,best,metric
-from backend.ml.evaluation.evaluator import load_model_from_checkpoint
+
+import numpy as np
 from scipy.stats import spearmanr
-import json,numpy as np,time,os
+
+from backend.ml.evaluation.evaluator import load_model_from_checkpoint
+
+from .audit import arrays, best, metric
+from .pilot import OUT, AutoTokenizer, Store, ctypes, make_hybrid_collate_fn, set_seed, torch
+from .prepare import read, sha, write
+
 
 @torch.inference_mode()
 def main():
@@ -33,7 +39,9 @@ def main():
         bias=model.classifier.bias.float()[0]
         owner=b['function_index'].to('cuda')
         with torch.autocast('cuda',dtype=torch.bfloat16):
-            text=model.transformer._encode_graph_chunks(*[b[k].to('cuda') for k in ('input_ids','position_idx','attention_mask')])
+            text = model.transformer._encode_graph_chunks(
+                *[b[k].to("cuda") for k in ("input_ids", "position_idx", "attention_mask")]
+            )
             pooled=model.transformer._aggregate(text,owner,len(idx))
             graph=model.gnn.encode_graphs(g)
             orig=model.classifier(torch.cat([pooled,graph],1)).flatten().float()
@@ -56,12 +64,14 @@ def main():
         for j,i in enumerate(idx):
             outputs.append(dict(id=int(x['id'][i]),label=int(x['label'][i]),nodes=int(x['nodes'][i]),
                                 chunks=int(b['num_chunks'][j]),**{k:float(v[j]) for k,v in current.items()}))
-        if offset%1024==0:print('probe',offset,round(time.monotonic()-start),flush=True)
+        if offset % 1024 == 0:
+            print("probe", offset, round(time.monotonic() - start), flush=True)
     data.db.close()
     assert sha(ck)==json.loads((OUT.parent/'primevul_v2/hybrid-rgcn.json').read_bytes())['checkpoint']
     assert len(set(r['id'] for r in outputs))==len(subset)
     write('probe_scores.csv',outputs)
-    arr=lambda k:np.array([r[k] for r in outputs])
+    def arr(k):
+        return np.array([r[k] for r in outputs])
     y=arr('label')
     n=arr('nodes')
     z=arr('logit')
@@ -72,14 +82,24 @@ def main():
         s=arr(k)
         assert np.isfinite(s).all()
         cut=best(y,s)
-        rows.append(dict(variant=k,negative_rho=spearmanr(n[y==0],s[y==0]).statistic,
-                         positive_rho=spearmanr(n[y==1],s[y==1]).statistic,
-                         sd=s.std(),median_abs_change=np.median(abs(z-s)) if k not in ('text_contribution','graph_contribution','graph_norm') else '',
-                         negative_gap=s[(y==0)&(n>512)].mean()-s[(y==0)&(n<=512)].mean(),
-                         **metric(y,s,s>=cut)))
+        rows.append(
+            dict(
+                variant=k,
+                negative_rho=spearmanr(n[y == 0], s[y == 0]).statistic,
+                positive_rho=spearmanr(n[y == 1], s[y == 1]).statistic,
+                sd=s.std(),
+                median_abs_change=np.median(abs(z - s))
+                if k not in ("text_contribution", "graph_contribution", "graph_norm")
+                else "",
+                negative_gap=s[(y == 0) & (n > 512)].mean() - s[(y == 0) & (n <= 512)].mean(),
+                **metric(y, s, s >= cut),
+            )
+        )
     write('probe.csv',rows)
 if __name__=='__main__':
     power=ctypes.windll.kernel32.SetThreadExecutionState
     assert __debug__ and power(0x80000001)
-    try:main()
-    finally:power(0x80000000)
+    try:
+        main()
+    finally:
+        power(0x80000000)

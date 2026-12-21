@@ -1,8 +1,10 @@
-import torch
 import numpy as np
-from .pilot import Normalized,build_graph_pool,GNNConfig
-from .audit import best,match,folds,transfer
+import torch
+
+from .audit import best, folds, match, transfer
+from .pilot import GNNConfig, Normalized, build_graph_pool
 from .prepare import sample
+
 
 def test_readout_normalization_and_repeat_invariance():
     torch.manual_seed(42)

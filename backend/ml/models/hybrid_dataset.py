@@ -145,9 +145,9 @@ def collate_hybrid(batch, *, tokenizer, max_length: int = config.MAX_LENGTH):
     """Chunk owner i, graph i, target i and function_ids[i] describe the same function."""
     if not batch:
         raise ValueError("expected a nonempty hybrid batch")
-    inputs, graphs = zip(*batch)
+    inputs, graphs = zip(*batch, strict=False)
     keys = [_input_identity(item) for item in inputs]
-    for key, graph in zip(keys, graphs):
+    for key, graph in zip(keys, graphs, strict=False):
         _check_pair(key, _graph_identity(graph))
         if key.split != keys[0].split:
             raise ValueError("mixed splits in hybrid batch")

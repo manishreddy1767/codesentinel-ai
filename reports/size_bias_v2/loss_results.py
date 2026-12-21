@@ -1,8 +1,11 @@
 """Paired seed and project bootstrap with thresholds refit per draw."""
 import json
+
 import numpy as np
-from .prepare import OUT,read,write,sha
-from .audit import arrays,metric,best,transfer,folds
+
+from .audit import arrays, best, folds, metric, transfer
+from .prepare import OUT, read, sha, write
+
 
 def resample(y,s,groups,weights):
     order=np.argsort(-s)
@@ -19,7 +22,7 @@ def resample(y,s,groups,weights):
     return np.concatenate(out)
 
 def main():
-    from .loss_grid import GRID,name
+    from .loss_grid import GRID, name
     plan=json.loads((OUT/'cohorts.json').read_bytes())
     v=arrays(read('valid.csv'))
     t=arrays(read('train.csv'))
@@ -51,7 +54,9 @@ def main():
             assert (seed,g,w)==(a['seed'],a['gamma'],a['weight_scale'])
             raw=read(key+'.csv')
             pred={int(r['id']):r for r in raw}
-            assert len(pred)==len(raw)==len(ids) and all(int(pred[i]['label'])==l for i,l in zip(ids,y))
+            assert len(pred) == len(raw) == len(ids) and all(
+                int(pred[i]["label"]) == label for i, label in zip(ids, y, strict=False)
+            )
             s=np.array([float(pred[i]['score']) for i in ids])
             cut=best(y,s)
             stats=metric(y,s,s>=cut)
@@ -60,8 +65,17 @@ def main():
             h=metric(y,s,transfer(y,s,k)[0])
             diag=a['grad']
             assert diag['updates']==a['updates']==64 and np.isfinite(list(diag.values())).all()
-            row=dict(seed=seed,gamma=g,scale=w,threshold=cut,**stats,transfer_recall=h['recall'],
-                     transfer_fpr=h['fpr'],**diag,**{j:a[j] for j in ('train_seconds','validation_seconds','peak_mib','validation_bce')})
+            row = dict(
+                seed=seed,
+                gamma=g,
+                scale=w,
+                threshold=cut,
+                **stats,
+                transfer_recall=h["recall"],
+                transfer_fpr=h["fpr"],
+                **diag,
+                **{j: a[j] for j in ("train_seconds", "validation_seconds", "peak_mib", "validation_bce")},
+            )
             rows.append(row)
             arm.append(row)
             draws.append(resample(y,s,ix,weights))
@@ -73,9 +87,19 @@ def main():
         for j,key in enumerate(('recall','ap')):
             for prefix,samples in [('',data),('delta_',data-reference)]:
                 col=prefix+key
-                result[col]=np.mean([r[key]-(c[key] if prefix else 0) for r,c in zip(arm,control)])
+                result[col]=np.mean([r[key]-(c[key] if prefix else 0) for r,c in zip(arm,control, strict=False)])
                 result[col+'_lo'],result[col+'_hi']=np.percentile(samples[:,j],[2.5,97.5])
-        for key in ('fpr','transfer_recall','transfer_fpr','p50','p95','clipped','train_seconds','validation_seconds','validation_bce'):
+        for key in (
+            "fpr",
+            "transfer_recall",
+            "transfer_fpr",
+            "p50",
+            "p95",
+            "clipped",
+            "train_seconds",
+            "validation_seconds",
+            "validation_bce",
+        ):
             result[key]=np.mean([r[key] for r in arm])
         for key in ('max','peak_mib'):
             result[key]=max(r[key] for r in arm)
@@ -83,4 +107,5 @@ def main():
     write('loss_runs.csv',rows)
     write('loss_summary.csv',summary)
     print('winner',max(summary,key=lambda r:(r['recall'],r['ap'])))
-if __name__=='__main__':main()
+if __name__ == "__main__":
+    main()
