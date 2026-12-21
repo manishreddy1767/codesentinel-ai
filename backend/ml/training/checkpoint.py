@@ -25,6 +25,7 @@ continues on exactly the samples it had not reached yet.
 """
 
 from pathlib import Path
+from typing import BinaryIO
 
 import torch
 from torch.utils.data import Sampler
@@ -214,7 +215,7 @@ def save_checkpoint(
 
 
 def load_checkpoint(
-    path: Path,
+    path: Path | str | BinaryIO,
     model=None,
     optimizer=None,
     scheduler=None,
@@ -228,12 +229,14 @@ def load_checkpoint(
     never mistakenly believe it resumed when it actually started fresh.
     """
 
-    path = Path(path)
-
-    if not path.exists():
-        raise FileNotFoundError(f"Checkpoint not found: {path}")
-
-    payload = torch.load(path, map_location=map_location, weights_only=False)
+    if hasattr(path, "read"):
+        # In-memory inference weights do not need the trainer's pickled RNG state.
+        payload = torch.load(path, map_location=map_location, weights_only=True)
+    else:
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"Checkpoint not found: {path}")
+        payload = torch.load(path, map_location=map_location, weights_only=False)
     metadata = payload.get("config", {})
     version = metadata.get("graph_checkpoint_version")
     if version is not None:

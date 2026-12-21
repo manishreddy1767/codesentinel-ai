@@ -1,4 +1,6 @@
-c# codesentinel-ai
+# CodeSentinel AI
+
+[Frozen v1.0 models](releases/v1.0/README.md) · [Research and repository audit](research/README.md)
 
 [![tests](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml/badge.svg)](https://github.com/manishreddy1767/codesentinel-ai/actions/workflows/tests.yml)
 

@@ -10,6 +10,9 @@ __pycache__/
 
 # Test and analysis output
 .ruff_cache/
+/research/.scratch/
+/research/experiments/__outputs__/
+/codesentinel-ai.venvScriptsactivate
 .mypy_cache/
 .coverage.*
 coverage.xml
