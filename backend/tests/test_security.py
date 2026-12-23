@@ -51,6 +51,41 @@ def test_correct_key_is_accepted(with_key):
     assert response.status_code == 200
 
 
+def test_auth_precedes_multipart_processing(with_key):
+    response = client.post("/analyze/file", headers={"Content-Type": "multipart/form-data"})
+    assert response.status_code == 401
+    assert client.delete("/analysis/example").status_code == 401
+    assert client.get("/analysis/example/report").status_code == 401
+
+
+def test_ingress_counts_streamed_bytes(monkeypatch):
+    monkeypatch.setattr(settings, "max_upload_bytes", 16)
+    prefix = b'--boundary\r\nContent-Disposition: form-data; name="file"; filename="source.py"\r\n\r\n'
+    parts = [prefix, b"x" * 33000, b"x" * 33000, b"\r\n--boundary--\r\n"]
+    for body in (b"".join(parts), iter(parts)):
+        response = client.post("/analyze/file", content=body, headers={
+            "Content-Type": "multipart/form-data; boundary=boundary",
+        })
+        assert response.status_code == 413
+
+
+def test_origin_outside_allowlist():
+    response = client.options("/analyze", headers={
+        "Origin": "https://untrusted.invalid", "Access-Control-Request-Method": "POST",
+    })
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_browser_write_origins():
+    for origin in ("null", "https://untrusted.invalid"):
+        headers = {"Origin": origin}
+        assert client.post("/analyze", json=SNIPPET, headers=headers).status_code == 403
+        assert client.delete("/analysis/example", headers=headers).status_code == 403
+    headers = {"Origin": str(client.base_url).rstrip("/")}
+    assert client.post("/analyze", json=SNIPPET, headers=headers).status_code == 200
+
+
 def test_health_stays_open_for_load_balancers(with_key):
     assert client.get("/health").status_code == 200
     assert client.get("/").status_code == 200

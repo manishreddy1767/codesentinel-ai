@@ -17,7 +17,7 @@ const DEFAULT_BASE_URL =
   typeof window !== "undefined" && window.location.pathname.startsWith("/ui/")
     ? window.location.origin
     : "http://127.0.0.1:8000";
-const DEFAULT_TIMEOUT_MS = 60000;
+const DEFAULT_TIMEOUT_MS = 190000;
 
 /** Error with a machine-readable `kind`, so callers never regex a message. */
 export class ApiError extends Error {
@@ -42,10 +42,14 @@ export function getBaseUrl() {
   }
 }
 
-/** API key for servers started with API_KEY; empty when not needed. */
+// Retire the old persistent credential without copying it to another server.
+try { localStorage.removeItem("codesentinel.apiKey"); } catch { /* Storage unavailable. */ }
+
+/** Credentials are scoped to this tab and the exact configured API base. */
 export function getApiKey() {
   try {
-    return localStorage.getItem("codesentinel.apiKey") || "";
+    const saved = JSON.parse(sessionStorage.getItem("codesentinel.apiKey"));
+    return saved?.base === getBaseUrl() ? saved.key : "";
   } catch {
     return "";
   }
@@ -53,8 +57,9 @@ export function getApiKey() {
 
 export function setApiKey(key) {
   try {
-    if (key) localStorage.setItem("codesentinel.apiKey", key);
-    else localStorage.removeItem("codesentinel.apiKey");
+    if (key !== getApiKey()) sessionStorage.removeItem("codesentinel.lastResult");
+    if (key) sessionStorage.setItem("codesentinel.apiKey", JSON.stringify({ base: getBaseUrl(), key }));
+    else sessionStorage.removeItem("codesentinel.apiKey");
   } catch {
     /* Non-fatal: the setting simply will not persist. */
   }
@@ -62,6 +67,10 @@ export function setApiKey(key) {
 
 export function setBaseUrl(url) {
   try {
+    if (url !== getBaseUrl()) {
+      sessionStorage.removeItem("codesentinel.apiKey");
+      sessionStorage.removeItem("codesentinel.lastResult");
+    }
     localStorage.setItem("codesentinel.apiBaseUrl", url);
   } catch {
     /* Non-fatal: the setting simply will not persist. */
@@ -78,6 +87,8 @@ async function request(path, { method = "GET", body, headers, timeoutMs } = {}) 
   try {
     response = await fetch(`${getBaseUrl()}${path}`, {
       method,
+      redirect: "error",
+      credentials: "omit",
       body,
       headers: getApiKey() ? { ...(headers || {}), "X-API-Key": getApiKey() } : headers,
       signal: controller.signal,
@@ -122,17 +133,20 @@ async function request(path, { method = "GET", body, headers, timeoutMs } = {}) 
     const detail = payload && payload.detail;
     let message;
 
-    if (typeof detail === "string") {
+    if (response.status >= 500) {
+      message = response.status === 504 ? "Analysis timed out." :
+        response.status === 503 ? "Service busy. Please retry shortly." : "Server error. Please retry.";
+    } else if (typeof detail === "string") {
       message = detail;
     } else if (Array.isArray(detail)) {
       message = detail
-        .map((d) => d.msg || JSON.stringify(d))
+        .map((d) => d.msg || "Invalid input")
         .join("; ");
     } else {
       message = `Request failed with HTTP ${response.status}.`;
     }
 
-    throw new ApiError("http", message, { status: response.status, detail });
+    throw new ApiError("http", message, { status: response.status });
   }
 
   return payload;
@@ -211,7 +225,9 @@ export async function downloadReport(id, format = "markdown") {
   const key = getApiKey();
   let response;
   try {
-    response = await fetch(reportUrl(id, format), { headers: key ? { "X-API-Key": key } : undefined });
+    response = await fetch(reportUrl(id, format), {
+      redirect: "error", credentials: "omit", headers: key ? { "X-API-Key": key } : undefined,
+    });
   } catch {
     throw new ApiError("offline", "Cannot reach the backend to download the report.");
   }

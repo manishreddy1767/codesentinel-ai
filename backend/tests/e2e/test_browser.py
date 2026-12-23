@@ -56,6 +56,7 @@ def server(tmp_path_factory):
         "RATE_LIMIT_PER_MINUTE": "0",
     }
     # Logs go to a file: an unread pipe fills up and blocks the server.
+    env.pop("ACCOUNT_KEY_HASHES", None)
     log = open(tmp_path_factory.mktemp("log") / "server.log", "w+b")  # noqa: SIM115
     process = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
@@ -255,8 +256,8 @@ def test_history_lists_filters_and_deletes(server, page):
     language_filter.select_option("")
     sync_api.expect(page.locator(row_selector)).to_be_visible()
 
+    page.evaluate("async () => (await import('/ui/assets/js/api.js')).setApiKey('browser-test')")
     page.evaluate("item => sessionStorage.setItem('codesentinel.lastResult', JSON.stringify(item))", stored)
-    page.evaluate("localStorage.setItem('codesentinel.apiKey', 'browser-test')")
     trigger = page.locator(row_selector).get_by_role("button", name="Delete")
     trigger.click()
     dialog = page.get_by_role("dialog")
@@ -338,6 +339,29 @@ def test_workspace_navigation_and_brand(server, page):
         page.keyboard.press("Escape")
         sync_api.expect(menu).to_be_focused()
         sync_api.expect(page.locator("#navigation")).to_be_hidden()
+    _no_script_errors(page)
+
+
+def test_tab_key_and_text_rendering(server, page):
+    page.goto(f"{server}/ui/pages/settings.html")
+    page.fill("#cs-api-key", "test-tab-only")
+    page.click("#cs-connection-form button[type=submit]")
+    sync_api.expect(page.locator("#cs-connection-status")).to_contain_text("Connected")
+    assert page.evaluate("localStorage.getItem('codesentinel.apiKey')") is None
+    page.reload()
+    sync_api.expect(page.locator("#cs-api-key")).to_have_value("test-tab-only")
+    page.evaluate("sessionStorage.setItem('codesentinel.lastResult', 'previous account')")
+    page.fill("#cs-api-key", "second-tab-key")
+    page.click("#cs-connection-form button[type=submit]")
+    assert page.evaluate("sessionStorage.getItem('codesentinel.lastResult')") is None
+    page.fill("#cs-base-url", "https://example.invalid")
+    sync_api.expect(page.locator("#cs-api-key")).to_have_value("")
+    assert page.evaluate("""async () => {
+        const {el} = await import('/ui/assets/js/render.js');
+        const text = '<em>source & finding</em>';
+        const node = el('p', '', text);
+        return node.textContent === text && node.childElementCount === 0;
+    }""")
     _no_script_errors(page)
 
 

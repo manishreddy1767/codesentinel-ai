@@ -4,7 +4,11 @@
 numpy==2.5.5
 scipy==1.18.1
 scikit-learn==1.9.1
+# Frozen encoder fingerprint requires 5.24.1. Do not run transformers serve.
 transformers==5.24.1
+# Security floors for transitive dependencies of PyTorch and Hugging Face.
+filelock==4.3.0
+setuptools==84.1.0
 torch-geometric==2.8.1
 optuna==5.1.0
 tqdm==4.70.1

@@ -107,6 +107,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Provision temporary smoke-test account
+        run: |
+          token=$(openssl rand -hex 32)
+          echo "::add-mask::$token"
+          echo "SCAN_TOKEN=$token" >> "$GITHUB_ENV"
+          digest=$(printf %s "$token" | sha256sum | cut -d' ' -f1)
+          printf 'ACCOUNT_KEY_HASHES={"ci":"%s"}\n' "$digest" >> "$GITHUB_ENV"
+
       - name: Validate compose file
         run: docker compose config --quiet
 
@@ -115,7 +123,7 @@ jobs:
 
       - name: Start
         run: |
-          docker run -d --name cs -p 8000:8000 codesentinel-ai:ci
+          docker run -d --name cs -e ACCOUNT_KEY_HASHES -p 127.0.0.1:8000:8000 codesentinel-ai:ci
           for i in $(seq 1 30); do
             curl -fs http://127.0.0.1:8000/health && break
             sleep 2
@@ -127,7 +135,9 @@ jobs:
           curl -fs http://127.0.0.1:8000/health | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['status']=='ok', d; assert all(d['checks']['parsers'].values()), d"
           curl -fs http://127.0.0.1:8000/ui/ | grep -q CodeSentinel
           curl -fs http://127.0.0.1:8000/ui/pages/analyze-code.html > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/analyses)" = 401
           curl -fs -X POST http://127.0.0.1:8000/analyze \
+            -H "X-API-Key: $SCAN_TOKEN" \
             -H 'content-type: application/json' \
             -d '{"code": "<?php system($_GET[\"c\"]);", "language": "php"}' \
             | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['stored'] is True, d; assert 'CWE-78' in [v['cwe'] for v in d['vulnerabilities']], d"

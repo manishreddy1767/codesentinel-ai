@@ -10,15 +10,14 @@ services:
         WITH_ML: "0"
     image: codesentinel-ai:local
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       DEBUG: "false"
       ML_ENABLED: "true"
       # Analyses per client IP per minute (0 = unlimited).
       RATE_LIMIT_PER_MINUTE: "30"
-      # Set to require an X-API-Key header on every route except /health,
-      # e.g. API_KEY=$(openssl rand -hex 24) in a .env file next to this one.
-      API_KEY: "${API_KEY:-}"
+      # Container clients reach the API over a bridge, not a loopback socket.
+      ACCOUNT_KEY_HASHES: "${ACCOUNT_KEY_HASHES:?Set ACCOUNT_KEY_HASHES as documented in README.md}"
     volumes:
       # Stored analyses. Optional Hybrid assets are mounted separately (README).
       - codesentinel-data:/srv/data

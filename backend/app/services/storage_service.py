@@ -28,6 +28,7 @@ import sqlite3
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -246,13 +247,19 @@ class AnalysisStore:
 
 _store: AnalysisStore | None = None
 _store_lock = threading.Lock()
+current_account: ContextVar[str | None] = ContextVar("current_account", default=None)
 
 
 def get_store() -> AnalysisStore:
     global _store
     from app.config import settings
 
+    path = Path(settings.database_path)
+    if account := current_account.get():
+        # Stable ownership across credential rotation. Never open the legacy
+        # database on behalf of a named account, including on first use.
+        path = path.with_name(path.name + ".accounts") / (sha256_text(account) + ".db")
     with _store_lock:
-        if _store is None or _store.path != Path(settings.database_path):
-            _store = AnalysisStore(settings.database_path)
+        if _store is None or _store.path != path:
+            _store = AnalysisStore(path)
         return _store

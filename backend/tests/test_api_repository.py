@@ -36,6 +36,20 @@ def _post(payload: bytes, name="repo.zip"):
     )
 
 
+def test_archive_entry_limit_includes_non_source(monkeypatch):
+    monkeypatch.setattr(settings, "max_archive_entries", 1)
+    assert _post(_zip({"ok.py": CLEAN_PY, "notes.txt": b""})).status_code == 413
+
+
+def test_static_only_and_safe_member_names(tmp_path):
+    marker = tmp_path / "marker"
+    source = f"from pathlib import Path\nPath({str(marker)!r}).touch()\n"
+    response = _post(_zip({"ok.py": source.encode(), "pkg/bad:name.py": CLEAN_PY}))
+    assert response.status_code == 200
+    assert response.json()["skipped"] == {"unsafe_path": 1}
+    assert not marker.exists()
+
+
 def test_detected_credential_is_not_saved_or_exported():
     secret = "test-credential-for-redaction"
     response = _post(_zip({"config.py": f'password = "{secret}"\n'}))

@@ -432,7 +432,7 @@ class MLScorer:
                 raise
             except Exception as error:  # noqa: BLE001
                 logger.exception("failed to load the ML model")
-                self._error = f"model failed to load: {error}"
+                self._error = "model failed to load (see server log)"
                 raise ModelUnavailable(self._error) from error
 
             logger.info("ML model loaded: %s", self._model.info)
@@ -529,7 +529,7 @@ def score_code(code: str, language: str) -> dict[str, Any]:
             sources[0] = code
         predictions = model.predict(sources)
         if len(predictions) != len(units):
-            raise ValueError(f"model returned {len(predictions)} scores for {len(units)} functions")
+            return _unavailable(f"model returned {len(predictions)} scores for {len(units)} functions", language)
         for unit, prediction in zip(units, predictions, strict=True):
             if prediction is None or isinstance(prediction, str):
                 unscored.append({"name": unit.name, "start_line": unit.start_line, "end_line": unit.end_line,
@@ -550,9 +550,9 @@ def score_code(code: str, language: str) -> dict[str, Any]:
             raise ValueError(f"model returned {len(scores)} scores for {len(units)} functions")
         if any(not 0 <= score <= 1 for score in scores):
             raise ValueError("invalid model probability")
-    except Exception as error:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         logger.exception("ML scoring failed")
-        return _unavailable(f"scoring failed: {error}", language)
+        return _unavailable("ML scoring failed (see server log)", language)
 
     functions = [
         {

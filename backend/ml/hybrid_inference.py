@@ -42,6 +42,8 @@ class HybridPredictor:
     """Process one function at a time, with a bounded number of chunks in flight."""
 
     def __init__(self, stream, vocabulary, manifest, device, *, tokenizer_path=None):
+        if not hasattr(stream, "read"):
+            raise ValueError("Inference requires a verified checkpoint stream")
         check_schema(manifest)
         self.lock = threading.Lock()
         self.options = manifest["preprocessing"]["options"]
@@ -138,7 +140,14 @@ class HybridPredictor:
                     if self.encoder.device.type != "cuda":
                         raise
                     log.warning("CUDA inference failed, retrying on CPU", exc_info=True)
-                    self._move("cpu")
-                    score = self._forward(*prepared)
+                else:
+                    scores.append(score)
+                    continue
+                # Leave the exception scope before retrying so the failed
+                # forward's traceback no longer holds GPU tensors.
+                self._move("cpu")
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                score = self._forward(*prepared)
                 scores.append(score)
         return scores

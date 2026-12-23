@@ -10,6 +10,7 @@ import pytest
 import torch
 from fastapi.testclient import TestClient
 
+from app.api.scan_runtime import close_workers
 from app.cli import render_markdown, render_sarif, render_text, scan
 from app.config import settings
 from app.main import app
@@ -118,7 +119,9 @@ def test_frozen_scanner(device, monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "ml_policy_path", str(ml._PRODUCTION.with_name("hybrid_policy.json")))
     client = TestClient(app)
     assert client.get("/health").json()["checks"]["ml_model"]["status"] == "not_loaded"
-    result = client.post("/analyze", json={"code": C, "language": "c"}).json()
+    response = client.post("/analyze", json={"code": C, "language": "c"})
+    assert response.status_code == 200, response.text[:200]
+    result = response.json()
     info = result["ml_prediction"]
     assert info["available"], info["reason"]
     assert info["model"]["name"] == MANIFEST["name"]
@@ -142,6 +145,8 @@ def test_frozen_scanner(device, monkeypatch, tmp_path):
     by_path = {f["path"]: f for f in repo["files"]}
     assert by_path["empty.c"]["ml_prediction"]["unscored"][0]["reason"] == "parse_failure"
     assert by_path["code.cpp"]["ml_prediction"]["model"]["checkpoint_sha256"] == POLICY["checkpoint_sha256"]
+    # Release the server's independent GPU copy before loading CLI weights.
+    close_workers()
     path = tmp_path / "input.cpp"
     path.write_text(CPP)
     assert "ML max" in render_text(scan([path], with_ml=True))

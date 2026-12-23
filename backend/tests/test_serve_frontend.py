@@ -11,6 +11,18 @@ from app.main import mount_frontend
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 
+def test_frontend_restricts_asset_types_and_scripts(tmp_path):
+    (tmp_path / "index.html").write_text("frontend")
+    (tmp_path / "weights.pt").write_bytes(b"fixture")
+    (tmp_path / "policy.json").write_text("{}")
+    app = FastAPI()
+    mount_frontend(app, str(tmp_path))
+    client = TestClient(app)
+    assert client.get("/ui/weights.pt").status_code == 404
+    assert client.get("/ui/policy.json").status_code == 404
+    assert "script-src 'self'" in client.get("/ui/").headers["content-security-policy"]
+
+
 def _app_with_ui():
     application = FastAPI()
 

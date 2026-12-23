@@ -64,13 +64,29 @@ The [pre-commit hook](.pre-commit-hooks.yaml) checks staged files. Review a find
 
 ## Run the web app
 
+### Account access
+
+Create a different random token for each account on a trusted administrator machine. The following command prints a token and its SHA-256 digest. Give the token privately to its owner and save only the digest in server configuration.
+
+```sh
+python -c "import hashlib,secrets; t=secrets.token_urlsafe(32); print(t); print(hashlib.sha256(t.encode()).hexdigest())"
+```
+
+Set `ACCOUNT_KEY_HASHES` in the environment or a private Compose `.env` file, replacing each placeholder with the corresponding 64-character lowercase digest.
+
+```dotenv
+ACCOUNT_KEY_HASHES='{"alice":"<digest for alice>","bob":"<digest for bob>"}'
+```
+
+Use Settings → API key or send the token as `X-API-Key` over HTTPS. Named accounts disable shared-key and anonymous access. Each account owns a separate SQLite file under `<DATABASE_PATH>.accounts/`. Keep these files with your backups. Existing single-user history stays separate. Rotate a key by replacing the digest under the same ID and restarting the service. Remove an account to revoke access and never recycle its ID. Keep account mode enabled when revoking the last token by provisioning a replacement administrator first.
+
 ### Docker Compose
 
 ```sh
 docker compose up --build
 ```
 
-Open the [web interface](http://localhost:8000/ui/), [interactive API docs](http://localhost:8000/docs) or [health check](http://localhost:8000/health). Compose serves the UI and API together, stores history in the `codesentinel-data` volume and omits PyTorch by default. Set `API_KEY` before exposing the service to other users.
+Open the [web interface](http://localhost:8000/ui/), [interactive API docs](http://localhost:8000/docs) or [health check](http://localhost:8000/health). Compose requires account configuration, binds to localhost, stores history in the `codesentinel-data` volume and omits PyTorch by default.
 
 ### Local Python environment
 
@@ -130,7 +146,8 @@ If authentication is enabled, add the `X-API-Key` header or enter the key under 
 
 | Setting | Default or behavior |
 | --- | --- |
-| `API_KEY` | Unset. When configured, analysis, history and language routes require a key. Health remains public. |
+| `ACCOUNT_KEY_HASHES` | Required for network, container and proxied deployments. JSON mapping of stable IDs to unique token digests. |
+| `API_KEY` | Optional legacy single-user key for direct loopback only when named accounts are absent. Health remains public. Never proxy this mode. |
 | `RATE_LIMIT_PER_MINUTE` | 0 locally, 30 in Compose. The limiter uses the client socket address. |
 | `CORS_ALLOW_ORIGINS` | Local development origins on ports 3000, 5173 and 5500 |
 | `DEBUG` | False. Keep disabled on shared deployments. |
@@ -138,6 +155,10 @@ If authentication is enabled, add the `X-API-Key` header or enter the key under 
 | `SERVE_FRONTEND` | Optional static directory mounted at `/ui/` |
 | `MAX_UPLOAD_BYTES` | 1,000,000 bytes per uploaded file |
 | `MAX_ARCHIVE_BYTES` | 20,000,000 bytes per ZIP |
+| `MAX_ARCHIVE_ENTRIES` | 10,000 entries including directories and skipped files |
+| `MAX_CONCURRENT_SCANS` | 2 active scans per API process. Additional requests receive HTTP 503. |
+| `ANALYSIS_TIMEOUT_SECONDS` | 180 seconds for snippet and file analysis after upload, including cold model loading |
+| `REPOSITORY_TIMEOUT_SECONDS` | 290 seconds for repository analysis after upload |
 | `MAX_REPOSITORY_FILES` | 500 files |
 | `MAX_REPOSITORY_TOTAL_BYTES` | 50,000,000 bytes across repository contents |
 

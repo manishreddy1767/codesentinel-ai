@@ -14,7 +14,7 @@ client = TestClient(app)
 
 
 @pytest.mark.parametrize("language", sorted(LANGUAGES))
-def test_routes_across_detection_file_and_history(language):
+def test_routes_across_detection_file_and_history(language, local_scan_doubles):
     eligible = language in ("c", "cpp")
     attempts = []
 
@@ -47,7 +47,7 @@ def test_routes_across_detection_file_and_history(language):
     assert attempts == ([language] if eligible else [])
 
 
-def test_unvalidated_checkpoint_cannot_opt_in(tmp_path):
+def test_unvalidated_checkpoint_cannot_opt_in(tmp_path, local_scan_doubles):
     ml_service.set_scorer(ml_service.MLScorer(lambda: pytest.fail("unexpected checkpoint load")))
     for language in ("py", "JS", "tsx", "c#", "unknown"):
         assert ml_service.score_code("sample", language)["unsupported_language"]
@@ -61,7 +61,7 @@ def test_unvalidated_checkpoint_cannot_opt_in(tmp_path):
     assert client.post("/analyze", json={"language": "auto", "code": "x"}).status_code == 400
 
 
-def test_auto_java_main_and_filename_precedence():
+def test_auto_java_main_and_filename_precedence(local_scan_doubles):
     ml_service.set_scorer(ml_service.MLScorer(lambda: pytest.fail("unexpected checkpoint load")))
     java = {"language": "auto", "code": "public class App { public static void main(String[] args) {} }"}
     assert client.post("/analyze", json=java).json()["language"] == "java"

@@ -22,8 +22,10 @@ Safety rules enforced here
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from app.api.errors import internal_error
+from app.api.scan_runtime import run_scan
 from app.config import settings
 from app.language_registry import (
     EXTENSION_TO_LANGUAGE,
@@ -114,7 +116,11 @@ async def analyze_file(
             ),
         ) from None
 
-    # ---- analyze (same path as POST /analyze) ---------------------------
+    response = await run_scan(_analyze_file, code, resolved, filename)
+    return await run_in_threadpool(persist, response, kind="file", code=code)
+
+
+def _analyze_file(code, resolved, filename):
     try:
         result = analyze_code(code=code, language=resolved)
     except ValueError as error:
@@ -122,8 +128,6 @@ async def analyze_file(
     except Exception as error:
         raise internal_error(error, "Analysis") from error
 
-    response = build_response(
+    return build_response(
         result, filename, ml_prediction=score_code(code, result["language"])
     )
-
-    return persist(response, kind="file", code=code)

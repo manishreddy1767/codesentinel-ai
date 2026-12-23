@@ -185,7 +185,7 @@ def test_incomplete_local_tokenizer_is_not_replaced_by_remote(tmp_path, monkeypa
 
 
 @pytest.mark.parametrize("local", [False, True])
-def test_chunk_truncation_survives_batching_calibration_and_api_storage(monkeypatch, tmp_path, local):
+def test_chunk_truncation_survives_batching_calibration_and_api_storage(monkeypatch, tmp_path, local, local_scan_doubles):
     import torch
     from transformers import AutoTokenizer
 
@@ -319,7 +319,7 @@ def test_missing_checkpoint_is_reported_not_raised():
     assert "checkpoint not found" in result["reason"]
 
 
-def test_a_failing_model_does_not_fail_the_analysis():
+def test_a_failing_model_does_not_fail_the_analysis(caplog):
     def predict(_sources):
         raise RuntimeError("boom")
 
@@ -330,7 +330,9 @@ def test_a_failing_model_does_not_fail_the_analysis():
     result = score_code(TWO_FUNCTIONS_C, "c")
 
     assert result["available"] is False
-    assert "boom" in result["reason"]
+    assert "scoring failed" in result["reason"]
+    assert "boom" not in result["reason"]
+    assert "boom" in caplog.text
 
 
 def test_load_failure_is_remembered():
@@ -353,7 +355,7 @@ def test_load_failure_is_remembered():
     assert len(attempts) == 2
 
 
-def test_unexpected_loader_exception_becomes_unavailable():
+def test_unexpected_loader_exception_becomes_unavailable(caplog):
     def loader():
         raise OSError("disk gone")
 
@@ -362,7 +364,9 @@ def test_unexpected_loader_exception_becomes_unavailable():
     result = score_code(TWO_FUNCTIONS_C, "c")
 
     assert result["available"] is False
-    assert "disk gone" in result["reason"]
+    assert "model failed to load" in result["reason"]
+    assert "disk gone" not in result["reason"]
+    assert "disk gone" in caplog.text
 
 
 # ----------------------------------------------------------------------
@@ -489,7 +493,7 @@ def test_valid_files_reach_the_predictor_with_policy_threshold(tmp_path, monkeyp
 # ----------------------------------------------------------------------
 
 
-def test_analyze_returns_and_stores_ml_prediction():
+def test_analyze_returns_and_stores_ml_prediction(local_scan_doubles):
     ml_service.set_scorer(_fake([0.1, 0.8], threshold=0.5))
 
     response = client.post(
@@ -506,7 +510,7 @@ def test_analyze_returns_and_stores_ml_prediction():
     assert stored["ml_prediction"] == ml
 
 
-def test_ml_prediction_does_not_change_the_rule_based_risk():
+def test_ml_prediction_does_not_change_the_rule_based_risk(local_scan_doubles):
     response_low = None
     results = []
 
@@ -523,7 +527,7 @@ def test_ml_prediction_does_not_change_the_rule_based_risk():
     assert results[1]["ml_prediction"]["flagged"] is True
 
 
-def test_file_upload_includes_ml_prediction():
+def test_file_upload_includes_ml_prediction(local_scan_doubles):
     ml_service.set_scorer(_fake([0.9]))
 
     response = client.post(

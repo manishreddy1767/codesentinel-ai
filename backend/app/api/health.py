@@ -11,6 +11,7 @@ analysis itself keeps working without storage (results come back with
 from fastapi import APIRouter
 
 from app.api.languages import _parser_available
+from app.api.scan_runtime import worker_status
 from app.config import settings
 from app.language_registry import SUPPORTED_LANGUAGES
 from app.services.ml_service import ml_status
@@ -42,6 +43,6 @@ def health_check():
             "parsers": parsers,
             # Informational only: the model is optional, so its absence
             # never makes the service "degraded".
-            "ml_model": ml_status(),
+            "ml_model": worker_status() or ml_status(),
         },
     }

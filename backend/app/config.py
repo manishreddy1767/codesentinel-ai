@@ -1,7 +1,8 @@
+import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,10 +36,23 @@ class Settings(BaseSettings):
     # the analyzer. The request schema caps `code` at 1 MB; this keeps the file
     # endpoint consistent with it.
     max_upload_bytes: int = 1_000_000
+    max_concurrent_scans: int = 2
+    analysis_timeout_seconds: float = 180.0
+    repository_timeout_seconds: float = 290.0
+
+    @field_validator("max_concurrent_scans", "analysis_timeout_seconds", "repository_timeout_seconds",
+                     "max_upload_bytes", "max_archive_bytes", "max_archive_entries",
+                     "max_repository_files", "max_repository_total_bytes")
+    @classmethod
+    def positive_limit(cls, value):
+        if not 0 < value < float("inf"):
+            raise ValueError("Resource limits must be finite and positive")
+        return value
 
     # Repository (ZIP) analysis limits. All are checked against decompressed
     # bytes actually read, never against sizes declared in the archive.
     max_archive_bytes: int = 20_000_000
+    max_archive_entries: int = 10_000
     max_repository_files: int = 500
     max_repository_total_bytes: int = 50_000_000
 
@@ -53,6 +67,17 @@ class Settings(BaseSettings):
     # API_KEY: require `X-API-Key` on every route except /health.
     # RATE_LIMIT_PER_MINUTE: analyses per client IP per minute; 0 = unlimited.
     api_key: str | None = None
+    account_key_hashes: dict[str, str] = Field(default_factory=dict, validate_default=False, repr=False)
+
+    @field_validator("account_key_hashes")
+    @classmethod
+    def validate_accounts(cls, accounts):
+        if not accounts or len(set(accounts.values())) != len(accounts):
+            raise ValueError("Configure distinct account token digests")
+        for account, digest in accounts.items():
+            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", account) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("Invalid account ID or SHA-256 token digest")
+        return accounts
     rate_limit_per_minute: int = 0
 
     # Directory of the static frontend to serve at /ui/ from this same

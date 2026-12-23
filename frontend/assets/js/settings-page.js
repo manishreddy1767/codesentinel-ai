@@ -1,8 +1,8 @@
 /**
  * Controller for pages/settings.html: the "API connection" panel.
  *
- * Saves the API base URL and the optional API key in this browser
- * (localStorage), then calls /analyses/stats to prove the connection works -
+ * Saves the API base URL in this browser and the optional key in this tab,
+ * then calls /analyses/stats to prove the connection works -
  * that route needs the key when the server sets API_KEY, so a wrong key
  * shows up here rather than on the first analysis.
  */
@@ -73,6 +73,7 @@ function init() {
 
   baseUrl.value = getBaseUrl();
   apiKey.value = getApiKey();
+  baseUrl.addEventListener("input", () => { apiKey.value = ""; });
   renderServerStatus();
 
   form.addEventListener("submit", async (event) => {
@@ -82,7 +83,18 @@ function init() {
       show(status, "The URL must start with http:// or https://", "error");
       return;
     }
-    if (url) setBaseUrl(url);
+    if (url) {
+      const target = new URL(url);
+      if (target.username || target.password || target.search || target.hash) {
+        show(status, "Use an API address without credentials, query or fragment.", "error");
+        return;
+      }
+      setBaseUrl(url);
+      if (getBaseUrl() !== url) {
+        show(status, "Could not save the API address.", "error");
+        return;
+      }
+    }
     setApiKey(apiKey.value.trim());
 
     show(status, "Testing…");

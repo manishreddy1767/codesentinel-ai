@@ -28,11 +28,14 @@ import logging
 import stat
 import time
 import zipfile
+import zlib
 from pathlib import PurePosixPath
 from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
+from app.api.scan_runtime import run_scan
 from app.config import settings
 from app.language_registry import EXTENSION_TO_LANGUAGE, ml_eligible
 from app.services.analyzer import analyze_code
@@ -55,7 +58,7 @@ SKIPPED_DIRECTORIES = {
 def _skip_reason(name: str) -> str | None:
     path = PurePosixPath(name.replace("\\", "/"))
 
-    if path.is_absolute() or ".." in path.parts or (path.parts and ":" in path.parts[0]):
+    if path.is_absolute() or ".." in path.parts or ":" in name or not name.isprintable():
         return "unsafe_path"
     if any(part in SKIPPED_DIRECTORIES for part in path.parts[:-1]):
         return "vendored_directory"
@@ -88,9 +91,16 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     if not raw:
         raise HTTPException(status_code=400, detail="Archive is empty.")
 
+    response = await run_scan(_scan_archive, raw, file.filename, repository=True)
+    if response.get("stored") is False:
+        return response
+    return await run_in_threadpool(persist, response, kind="repository")
+
+
+def _scan_archive(raw, filename):
     try:
         archive = zipfile.ZipFile(io.BytesIO(raw))
-    except zipfile.BadZipFile:
+    except (zipfile.BadZipFile, UnicodeDecodeError):
         raise HTTPException(
             status_code=400, detail="Upload is not a valid ZIP archive."
         ) from None
@@ -99,6 +109,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     skipped: dict[str, int] = {}
     all_findings: list[dict] = []
     total_bytes = 0
+    unreadable_bytes = 0
     truncated = False
 
     def skip(reason: str) -> None:
@@ -117,6 +128,8 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     ml_broken = False
 
     with archive:
+        if len(archive.infolist()) > settings.max_archive_entries:
+            raise HTTPException(413, "Archive contains too many entries.")
         for info in archive.infolist():
             if info.is_dir():
                 continue
@@ -124,7 +137,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                 skip("symlink")
                 continue
 
-            reason = _skip_reason(info.filename)
+            reason = _skip_reason(info.orig_filename)
             if reason:
                 skip(reason)
                 continue
@@ -134,12 +147,16 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                 skip("file_limit_reached")
                 continue
 
-            remaining = settings.max_repository_total_bytes - total_bytes
+            remaining = settings.max_repository_total_bytes - total_bytes - unreadable_bytes
             cap = min(settings.max_upload_bytes, remaining)
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                skip("unreadable")
+                continue
             try:
-                data = _read_capped(archive, info, cap)
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError):
+                data = None if info.file_size > cap else _read_capped(archive, info, cap)
+            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, zlib.error, EOFError):
                 # Encrypted, corrupt, or an unsupported compression method.
+                unreadable_bytes += info.file_size
                 skip("unreadable")
                 continue
 
@@ -250,7 +267,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     response = {
         "analysis_id": str(uuid4()),
         "kind": "repository",
-        "filename": PurePosixPath((file.filename or "repository.zip").replace("\\", "/")).name,
+        "filename": PurePosixPath((filename or "repository.zip").replace("\\", "/")).name,
         "language": languages[0] if len(languages) == 1 else "multi",
         "languages": languages,
         "security_risk": security_risk if scored else None,
@@ -273,4 +290,4 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
     if not scored:
         # Preserve per-file diagnostics without recording a fictitious perfect score.
         return {**response, "stored": False}
-    return persist(response, kind="repository")
+    return response

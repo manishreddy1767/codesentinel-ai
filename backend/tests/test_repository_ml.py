@@ -3,6 +3,7 @@
 import io
 import zipfile
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import settings
@@ -11,6 +12,7 @@ from app.services import ml_service
 from app.services.ml_service import LoadedModel, MLScorer
 from app.services.report_service import render_markdown
 
+pytestmark = pytest.mark.usefixtures("local_scan_doubles")
 client = TestClient(app)
 
 C_FILE = "void f(char *s) { char b[8]; strcpy(b, s); }\nint g(int a) { return a; }\n"

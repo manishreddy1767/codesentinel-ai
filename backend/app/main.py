@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI
@@ -10,21 +11,32 @@ from app.api.analyze_file import router as analyze_file_router
 from app.api.analyze_repository import router as analyze_repository_router
 from app.api.health import router as health_router
 from app.api.languages import router as languages_router
-from app.api.security import rate_limit, require_api_key
+from app.api.scan_runtime import close_workers
+from app.api.security import AnalysisIngress, require_api_key
 from app.config import settings
 
+
+@asynccontextmanager
+async def lifespan(application):
+    try:
+        yield
+    finally:
+        close_workers()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.app_name,
     version=settings.app_version,
     debug=settings.debug,
     description="AI-powered source-code vulnerability detection platform.",
 )
 
-# The frontend sends no cookies, so credentials are never allowed: that also
-# keeps a mistaken CORS_ALLOW_ORIGINS=* from exposing an authenticated API.
+app.add_middleware(AnalysisIngress)
+# Allow only explicit browser origins, even if a wildcard is configured.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=[origin for origin in settings.cors_origin_list if origin != "*"],
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-API-Key"],
@@ -35,13 +47,12 @@ app.add_middleware(
 # /health stays open for load balancers; everything else needs the API key
 # when one is configured, and the analyze endpoints are rate limited.
 protected = [Depends(require_api_key)]
-limited = [Depends(require_api_key), Depends(rate_limit)]
 
 app.include_router(health_router)
 app.include_router(languages_router, dependencies=protected)
-app.include_router(analyze_router, dependencies=limited)
-app.include_router(analyze_file_router, dependencies=limited)
-app.include_router(analyze_repository_router, dependencies=limited)
+app.include_router(analyze_router, dependencies=protected)
+app.include_router(analyze_file_router, dependencies=protected)
+app.include_router(analyze_repository_router, dependencies=protected)
 app.include_router(analyses_router, dependencies=protected)
 
 @app.get("/")
@@ -51,6 +62,27 @@ async def root():
         "version": settings.app_version,
         "status": "running",
     }
+
+
+class FrontendFiles(StaticFiles):
+    """Expose only UI assets, even when the configured directory contains other files."""
+
+    async def get_response(self, path, scope):
+        from starlette.exceptions import HTTPException
+
+        if path not in (".", "") and Path(path).suffix.lower() not in {
+            ".html", ".css", ".js", ".png", ".svg", ".ico", ".woff", ".woff2",
+        }:
+            raise HTTPException(404)
+        response = await super().get_response(path, scope)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "connect-src 'self' http: https:; object-src 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'; form-action 'self'"
+        )
+        return response
 
 
 def mount_frontend(application: FastAPI, directory: str | None) -> bool:
@@ -65,7 +97,7 @@ def mount_frontend(application: FastAPI, directory: str | None) -> bool:
     path = Path(directory)
     if not (path / "index.html").is_file():
         raise RuntimeError(f"SERVE_FRONTEND={directory!r} has no index.html")
-    application.mount("/ui", StaticFiles(directory=path, html=True), name="ui")
+    application.mount("/ui", FrontendFiles(directory=path, html=True), name="ui")
     return True
 
 

@@ -44,6 +44,9 @@ def _isolated_analysis_store(tmp_path, monkeypatch):
 
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "test.db"))
     monkeypatch.setattr(settings, "api_key", None)
+    monkeypatch.setattr(settings, "account_key_hashes", {})
+    # Starlette's in-process transport supplies a synthetic peer, not a socket.
+    monkeypatch.setattr("app.api.security._LOCAL_CLIENTS", {"127.0.0.1", "::1", "testclient"})
     monkeypatch.setattr(settings, "rate_limit_per_minute", 0)
     from app.api.security import limiter
 
@@ -60,6 +63,18 @@ def _isolated_analysis_store(tmp_path, monkeypatch):
     previous = ml_service.set_scorer(ml_service.MLScorer())
     yield
     ml_service.set_scorer(previous)
+
+
+@pytest.fixture
+def local_scan_doubles(monkeypatch):
+    """Keep test-only parser and predictor doubles in the process that created them."""
+    from app.api import analyze, analyze_file, analyze_repository
+
+    async def run(operation, *args, repository=False):
+        return operation(*args)
+
+    for module in (analyze, analyze_file, analyze_repository):
+        monkeypatch.setattr(module, "run_scan", run)
 
 
 @pytest.fixture

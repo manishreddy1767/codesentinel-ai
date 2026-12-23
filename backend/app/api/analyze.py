@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from app.api.errors import internal_error
+from app.api.scan_runtime import run_scan
 from app.language_registry import detect_language
 from app.schemas.request import AnalyzeRequest
 from app.schemas.response import AnalyzeResponse
@@ -15,7 +17,7 @@ router = APIRouter(tags=["Analysis"])
     "/analyze",
     response_model=AnalyzeResponse,
 )
-def analyze(request: AnalyzeRequest):
+async def analyze(request: AnalyzeRequest):
     """
     Analyze source code for vulnerabilities.
 
@@ -23,6 +25,11 @@ def analyze(request: AnalyzeRequest):
     `GET /analysis/{analysis_id}`.
     """
 
+    response = await run_scan(_analyze, request)
+    return await run_in_threadpool(persist, response, kind="snippet", code=request.code)
+
+
+def _analyze(request):
     try:
         language = request.language
         if language == "auto":
@@ -33,10 +40,8 @@ def analyze(request: AnalyzeRequest):
     except Exception as error:
         raise internal_error(error, "Analysis") from error
 
-    response = build_response(
+    return build_response(
         result,
         request.filename,
         ml_prediction=score_code(request.code, result["language"]),
     )
-
-    return persist(response, kind="snippet", code=request.code)

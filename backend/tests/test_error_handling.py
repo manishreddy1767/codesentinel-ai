@@ -12,7 +12,7 @@ SECRET = "C:/internal/path/leaked.py line 42"
 
 
 @pytest.fixture
-def broken_analyzer(monkeypatch):
+def broken_analyzer(monkeypatch, local_scan_doubles):
     def boom(*args, **kwargs):
         raise RuntimeError(SECRET)
 
