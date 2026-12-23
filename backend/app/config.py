@@ -1,9 +1,10 @@
+import json
 import re
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -67,7 +68,15 @@ class Settings(BaseSettings):
     # API_KEY: require `X-API-Key` on every route except /health.
     # RATE_LIMIT_PER_MINUTE: analyses per client IP per minute; 0 = unlimited.
     api_key: str | None = None
-    account_key_hashes: dict[str, str] = Field(default_factory=dict, validate_default=False, repr=False)
+    account_key_hashes: Annotated[dict[str, str], NoDecode] = Field(
+        default_factory=dict, validate_default=False, repr=False
+    )
+
+    @field_validator("account_key_hashes", mode="before")
+    @classmethod
+    def parse_accounts(cls, value):
+        # Settings sources otherwise discard JSON null as if the key were absent.
+        return json.loads(value) if isinstance(value, str) else value
 
     @field_validator("account_key_hashes")
     @classmethod
