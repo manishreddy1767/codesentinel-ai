@@ -116,6 +116,18 @@ def _render(*results):
     return json.loads(completed.stdout)
 
 
+def test_hybrid_policy_equality_and_exact_threshold():
+    threshold = 0.642432451248169
+    prediction = {
+        **AVAILABLE, "model": {"name": "Hybrid R-GCN V2"}, "threshold": threshold,
+        "functions": [{**AVAILABLE["functions"][0], "score": threshold, "threshold_margin": 0}],
+    }
+    result = {**BASE, "ml_prediction": prediction}
+    (panel,) = _render(result)
+    assert str(threshold) in panel["text"] and "1 function at or above threshold" in panel["text"]
+    assert str(threshold) in render_markdown(result)
+
+
 def test_panel_shows_scores_threshold_and_review_flag():
     (panel,) = _render({**BASE, "ml_prediction": AVAILABLE})
 

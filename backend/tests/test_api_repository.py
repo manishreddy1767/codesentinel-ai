@@ -36,6 +36,19 @@ def _post(payload: bytes, name="repo.zip"):
     )
 
 
+def test_detected_credential_is_not_saved_or_exported():
+    secret = "test-credential-for-redaction"
+    response = _post(_zip({"config.py": f'password = "{secret}"\n'}))
+    data = response.json()
+    assert data["vulnerabilities"][0]["cwe"] == "CWE-798"
+    assert data["stored"] and secret not in response.text
+    url = f"/analysis/{data['analysis_id']}"
+    for suffix in ("", "/report?format=json", "/report?format=markdown"):
+        saved = client.get(url + suffix)
+        assert saved.status_code == 200 and secret not in saved.text
+        assert "CWE-798" in saved.text
+
+
 def test_analyzes_every_supported_file_and_aggregates():
     response = _post(_zip({"src/a.c": VULN_C, "app/b.py": VULN_PY, "app/c.py": CLEAN_PY}))
 
@@ -45,6 +58,8 @@ def test_analyzes_every_supported_file_and_aggregates():
     assert data["kind"] == "repository"
     assert data["languages"] == ["c", "python"]
     assert data["language"] == "multi"
+    history = client.get("/analyses", params={"language": "multi"}).json()
+    assert history["items"][0]["analysis_id"] == data["analysis_id"]
     assert data["vulnerability_summary"]["files_analyzed"] == 3
     assert data["vulnerability_summary"]["files_with_findings"] == 2
     assert data["truncated"] is False

@@ -9,6 +9,7 @@ from app.config import settings
 from app.main import app
 from app.services import ml_service
 from app.services.ml_service import LoadedModel, MLScorer
+from app.services.report_service import render_markdown
 
 client = TestClient(app)
 
@@ -67,6 +68,7 @@ def test_time_budget_skips_remaining_files(monkeypatch):
 
     assert calls == []
     assert body["ml_summary"]["files_skipped_for_time"] == 2
+    assert "budget" in body["ml_summary"]["reason"]
     assert body["ml_summary"]["files_scored"] == 0
 
 
@@ -113,3 +115,26 @@ def test_per_file_failures_do_not_leak_internals(monkeypatch):
     body = client.post("/analyze/repository", files=_zip({"a.c": C_FILE})).json()
 
     assert body["files"][0]["error"] == "analysis failed (see server log)"
+    assert body["security_risk"] is None and not body["stored"]
+    assert body["vulnerability_summary"]["files_analyzed"] == 0
+    assert "No score is available" in render_markdown(body)
+
+
+def test_partial_failure_only_scores_successful_files(monkeypatch):
+    from app.services.analyzer import analyze_code
+
+    def partial(code, language):
+        if language == "python":
+            raise RuntimeError("private failure details")
+        return analyze_code(code, language)
+
+    monkeypatch.setattr("app.api.analyze_repository.analyze_code", partial)
+    monkeypatch.setattr(settings, "debug", False)
+    body = client.post("/analyze/repository", files=_zip({"bad.py": "x = 1", "ok.c": C_FILE})).json()
+    assert body["stored"]
+    summary = body["vulnerability_summary"]
+    assert summary["files_failed"] == summary["files_analyzed"] == 1
+    assert body["average_file_score"] == body["security_risk"]["security_score"]
+    report = render_markdown(body)
+    assert "Incomplete analysis" in report and "bad.py" in report
+    assert "private failure details" not in report

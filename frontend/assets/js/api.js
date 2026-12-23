@@ -9,6 +9,8 @@
  * have to parse an error message string to decide what to render.
  */
 
+import { notify } from "./components.js";
+
 // Served by the API itself at /ui/ (the Docker image): call the same origin.
 // Otherwise (local development, frontend on :5500): the API on :8000.
 const DEFAULT_BASE_URL =
@@ -103,6 +105,7 @@ async function request(path, { method = "GET", body, headers, timeoutMs } = {}) 
     clearTimeout(timer);
   }
 
+  if (response.status === 204 && method === "DELETE") return;
   let payload = null;
 
   try {
@@ -190,27 +193,16 @@ export function getAnalysis(id) {
   return request(`/analysis/${encodeURIComponent(id)}`, { timeoutMs: 10000 });
 }
 
-/**
- * DELETE returns 204 with no body, which `request()` would treat as a
- * malformed response, so it is handled here.
- */
 export async function deleteAnalysis(id) {
-  let response;
+  await request(`/analysis/${encodeURIComponent(id)}`, { method: "DELETE", timeoutMs: 10000 });
   try {
-    response = await fetch(`${getBaseUrl()}/analysis/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
+    const key = "codesentinel.lastResult";
+    if (JSON.parse(sessionStorage.getItem(key))?.analysis_id === id) sessionStorage.removeItem(key);
   } catch {
-    throw new ApiError("offline", `Cannot reach the backend at ${getBaseUrl()}.`);
-  }
-  if (!response.ok) {
-    throw new ApiError("http", `Delete failed with HTTP ${response.status}.`, {
-      status: response.status,
-    });
+    // The server deletion succeeded even if browser storage is unavailable.
   }
 }
 
-/** Absolute URL of a downloadable report; used as a link href. */
 /**
  * Download a stored report as a file. Fetched rather than linked so the
  * X-API-Key header can be sent when the server requires one.
@@ -241,7 +233,14 @@ export async function downloadReport(id, format = "markdown") {
 
 /** Report download from a button; failures are shown, not swallowed. */
 export function reportAction(id, format = "markdown") {
-  return () => downloadReport(id, format).catch((error) => window.alert(error.message));
+  return async () => {
+    try {
+      await downloadReport(id, format);
+      notify("Report download started.");
+    } catch (error) {
+      notify(error.message, true);
+    }
+  };
 }
 
 export function reportUrl(id, format = "markdown") {

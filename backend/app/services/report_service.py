@@ -74,6 +74,10 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     counts = risk.get("severity_counts") or {}
     findings = _sorted_findings(analysis.get("vulnerabilities") or [])
     is_repo = analysis.get("kind") == "repository"
+    files = analysis.get("files") or []
+    failed = [entry for entry in files if entry.get("error")] if is_repo else []
+    if failed and len(failed) == len(files):
+        risk = {}
 
     lines = [
         "# CodeSentinel-AI Security Report",
@@ -90,12 +94,22 @@ def render_markdown(analysis: dict[str, Any]) -> str:
     ]
 
     if is_repo:
+        analyzed = summary.get("files_analyzed")
+        if failed:
+            analyzed = len(analysis["files"]) - len(failed)
         lines += [
-            f"| Files analyzed | {_cell(summary.get('files_analyzed'))} |",
+            f"| Files analyzed | {_cell(analyzed)} |",
+            f"| Files failed | {len(failed)} |",
             f"| Files with findings | {_cell(summary.get('files_with_findings'))} |",
             f"| Average file score | {_cell(analysis.get('average_file_score'))} |",
             f"| Truncated by limits | {'yes' if analysis.get('truncated') else 'no'} |",
         ]
+
+        if failed:
+            lines += ["", "## Incomplete analysis", "", "Failed files are excluded from the static score.", ""]
+            lines.extend(f"- {_cell(entry['path'])} — {_cell(entry['error'])}" for entry in failed)
+            if not analyzed:
+                return "\n".join(lines + ["", "No files were successfully analyzed. No score is available."])
 
     lines += ["", "## Severity breakdown", "", "| Severity | Count |", "|---|---|"]
     for severity in SEVERITY_ORDER:

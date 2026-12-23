@@ -193,7 +193,8 @@ def scan(
     with_ml: bool = False,
     exclude: list[str] | None = None,
 ) -> ScanResult:
-    from app.services.analyzer import analyze_code
+    from app.services.analyzer import analyze_code, comments
+    from app.services.risk_service import calculate_security_risk
 
     result = ScanResult()
     for name, file_language, text in collect(paths, language, result):
@@ -208,15 +209,22 @@ def scan(
             result.files.append(entry)
             continue
 
-        source_lines = text.splitlines()
+        ignored = {
+            node["start_line"] + offset
+            for node in comments(analysis["cpg"])
+            for offset, comment in enumerate(node["text"].splitlines())
+            if SUPPRESS_MARKER in comment
+        }
         findings = []
         for finding in analysis["vulnerabilities"]:
             line = finding.get("line")
-            if line and 0 < line <= len(source_lines) and SUPPRESS_MARKER in source_lines[line - 1]:
+            if line in ignored:
                 result.suppressed += 1
                 continue
-            findings.append({**finding, "file": name})
-        entry.update(findings=len(findings), security_risk=analysis["security_risk"])
+            # Linked nodes can contain an entire function, including secrets.
+            nodes = [{k: v for k, v in node.items() if k != "text"} for node in finding.get("cpg_nodes", [])]
+            findings.append({**finding, "file": name, "cpg_nodes": nodes})
+        entry.update(findings=len(findings), security_risk=calculate_security_risk(findings))
         entry["capabilities"] = analysis.get("capabilities")
         if with_ml:
             from app.services.ml_service import score_code
@@ -275,7 +283,7 @@ def render_text(result: ScanResult) -> str:
     summary = ", ".join(f"{n} {s.lower()}" for s, n in counts.items() if n)
     failed = sum(1 for f in result.files if f["error"])
     lines.append("")
-    lines.append(f"{len(result.files)} file(s) scanned, {len(result.findings)} finding(s)"
+    lines.append(f"{len(result.files) - failed} file(s) scanned, {len(result.findings)} finding(s)"
                  + (f" ({summary})" if summary else "")
                  + (f", {failed} file(s) failed" if failed else ""))
     if result.suppressed:
@@ -349,6 +357,14 @@ def render_sarif(result: ScanResult) -> str:
             "results": results,
         }],
     }
+    failures = [f["path"] for f in result.files if f.get("error")]
+    if failures:
+        sarif["runs"][0]["invocations"] = [{
+            "executionSuccessful": False,
+            "toolExecutionNotifications": [
+                {"level": "error", "message": {"text": f"Analysis failed for {path}"}} for path in failures
+            ],
+        }]
     reviews = [{"path": f["path"], "prediction": f["ml_prediction"]} for f in result.files if f.get("ml_prediction")]
     if reviews:
         # Keep ML outside localized SARIF results and CI severity gates.
@@ -458,6 +474,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         sys.stdout.write(output)
 
+    if all(entry["error"] for entry in result.files):
+        return 2
     # The gate looks at every finding, not only the ones shown.
     if args.fail_on and any(_at_least(f.get("severity"), args.fail_on) for f in gate):
         return 1

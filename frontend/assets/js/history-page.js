@@ -7,7 +7,8 @@
  */
 
 import { deleteAnalysis, getSupportedLanguages, listAnalyses, reportAction } from "./api.js";
-import { actionButton, clear, el, renderAnalysisTable, renderStatus } from "./render.js";
+import { confirmAction, notify } from "./components.js";
+import { actionButton, clear, el, renderAnalysisTable, renderPager, renderStatus } from "./render.js";
 
 const PAGE_SIZE = 20;
 const state = { offset: 0, language: "", riskLevel: "" };
@@ -21,29 +22,10 @@ function errorStatus(container, error) {
   });
 }
 
-function renderPager(container, page) {
-  const pager = el("div", "flex items-center justify-between mt-3 font-body-md text-[12px] text-on-surface-variant");
-  const first = page.total ? page.offset + 1 : 0;
-  const last = Math.min(page.offset + page.items.length, page.total);
-  pager.appendChild(el("span", "", `${first}–${last} of ${page.total}`));
-
-  const buttons = el("div", "flex gap-2");
-  const prev = actionButton("Newer", "chevron_left", {
-    onClick: () => { state.offset = Math.max(0, state.offset - PAGE_SIZE); load(); },
-  });
-  const next = actionButton("Older", "chevron_right", {
-    onClick: () => { state.offset += PAGE_SIZE; load(); },
-  });
-  prev.disabled = page.offset === 0;
-  next.disabled = last >= page.total;
-  [prev, next].forEach((b) => { if (b.disabled) b.classList.add("opacity-40", "cursor-not-allowed"); });
-  buttons.appendChild(prev);
-  buttons.appendChild(next);
-  pager.appendChild(buttons);
-  container.appendChild(pager);
-}
+let requestId = 0;
 
 async function load() {
+  const current = ++requestId;
   const container = document.getElementById("cs-results");
   renderStatus(container, { icon: "progress_activity", title: "Loading history…" });
 
@@ -56,10 +38,11 @@ async function load() {
       riskLevel: state.riskLevel,
     });
   } catch (error) {
-    errorStatus(container, error);
+    if (current === requestId) errorStatus(container, error);
     return;
   }
 
+  if (current !== requestId) return;
   if (!page.total) {
     renderStatus(container, {
       icon: "history",
@@ -85,18 +68,19 @@ async function load() {
       actionButton("Delete", "delete", {
         tone: "danger",
         onClick: async () => {
-          if (!window.confirm("Delete this stored analysis? This cannot be undone.")) return;
+          if (!await confirmAction("Delete analysis?", "This permanently removes the stored result.", "Delete")) return;
           try {
             await deleteAnalysis(item.analysis_id);
+            notify("Analysis deleted.");
             load();
           } catch (error) {
-            errorStatus(container, error);
+            notify(error.message, true);
           }
         },
       }),
     ],
   });
-  renderPager(container, page);
+  renderPager(container, page, offset => { state.offset = offset; load(); });
 }
 
 // Used only if /supported-languages cannot be reached.
@@ -125,7 +109,8 @@ function buildFilters() {
     return wrap;
   };
 
-  const languageFilter = makeSelect("Language", [["", "All"], ...FALLBACK_LANGUAGES], "language");
+  const groups = [["", "All"], ["multi", "Multiple languages"]];
+  const languageFilter = makeSelect("Language", [...groups, ...FALLBACK_LANGUAGES], "language");
   host.appendChild(languageFilter);
   // Replace the fallback with the backend's own list, so a language added
   // there shows up here without editing this file.
@@ -134,7 +119,7 @@ function buildFilters() {
       const select = languageFilter.querySelector("select");
       const current = select.value;
       select.replaceChildren();
-      [["", "All"], ...data.languages.map((l) => [l.id, l.label])].forEach(([value, text]) => {
+      [...groups, ...data.languages.map((l) => [l.id, l.label])].forEach(([value, text]) => {
         const option = el("option", "", text);
         option.value = value;
         select.appendChild(option);

@@ -37,9 +37,8 @@ from app.config import settings
 from app.language_registry import EXTENSION_TO_LANGUAGE, ml_eligible
 from app.services.analyzer import analyze_code
 from app.services.ml_service import score_code
-from app.services.result_service import build_response
+from app.services.result_service import build_response, persist
 from app.services.risk_service import calculate_security_risk
-from app.services.storage_service import get_store
 
 router = APIRouter(tags=["Analysis"])
 logger = logging.getLogger("codesentinel.repository")
@@ -173,7 +172,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                 files.append(
                     {"path": path, "language": language,
                      # Exception text can carry internals: shown only in debug.
-                     "error": str(error) if settings.debug else "analysis failed (see server log)",
+                     "error": (str(error) if settings.debug else None) or "analysis failed (see server log)",
                      "vulnerabilities": [], "security_risk": None,
                      "total_findings": 0}
                 )
@@ -210,6 +209,9 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
                         ml_broken = True
                         ml_reason = ml_summary["reason"] = ml_prediction["reason"]
                         ml_prediction = None
+
+            if not ml_summary["available"] and not ml_broken and ml_eligible(language):
+                ml_summary["reason"] = (ml_prediction or {}).get("reason") or ml_reason
 
             for finding in result["vulnerabilities"]:
                 all_findings.append({**finding, "file": path})
@@ -251,12 +253,12 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
         "filename": PurePosixPath((file.filename or "repository.zip").replace("\\", "/")).name,
         "language": languages[0] if len(languages) == 1 else "multi",
         "languages": languages,
-        "security_risk": security_risk,
+        "security_risk": security_risk if scored else None,
         "average_file_score": round(sum(scored) / len(scored), 1) if scored else None,
         "vulnerability_summary": {
             "total": len(all_findings),
             "severity_counts": security_risk["severity_counts"],
-            "files_analyzed": len(files),
+            "files_analyzed": len(scored),
             "files_with_findings": sum(1 for f in files if f["total_findings"]),
             "files_failed": sum(1 for f in files if f["error"]),
         },
@@ -268,8 +270,7 @@ async def analyze_repository(file: UploadFile = File(...)):  # noqa: B008
         "ml_summary": ml_summary,
     }
 
-    try:
-        saved = get_store().save(response, kind="repository")
-        return {**saved, "stored": True}
-    except Exception:  # noqa: BLE001
+    if not scored:
+        # Preserve per-file diagnostics without recording a fictitious perfect score.
         return {**response, "stored": False}
+    return persist(response, kind="repository")

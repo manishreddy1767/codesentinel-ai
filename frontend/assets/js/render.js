@@ -8,12 +8,14 @@
  * creates is elements it constructs itself.
  */
 
+import { help, icon } from "./components.js";
+
 const SEVERITY_STYLE = {
-  CRITICAL: { badge: "bg-error/20 text-error border-error/40", order: 0 },
-  HIGH: { badge: "bg-error/15 text-error/90 border-error/30", order: 1 },
-  MEDIUM: { badge: "bg-[#ffb59a]/15 text-[#ffb59a] border-[#ffb59a]/30", order: 2 },
-  LOW: { badge: "bg-primary-container/15 text-primary-container border-primary-container/30", order: 3 },
-  INFO: { badge: "bg-white/10 text-on-surface-variant border-white/20", order: 4 },
+  CRITICAL: { badge: "badge critical", color: "critical", order: 0 },
+  HIGH: { badge: "badge high", color: "high", order: 1 },
+  MEDIUM: { badge: "badge medium", color: "medium", order: 2 },
+  LOW: { badge: "badge low", color: "low", order: 3 },
+  INFO: { badge: "badge info", color: "info", order: 4 },
 };
 
 function styleFor(severity) {
@@ -43,11 +45,13 @@ export function renderStatus(container, { icon, title, message, tone = "neutral"
         ? "text-primary-container"
         : "text-on-surface-variant";
 
-  const wrap = el("div", "flex flex-col items-center justify-center py-16 px-6 text-center gap-3");
+  const wrap = el("div", "flex flex-col py-12 text-center");
+  wrap.setAttribute("role", tone === "error" ? "alert" : "status");
 
   if (icon) {
-    const i = el("span", `material-symbols-outlined text-[40px] ${toneClass}`, icon);
-    if (icon === "progress_activity") i.classList.add("animate-spin");
+    const i = el("span", icon === "progress_activity" ? "spinner" : "status-mark " + toneClass,
+      icon === "progress_activity" ? "" : tone === "error" ? "!" : "i");
+    i.setAttribute("aria-hidden", "true");
     wrap.appendChild(i);
   }
 
@@ -62,27 +66,52 @@ export function renderStatus(container, { icon, title, message, tone = "neutral"
   container.appendChild(wrap);
 }
 
+export function renderPager(container, page, navigate) {
+  const pager = el("div", "flex items-center justify-between mt-3 font-body-md text-[12px] text-on-surface-variant");
+  const first = page.total ? page.offset + 1 : 0;
+  const last = Math.min(page.offset + page.items.length, page.total);
+  pager.appendChild(el("span", "", `${first}–${last} of ${page.total}`));
+
+  const buttons = el("div", "flex gap-2");
+  const prev = actionButton("Newer", "chevron_left", {
+    onClick: () => navigate(Math.max(0, page.offset - page.limit)),
+  });
+  const next = actionButton("Older", "chevron_right", {
+    onClick: () => navigate(page.offset + page.limit),
+  });
+  prev.disabled = page.offset === 0;
+  next.disabled = last >= page.total;
+  [prev, next].forEach((b) => { if (b.disabled) b.classList.add("opacity-40", "cursor-not-allowed"); });
+  buttons.appendChild(prev);
+  buttons.appendChild(next);
+  pager.appendChild(buttons);
+  container.appendChild(pager);
+}
+
 /** Summary strip: score, risk level, severity counts. */
 function renderSummary(result) {
   const risk = result.security_risk || {};
   const counts = risk.severity_counts || {};
 
-  const bar = el("div", "flex flex-wrap items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 mb-4");
+  const bar = el("div", "summary flex");
 
   const score = el("div", "flex items-baseline gap-2");
   score.appendChild(el("span", "font-headline-md text-[28px] font-bold text-on-surface", risk.security_score ?? "—"));
-  score.appendChild(el("span", "font-body-md text-[12px] text-on-surface-variant", "/ 100 security score"));
+  score.appendChild(el("span", "text-on-surface-variant", "/ 100 static score"));
+  score.appendChild(help("About the static score",
+    "Higher scores mean fewer static penalties. Model scores are separate. A perfect score does not guarantee safety.",
+    "static-score-help"));
   bar.appendChild(score);
 
   const level = String(risk.risk_level || "UNKNOWN").toUpperCase();
   bar.appendChild(
-    el("span", `px-3 py-1 rounded-full border text-[12px] font-bold ${styleFor(level).badge}`, level),
+    el("span", styleFor(level).badge, level + " RISK"),
   );
 
   const total = (result.vulnerabilities || []).length;
   bar.appendChild(
     el("span", "font-body-md text-[13px] text-on-surface-variant",
-      `${total} finding${total === 1 ? "" : "s"}`),
+      `${total} static finding${total === 1 ? "" : "s"}`),
   );
 
   Object.entries(counts)
@@ -95,7 +124,8 @@ function renderSummary(result) {
     });
 
   const meta = el("div", "ml-auto font-code-md text-[11px] text-on-surface-variant/70");
-  meta.textContent = `${result.language || "?"} · id ${String(result.analysis_id || "").slice(0, 8)}`;
+  meta.textContent = [result.filename, result.language, String(result.analysis_id || "").slice(0, 8)]
+    .filter(Boolean).join(" · ");
   bar.appendChild(meta);
 
   return bar;
@@ -104,7 +134,7 @@ function renderSummary(result) {
 /** One finding card. */
 function renderFinding(vulnerability, index) {
   const severity = String(vulnerability.severity || "INFO").toUpperCase();
-  const card = el("div", "rounded-xl bg-white/5 border border-white/10 p-4 mb-3");
+  const card = el("article", "finding mb-3 " + styleFor(severity).color);
 
   const head = el("div", "flex items-start gap-3 mb-2");
   head.appendChild(
@@ -118,7 +148,7 @@ function renderFinding(vulnerability, index) {
   if (typeof vulnerability.confidence === "number") {
     head.appendChild(
       el("span", "font-code-md text-[11px] text-on-surface-variant shrink-0",
-        `confidence ${vulnerability.confidence.toFixed(2)}`),
+        `heuristic confidence ${vulnerability.confidence.toFixed(2)}`),
     );
   }
 
@@ -164,7 +194,7 @@ function renderFinding(vulnerability, index) {
 
   if (vulnerability.recommendation) {
     const rec = el("div", "flex gap-2 items-start");
-    rec.appendChild(el("span", "material-symbols-outlined text-[16px] text-primary-container shrink-0", "lightbulb"));
+    rec.appendChild(el("strong", "recommendation", "Recommendation"));
     rec.appendChild(
       el("p", "font-body-md text-[12px] text-on-surface-variant leading-relaxed",
         vulnerability.recommendation),
@@ -197,10 +227,9 @@ export function renderMLPanel(result) {
   panel.setAttribute("data-cs-ml", ml.available ? "available" : "unavailable");
 
   const head = el("div", "flex flex-wrap items-center gap-2 mb-2");
-  head.appendChild(el("span", "material-symbols-outlined text-[18px] text-primary-container", "psychology"));
   const staticOnly = result.capabilities?.ml_policy === "static_only";
   head.appendChild(el("span", "font-headline-md text-[14px] font-bold text-on-surface",
-    staticOnly ? "Static analysis only" : `${ml.model?.name || "CodeBERT"} model score`));
+    staticOnly ? "Static analysis only" : ml.model?.name ? `${ml.model.name} model score` : "Model review"));
   panel.appendChild(head);
 
   for (const fn of ml.unscored || []) {
@@ -217,14 +246,16 @@ export function renderMLPanel(result) {
   }
 
   const flagged = ml.flagged_count || 0;
+  const comparison = ml.functions?.some(fn => fn.flagged && fn.score === ml.threshold)
+    ? "at or above threshold" : "above threshold";
   head.appendChild(
     el("span",
       `px-2 py-0.5 rounded border text-[11px] font-bold ${styleFor(flagged ? "HIGH" : "INFO").badge}`,
-      flagged ? `${flagged} function${flagged === 1 ? "" : "s"} above threshold` : "below threshold"),
+      flagged ? `${flagged} function${flagged === 1 ? "" : "s"} ${comparison}` : "below threshold"),
   );
   head.appendChild(
     el("span", "ml-auto font-code-md text-[11px] text-on-surface-variant/70",
-      `threshold ${Number(ml.threshold).toFixed(3)}`),
+      `threshold ${ml.model?.name === "Hybrid R-GCN V2" ? ml.threshold : Number(ml.threshold).toFixed(3)}`),
   );
 
   const table = el("table", "w-full text-left font-code-md text-[12px]");
@@ -240,7 +271,8 @@ export function renderMLPanel(result) {
     const row = el("tr", "border-t border-white/5");
     row.appendChild(el("td", "py-1 pr-3 text-on-surface", fn.name || "(whole snippet)"));
     row.appendChild(el("td", "py-1 pr-3 text-on-surface-variant", `${fn.start_line}–${fn.end_line}`));
-    row.appendChild(el("td", "py-1 pr-3 text-on-surface", Number(fn.score).toFixed(3)));
+    row.appendChild(el("td", "py-1 pr-3 text-on-surface",
+      Number(fn.score).toFixed(ml.model?.name === "Hybrid R-GCN V2" ? 6 : 3)));
     const margin = fn.threshold_margin;
     row.appendChild(el("td", "py-1 pr-3 text-on-surface-variant",
       margin == null ? "—" : `${margin >= 0 ? "+" : ""}${Number(margin).toFixed(6)}`));
@@ -273,7 +305,9 @@ export function renderMLPanel(result) {
 /** Full result view, or an explicit "no findings" state. */
 export function renderResult(container, result) {
   clear(container);
-  container.appendChild(renderSummary(result));
+  if (!result.files?.length || result.files.some(file => !file.error)) {
+    container.appendChild(renderSummary(result));
+  }
 
   const mlPanel = renderMLPanel(result);
   if (mlPanel) container.appendChild(mlPanel);
@@ -299,13 +333,22 @@ export function renderResult(container, result) {
       container.appendChild(
         el("p", "font-body-md text-[12px] text-on-surface-variant mb-3",
           mlSummary.available
-            ? `Model: ${mlSummary.files_scored} C/C++ file(s) scored, ${mlSummary.files_flagged} above threshold` +
+            ? `Model: ${mlSummary.files_scored} C/C++ file(s) scored, ${mlSummary.files_flagged} at or above threshold` +
               (mlSummary.files_skipped_for_time ? `, ${mlSummary.files_skipped_for_time} not scored (time budget)` : "") +
-              ". Advisory only; the security score is from the rules."
+              (mlSummary.files_without_graph ? `, ${mlSummary.files_without_graph} without a usable graph` : "") +
+              (mlSummary.functions_limited ? `, ${mlSummary.functions_limited} functions over the limit` : "") +
+              ". Model scores do not change the static score."
             : `Model scores: not available (${mlSummary.reason}).`),
       );
     }
+    const failed = result.files.filter(file => file.error).length;
+    if (failed) {
+      container.appendChild(el("p", "text-error mb-3",
+        `Incomplete analysis. ${failed} of ${result.files.length} files failed. ` +
+        (failed === result.files.length ? "No security score is available." : "The score excludes failed files.")));
+    }
     renderFileTable(container, result.files);
+    if (failed && failed === result.files.length) return;
     for (const file of result.files) {
       if (!file.ml_prediction) continue;
       const details = el("details", "mb-3");
@@ -324,7 +367,6 @@ export function renderResult(container, result) {
 
   if (!findings.length) {
     const wrap = el("div", "flex flex-col items-center justify-center py-12 px-6 text-center gap-2");
-    wrap.appendChild(el("span", "material-symbols-outlined text-[40px] text-primary-container", "verified"));
     wrap.appendChild(el("p", "font-headline-md text-[16px] font-bold text-on-surface", "No static findings"));
     wrap.appendChild(
       el("p", "font-body-md text-[13px] text-on-surface-variant max-w-md leading-relaxed",
@@ -335,8 +377,24 @@ export function renderResult(container, result) {
     return;
   }
 
-  container.appendChild(el("h3", "font-headline-md font-bold my-3", "Static findings"));
-  findings.forEach((v, i) => container.appendChild(renderFinding(v, i)));
+  const heading = el("div", "section-head mt-3");
+  heading.appendChild(el("h2", "", "Static findings"));
+  const list = el("div", "");
+  const levels = [...new Set(findings.map(f => f.severity))];
+  if (levels.length > 1) {
+    const filter = el("select", "");
+    filter.setAttribute("aria-label", "Filter findings by severity");
+    filter.add(new Option("All severities", ""));
+    levels.forEach(level => filter.add(new Option(level, level)));
+    filter.addEventListener("change", () => {
+      findings.forEach((f, i) => { list.children[i].hidden = Boolean(filter.value && f.severity !== filter.value); });
+    });
+    heading.appendChild(filter);
+  }
+  container.appendChild(heading);
+  container.appendChild(el("p", "mb-3", "Confidence is a rule-based estimate. Verify each finding in context."));
+  findings.forEach((v, i) => list.appendChild(renderFinding(v, i)));
+  container.appendChild(list);
 }
 
 /** Local, human-readable timestamp; falls back to the raw value. */
@@ -393,7 +451,7 @@ export function renderAnalysisTable(container, items, { actions } = {}) {
 }
 
 /** Small text button or link used in table action cells. */
-export function actionButton(label, icon, { href, onClick, tone = "neutral" } = {}) {
+export function actionButton(label, iconName, { href, onClick, tone = "neutral" } = {}) {
   const node = el(href ? "a" : "button",
     `inline-flex items-center gap-1 px-2 py-1 ml-1 rounded border text-[11px] transition-colors ${
       tone === "danger"
@@ -406,7 +464,8 @@ export function actionButton(label, icon, { href, onClick, tone = "neutral" } = 
     node.type = "button";
   }
   if (onClick) node.addEventListener("click", onClick);
-  node.appendChild(el("span", "material-symbols-outlined text-[14px]", icon));
+  const path = actionIcons[iconName];
+  if (path) node.appendChild(icon(path));
   node.appendChild(el("span", "", label));
   return node;
 }
@@ -455,31 +514,64 @@ export function renderFileTable(container, files) {
   container.appendChild(wrap);
 }
 
+const actionIcons = {
+  open_in_new: "M13 4h7v7m0-7L9 15m1-10H4v15h15v-6",
+  download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
+  delete: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  data_object: "M9 3Q6 3 6 6v3q0 3-3 3 3 0 3 3v3q0 3 3 3M15 3q3 0 3 3v3q0 3 3 3-3 0-3 3v3q0 3-3 3",
+  chevron_left: "M15 5l-7 7 7 7", chevron_right: "M9 5l7 7-7 7",
+};
+
+export function statsPending(container, pending) {
+  if (!container) return;
+  container.setAttribute("aria-busy", String(pending));
+  if (pending && !container.firstChild) {
+    const grid = el("div", "grid skeleton");
+    grid.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 4; i++) grid.appendChild(el("div", "tile"));
+    container.appendChild(grid);
+    container.appendChild(el("div", "risk-chart skeleton"));
+  } else if (!pending && container.querySelector(".skeleton")) {
+    clear(container);
+  }
+}
+
 /** Aggregate tiles for GET /analyses/stats (dashboard and reports). */
 function statTile(label, value) {
-  const tile = el("div", "rounded-xl bg-white/5 border border-white/10 p-4");
+  const tile = el("div", "tile");
   tile.appendChild(el("p", "font-body-md text-[11px] uppercase tracking-wider text-on-surface-variant mb-1", label));
   tile.appendChild(el("p", "font-headline-md text-[24px] font-bold text-on-surface", value ?? "—"));
   return tile;
 }
 
 export function renderStats(container, stats) {
+  statsPending(container, false);
   clear(container);
   const grid = el("div", "grid grid-cols-2 md:grid-cols-4 gap-3 mb-4");
   grid.appendChild(statTile("Analyses", stats.total_analyses));
   grid.appendChild(statTile("Findings", stats.total_findings));
-  grid.appendChild(statTile("Avg. score", stats.average_security_score));
-  grid.appendChild(statTile("Languages", Object.keys(stats.by_language || {}).length));
+  grid.appendChild(statTile("Avg. static score", stats.average_security_score));
+  grid.appendChild(statTile("High or critical risk", (stats.by_risk_level?.HIGH || 0) + (stats.by_risk_level?.CRITICAL || 0)));
   container.appendChild(grid);
 
-  const risks = Object.entries(stats.by_risk_level || {});
+  const risks = Object.entries(stats.by_risk_level || {}).sort(([a], [b]) => styleFor(a).order - styleFor(b).order);
   if (risks.length) {
-    const row = el("div", "flex flex-wrap items-center gap-2 mb-4 font-body-md text-[12px] text-on-surface-variant");
-    row.appendChild(el("span", "", "By risk level:"));
+    const chart = el("section", "risk-chart");
+    chart.appendChild(el("h2", "", "Analyses by static risk"));
+    const track = el("div", "risk-track");
+    track.setAttribute("aria-hidden", "true");
+    const row = el("div", "legend");
     risks.forEach(([level, count]) => {
-      row.appendChild(severityBadge(level));
-      row.appendChild(el("span", "mr-2", String(count)));
+      const color = styleFor(level).color;
+      const segment = el("span", color);
+      segment.style.flex = String(count);
+      track.appendChild(segment);
+      row.appendChild(el("span", color, `${level} · ${count}`));
     });
-    container.appendChild(row);
+    chart.append(track, row);
+    container.appendChild(chart);
   }
+  const languages = Object.entries(stats.by_language || {});
+  if (languages.length) container.appendChild(el("p", "mt-2",
+    "Analyses by language group · " + languages.map(([lang, n]) => `${lang} (${n})`).join(" · ")));
 }

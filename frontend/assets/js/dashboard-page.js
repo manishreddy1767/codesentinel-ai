@@ -8,17 +8,24 @@
  */
 
 import { getAnalysisStats, getHealth, listAnalyses } from "./api.js";
-import { actionButton, el, renderAnalysisTable, renderStats, renderStatus } from "./render.js";
+import { actionButton, el, renderAnalysisTable, renderStats, renderStatus, statsPending } from "./render.js";
 
 async function renderHealth(host) {
   try {
     const health = await getHealth();
     const parsers = Object.entries((health.checks && health.checks.parsers) || {});
     const ready = parsers.filter(([, ok]) => ok).length;
+    const status = health.checks?.ml_model?.status;
+    const model = {
+      loaded: "model loaded",
+      not_loaded: "model loads on request",
+      disabled: "model disabled",
+      unavailable: "model unavailable",
+    }[status] || "model status unknown";
     host.textContent =
       `backend ${health.status} · v${health.version} · ` +
       `storage ${health.checks ? health.checks.storage : "?"} · ` +
-      `${ready}/${parsers.length} language parsers`;
+      `${ready}/${parsers.length} language parsers · ${model}`;
     host.classList.add(health.status === "ok" ? "text-primary-container" : "text-error");
   } catch (error) {
     host.textContent = error.message;
@@ -33,6 +40,7 @@ async function init() {
   if (!container) return;
 
   if (healthHost) renderHealth(healthHost);
+  statsPending(statsHost, true);
   renderStatus(container, { icon: "progress_activity", title: "Loading…" });
 
   let stats;
@@ -40,6 +48,7 @@ async function init() {
   try {
     [stats, page] = await Promise.all([getAnalysisStats(), listAnalyses({ limit: 5 })]);
   } catch (error) {
+    statsPending(statsHost, false);
     renderStatus(container, {
       icon: error.kind === "offline" ? "cloud_off" : "error",
       title: error.kind === "offline" ? "Backend unreachable" : "Could not load the dashboard",

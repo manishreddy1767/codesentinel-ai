@@ -59,6 +59,7 @@ function init() {
     try {
       const result = await analyzeRepository({ file });
       try {
+        sessionStorage.removeItem("codesentinel.lastResult");
         sessionStorage.setItem("codesentinel.lastResult", JSON.stringify(result));
       } catch {
         /* Quota or private mode: the result is still rendered below. */

@@ -15,7 +15,7 @@ import json
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.language_registry import SUPPORTED_LANGUAGES
+from app.language_registry import SUPPORTED_LANGUAGES, normalize_language
 from app.services.report_service import render_markdown
 from app.services.storage_service import MAX_PAGE_SIZE, get_store
 
@@ -31,7 +31,8 @@ def list_analyses(
     language: str | None = Query(default=None),
     risk_level: str | None = Query(default=None),
 ):
-    if language is not None and language.lower() not in SUPPORTED_LANGUAGES:
+    language = normalize_language(language)
+    if language is not None and language != "multi" and language not in SUPPORTED_LANGUAGES:
         raise HTTPException(status_code=400, detail=f"Unknown language {language!r}.")
     if risk_level is not None and risk_level.upper() not in RISK_LEVELS:
         raise HTTPException(

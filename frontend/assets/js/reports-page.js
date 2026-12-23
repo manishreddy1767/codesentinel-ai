@@ -8,9 +8,9 @@
  */
 
 import { getAnalysisStats, listAnalyses, reportAction } from "./api.js";
-import { actionButton, el, renderAnalysisTable, renderStats, renderStatus } from "./render.js";
+import { actionButton, renderAnalysisTable, renderPager, renderStats, renderStatus, statsPending } from "./render.js";
 
-async function init() {
+async function init(offset = 0) {
   const statsHost = document.getElementById("cs-stats");
   const container = document.getElementById("cs-results");
   if (!container) return;
@@ -18,10 +18,12 @@ async function init() {
   renderStatus(container, { icon: "progress_activity", title: "Loading reports…" });
 
   let stats;
+  statsPending(statsHost, true);
   let page;
   try {
-    [stats, page] = await Promise.all([getAnalysisStats(), listAnalyses({ limit: 50 })]);
+    [stats, page] = await Promise.all([getAnalysisStats(), listAnalyses({ limit: 50, offset })]);
   } catch (error) {
+    statsPending(statsHost, false);
     renderStatus(container, {
       icon: error.kind === "offline" ? "cloud_off" : "error",
       title: error.kind === "offline" ? "Backend unreachable" : "Could not load reports",
@@ -49,16 +51,11 @@ async function init() {
     ],
   });
 
-  if (page.total > page.items.length) {
-    container.appendChild(
-      el("p", "font-body-md text-[12px] text-on-surface-variant mt-3",
-        `Showing the ${page.items.length} most recent of ${page.total}. Older analyses are on the History page.`),
-    );
-  }
+  if (page.total > page.items.length || offset) renderPager(container, page, init);
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
+  document.addEventListener("DOMContentLoaded", () => init());
 } else {
   init();
 }

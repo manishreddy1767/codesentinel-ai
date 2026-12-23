@@ -22,8 +22,7 @@ function init() {
     emptyTitle: "No analysis in this session",
     emptyMessage:
       "Run an analysis on the Analyze Code page and the result will appear here, " +
-      "or open a stored one from the History page. " +
-      "This page never shows sample or placeholder findings.",
+      "or open a stored one from the History page.",
   });
 }
 

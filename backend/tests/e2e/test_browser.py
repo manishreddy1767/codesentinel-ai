@@ -83,7 +83,8 @@ def server(tmp_path_factory):
 def browser():
     with sync_api.sync_playwright() as playwright:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL") or None
-        instance = playwright.chromium.launch(channel=channel)
+        executable = os.environ.get("CODESENTINEL_CHROMIUM_PATH")
+        instance = playwright.chromium.launch(channel=channel, executable_path=executable)
         yield instance
         instance.close()
 
@@ -91,22 +92,18 @@ def browser():
 @pytest.fixture
 def page(browser):
     context = browser.new_context(accept_downloads=True)
-    # Hermetic: only the local test server is reachable. The pages also load
-    # Tailwind and fonts from CDNs; a slow network used to stall the "load"
-    # event, and styling is not what these tests check.
+    # The dashboard and all of its assets must work with no external requests.
+    errors: list[str] = []
     def route(route):
         url = route.request.url
         if url.startswith("http://127.0.0.1:"):
             route.continue_()
-        elif "cdn.tailwindcss.com" in url:
-            # Pages assign tailwind.config inline; a stub keeps that working.
-            route.fulfill(content_type="application/javascript", body="window.tailwind = window.tailwind || {};")
         else:
+            errors.append(f"External resource requested: {url}")
             route.abort()
 
     context.route("**/*", route)
     page = context.new_page()
-    errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.errors = errors
@@ -115,10 +112,7 @@ def page(browser):
 
 
 def _no_script_errors(page):
-    # External CDN assets (fonts, Tailwind) may fail offline; our modules may not.
-    ours = [e for e in page.errors if "cdn.tailwindcss.com" not in e and "fonts.g" not in e
-            and "net::ERR" not in e and "Failed to load resource" not in e]
-    assert not ours, ours
+    assert not page.errors, page.errors
 
 
 def _analyze_via_api(base, code=VULN_C, language="c"):
@@ -136,7 +130,16 @@ def test_analyze_page_finds_a_vulnerability(server, page):
     page.goto(f"{server}/ui/pages/analyze-code.html")
 
     language = page.locator("#cs-language")
-    sync_api.expect(language.locator("option")).to_have_count(13)
+    sync_api.expect(language.locator("option")).to_have_count(14)  # Auto and all 13 languages
+    sync_api.expect(language).to_have_value("auto")
+    page.click("#cs-example")
+    sync_api.expect(page.locator("#cs-code-editor")).to_have_value("".join([
+        "#include <cstring>\nvoid process(char* input) {\n",
+        "    char buffer[64];\n    strcpy(buffer, input);\n}",
+    ]))
+    page.click("#cs-clear")
+    sync_api.expect(page.locator("#cs-code-editor")).to_have_value("")
+    page.fill("#cs-filename", "example.c")
     language.select_option("c")
     editor = page.locator("#cs-code-editor")
     editor.click()
@@ -148,6 +151,7 @@ def test_analyze_page_finds_a_vulnerability(server, page):
     results = page.locator("#cs-results")
     sync_api.expect(results).to_contain_text("CWE-120", timeout=20000)
     sync_api.expect(results).to_contain_text("strcpy")
+    assert page.evaluate("JSON.parse(sessionStorage.getItem('codesentinel.lastResult')).filename") == "example.c"
     _no_script_errors(page)
 
 
@@ -155,13 +159,63 @@ def test_file_upload_is_analyzed(server, page, tmp_path):
     source = tmp_path / "upload.php"
     source.write_text("<?php\nsystem($_GET['c']);\n")
     page.goto(f"{server}/ui/pages/analyze-code.html")
-    sync_api.expect(page.locator("#cs-language option")).to_have_count(13)
+    sync_api.expect(page.locator("#cs-language option")).to_have_count(14)
 
     page.click("#cs-tab-upload")
+    sync_api.expect(page.locator("#cs-language")).to_have_value("")
     page.set_input_files("#cs-file-input", str(source))
     page.click("#cs-analyze-button")
 
     sync_api.expect(page.locator("#cs-results")).to_contain_text("CWE-78", timeout=20000)
+    sync_api.expect(page.locator("#cs-results")).to_contain_text("Static analysis only")
+    assert page.evaluate("JSON.parse(sessionStorage.getItem('codesentinel.lastResult')).language") == "php"
+    _no_script_errors(page)
+
+
+def test_drop_with_override_preserves_pasted_source(server, page):
+    page.goto(f"{server}/ui/pages/analyze-code.html")
+    language = page.locator("#cs-language")
+    sync_api.expect(language).to_have_value("auto")
+    page.fill("#cs-code-editor", "int main(void) { return 0; }")
+    language.select_option("c")
+    page.click("#cs-tab-upload")
+    page.locator("#cs-file-row").evaluate("""zone => {
+        const data = new DataTransfer();
+        data.items.add(new File(["eval(input())"], "script.txt", { type: "text/plain" }));
+        zone.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true }));
+    }""")
+    sync_api.expect(page.locator("#cs-status-line")).to_contain_text("script.txt")
+    language.select_option("python")
+    page.click("#cs-analyze-button")
+    sync_api.expect(page.locator("#cs-results")).to_contain_text("CWE-95")
+    page.click("#cs-tab-paste")
+    sync_api.expect(language).to_have_value("c")
+    sync_api.expect(page.locator("#cs-code-editor")).to_have_value("int main(void) { return 0; }")
+    _no_script_errors(page)
+
+
+def test_mobile_auto_detection_severity_filter_and_stale_results(server, page):
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.goto(f"{server}/ui/pages/analyze-code.html")
+    page.click("#menu")
+    sync_api.expect(page.locator("#navigation")).to_be_visible()
+    page.keyboard.press("Escape")
+    sync_api.expect(page.locator("#navigation")).to_be_hidden()
+    sync_api.expect(page.locator("#cs-language")).to_have_value("auto")
+    page.fill("#cs-filename", "input.c")
+    page.fill("#cs-code-editor", "void f(char *s){\n char b[8];\n gets(b);\n strcpy(b, s);\n}")
+    page.press("#cs-code-editor", "Control+Enter")
+    results = page.locator("#cs-results")
+    sync_api.expect(results).to_contain_text("CWE-120")
+    sync_api.expect(results).to_contain_text("ML scoring is disabled")
+    assert page.evaluate("JSON.parse(sessionStorage.getItem('codesentinel.lastResult')).language") == "c"
+    page.get_by_label("Filter findings by severity").select_option("CRITICAL")
+    sync_api.expect(results.locator("article:visible")).to_have_count(1)
+    sync_api.expect(results.locator("article:visible")).to_contain_text("CWE-242")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.fill("#cs-code-editor", "int main(void) { return 0; }")
+    sync_api.expect(results).to_contain_text("Source changed")
+    sync_api.expect(results.locator("article")).to_have_count(0)
     _no_script_errors(page)
 
 
@@ -188,7 +242,6 @@ def test_repository_upload_shows_files(server, page, tmp_path):
 
 def test_history_lists_filters_and_deletes(server, page):
     stored = _analyze_via_api(server)
-    page.on("dialog", lambda dialog: dialog.accept())
 
     row_selector = f'#cs-results tr[data-analysis-id="{stored["analysis_id"]}"]'
 
@@ -196,14 +249,26 @@ def test_history_lists_filters_and_deletes(server, page):
     sync_api.expect(page.locator(row_selector)).to_be_visible(timeout=15000)
 
     language_filter = page.locator("#cs-filters select").first
-    sync_api.expect(language_filter.locator("option")).to_have_count(14)  # All + 13
+    sync_api.expect(language_filter.locator("option")).to_have_count(15)  # All + multi + 13
     language_filter.select_option("python")
     sync_api.expect(page.locator(row_selector)).to_have_count(0)
     language_filter.select_option("")
     sync_api.expect(page.locator(row_selector)).to_be_visible()
 
-    page.locator(row_selector).get_by_role("button", name="Delete").click()
+    page.evaluate("item => sessionStorage.setItem('codesentinel.lastResult', JSON.stringify(item))", stored)
+    page.evaluate("localStorage.setItem('codesentinel.apiKey', 'browser-test')")
+    trigger = page.locator(row_selector).get_by_role("button", name="Delete")
+    trigger.click()
+    dialog = page.get_by_role("dialog")
+    sync_api.expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
+    page.keyboard.press("Escape")
+    sync_api.expect(trigger).to_be_focused()
+    trigger.click()
+    with page.expect_request(lambda request: request.method == "DELETE") as deletion:
+        dialog.get_by_role("button", name="Delete").click()
+    assert deletion.value.headers["x-api-key"] == "browser-test"
     sync_api.expect(page.locator(row_selector)).to_have_count(0, timeout=15000)
+    assert page.evaluate("sessionStorage.getItem('codesentinel.lastResult')") is None
     with pytest.raises(urllib.error.HTTPError) as error:
         urllib.request.urlopen(f"{server}/analysis/{stored['analysis_id']}")
     assert error.value.code == 404
@@ -222,6 +287,57 @@ def test_reports_page_downloads_markdown(server, page):
     text = Path(download_info.value.path()).read_text(encoding="utf-8")
     assert text.startswith("# CodeSentinel-AI Security Report")
     assert stored["analysis_id"] in text
+    _no_script_errors(page)
+
+
+def test_reports_paging_and_failed_archive_display(server, page):
+    def history(route):
+        offset = 50 if "offset=50" in route.request.url else 0
+        items = [
+            {"analysis_id": str(i), "filename": f"source-{i}.c", "language": "c", "kind": "file",
+             "security_score": 100, "risk_level": "LOW", "total_findings": 0}
+            for i in range(offset, min(offset + 50, 51))
+        ]
+        route.fulfill(json={"items": items, "total": 51, "limit": 50, "offset": offset})
+
+    page.route("**/analyses?*", history)
+    page.goto(f"{server}/ui/pages/reports.html")
+    page.get_by_role("button", name="Older").click()
+    sync_api.expect(page.locator("#cs-results")).to_contain_text("source-50.c")
+    page.get_by_role("button", name="Newer").click()
+    sync_api.expect(page.locator("#cs-results")).to_contain_text("source-0.c")
+
+    # Historical failures can carry an invalid perfect score.
+    page.evaluate("item => sessionStorage.setItem('codesentinel.lastResult', JSON.stringify(item))", {
+        "kind": "repository", "files": [{"path": "broken.c", "language": "c", "error": "failed"}],
+        "security_risk": {"security_score": 100, "risk_level": "LOW"}, "vulnerabilities": [],
+    })
+    page.goto(f"{server}/ui/pages/analysis-results.html")
+    results = page.locator("#cs-results")
+    sync_api.expect(results).to_contain_text("No security score is available")
+    sync_api.expect(results).not_to_contain_text("No static findings")
+    sync_api.expect(results).not_to_contain_text("100")
+    _no_script_errors(page)
+
+
+def test_workspace_navigation_and_brand(server, page):
+    page.emulate_media(reduced_motion="reduce")
+    for route in sorted((ROOT / "frontend/pages").glob("*.html")):
+        page.goto(f"{server}/ui/pages/{route.name}")
+        logo = page.locator(".brand img")
+        assert logo.get_attribute("src").endswith("2eda700e-fe8b-47e8-b565-3489647a6bcb.png")
+        page.wait_for_function("document.querySelector('.brand img').naturalWidth > 0")
+        for width in (1440, 820, 390):
+            page.set_viewport_size({"width": width, "height": 850})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), route.name
+        menu = page.locator("#menu")
+        sync_api.expect(menu).to_have_css("transition-duration", "0s")
+        menu.press("Enter")
+        page.keyboard.press("Tab")
+        sync_api.expect(page.locator("#navigation a").first).to_be_focused()
+        page.keyboard.press("Escape")
+        sync_api.expect(menu).to_be_focused()
+        sync_api.expect(page.locator("#navigation")).to_be_hidden()
     _no_script_errors(page)
 
 

@@ -1,6 +1,19 @@
 from app.services.analyzer import analyze_code
 
 
+def test_literal_call_text_and_real_calls_on_same_line():
+    result = analyze_code(
+        'void f(char *s) { char buf[8];\n'
+        'puts("strcpy(dst, src)");\n'
+        'puts("strcpy(dst, src)"); strcpy(buf, s);\n'
+        'scanf("%s", buf);\n}',
+        "c",
+    )
+    sites = {(v.get("function"), v["line"]) for v in result["vulnerabilities"]}
+    assert ("strcpy", 2) not in sites
+    assert {("strcpy", 3), ("scanf", 4)} <= sites
+
+
 def test_analyze_python_eval():
     code = """
 user_input = input()

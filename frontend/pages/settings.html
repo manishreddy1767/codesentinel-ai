@@ -1,230 +1,22 @@
-<!DOCTYPE html>
-
-<html class="dark" lang="en"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>CodeSentinel-AI - Settings</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    "colors": {
-                        "on-secondary": "#480081",
-                        "surface-variant": "#353534",
-                        "surface": "#131313",
-                        "on-tertiary-container": "#a83a00",
-                        "error-container": "#93000a",
-                        "secondary-fixed": "#efdbff",
-                        "tertiary-fixed": "#ffdbce",
-                        "on-tertiary-fixed": "#370e00",
-                        "secondary-container": "#7701d0",
-                        "on-secondary-container": "#dcb7ff",
-                        "surface-tint": "#00dbe9",
-                        "tertiary-container": "#ffcfbe",
-                        "surface-bright": "#393939",
-                        "surface-container-low": "#1c1b1b",
-                        "on-surface": "#e5e2e1",
-                        "tertiary-fixed-dim": "#ffb59a",
-                        "primary-fixed-dim": "#00dbe9",
-                        "on-tertiary-fixed-variant": "#802a00",
-                        "on-tertiary": "#5a1b00",
-                        "surface-container-highest": "#353534",
-                        "primary-container": "#00f0ff",
-                        "primary-fixed": "#7df4ff",
-                        "inverse-primary": "#006970",
-                        "surface-container": "#201f1f",
-                        "error": "#ffb4ab",
-                        "surface-dim": "#131313",
-                        "secondary-fixed-dim": "#dcb8ff",
-                        "inverse-surface": "#e5e2e1",
-                        "surface-container-high": "#2a2a2a",
-                        "inverse-on-surface": "#313030",
-                        "on-error": "#690005",
-                        "on-primary-fixed": "#002022",
-                        "primary": "#dbfcff",
-                        "on-primary-container": "#006970",
-                        "on-secondary-fixed-variant": "#6700b5",
-                        "outline-variant": "#3b494b",
-                        "on-background": "#e5e2e1",
-                        "secondary": "#dcb8ff",
-                        "tertiary": "#fff3f0",
-                        "background": "#131313",
-                        "on-primary-fixed-variant": "#004f54",
-                        "on-error-container": "#ffdad6",
-                        "on-surface-variant": "#b9cacb",
-                        "on-secondary-fixed": "#2c0051",
-                        "surface-container-lowest": "#0e0e0e",
-                        "outline": "#849495",
-                        "on-primary": "#00363a"
-                    },
-                    "borderRadius": {
-                        "DEFAULT": "0.125rem",
-                        "lg": "0.25rem",
-                        "xl": "0.5rem",
-                        "full": "0.75rem"
-                    },
-                    "spacing": {
-                        "gutter": "16px",
-                        "margin": "24px",
-                        "container-max": "1440px",
-                        "unit": "4px"
-                    },
-                    "fontFamily": {
-                        "label-sm": ["JetBrains Mono"],
-                        "headline-lg-mobile": ["Geist"],
-                        "code-md": ["JetBrains Mono"],
-                        "headline-lg": ["Geist"],
-                        "body-md": ["Geist"],
-                        "headline-md": ["Geist"],
-                        "body-lg": ["Geist"]
-                    },
-                    "fontSize": {
-                        "label-sm": ["11px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }],
-                        "headline-lg-mobile": ["28px", { "lineHeight": "34px", "fontWeight": "700" }],
-                        "code-md": ["14px", { "lineHeight": "20px", "fontWeight": "500" }],
-                        "headline-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
-                        "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
-                        "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
-                        "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }]
-                    }
-                }
-            }
-        }
-    </script>
-<style>
-        body { background-color: #050505; color: #e5e2e1; }
-        .glass-panel { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(20px); border: 1px solid #222; }
-        .bg-obsidian { background-color: #0e0e0e; }
-        
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #555; }
-        
-        
-        /* Atmospheric Network Lines */
-        .network-bg {
-            background-image: 
-                radial-gradient(circle at 15% 50%, rgba(0, 240, 255, 0.05) 0%, transparent 50%),
-                radial-gradient(circle at 85% 30%, rgba(119, 1, 208, 0.05) 0%, transparent 50%);
-            background-size: 100% 100%;
-            pointer-events: none;
-        }
-        
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 16px;
-            width: 16px;
-            border-radius: 50%;
-            background: #00f0ff;
-            cursor: pointer;
-            margin-top: -6px;
-            box-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
-        }
-        input[type=range]::-webkit-slider-runnable-track {
-            width: 100%;
-            height: 4px;
-            cursor: pointer;
-            background: #333;
-            border-radius: 2px;
-        }
-    </style>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · CodeSentinel AI</title>
+<link rel="stylesheet" href="../assets/dashboard.css">
+<script type="module" src="../assets/js/shell.js"></script>
+<script type="module" src="../assets/js/settings-page.js"></script>
 </head>
-<body class="font-body-md bg-obsidian overflow-hidden selection:bg-primary-container selection:text-black">
-<!-- Ambient Background -->
-<div class="fixed inset-0 network-bg z-0"></div>
-<div class="flex h-screen relative z-10">
-<!-- SideNavBar -->
-<nav class="hidden md:flex flex-col h-full py-margin bg-white/5 backdrop-blur-xl fixed left-0 top-0 w-[260px] border-r border-white/10 shadow-none">
-<div class="px-gutter mb-8 flex items-center gap-3">
-<span class="material-symbols-outlined text-primary-container text-3xl">shield</span>
-<div>
-<h1 class="font-headline-md text-headline-md font-bold text-on-surface">CodeSentinel-AI</h1>
-<p class="font-label-sm text-label-sm text-surface-tint">AI-Driven Security</p>
-</div>
-</div>
-<div class="flex-1 overflow-y-auto px-gutter space-y-1">
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="dashboard.html">
-<span class="material-symbols-outlined">dashboard</span>
-<span class="font-body-md text-body-md">Dashboard</span>
-</a>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="analyze-code.html">
-<span class="material-symbols-outlined">code</span>
-<span class="font-body-md text-body-md">Analyze Code</span>
-</a>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="repository-analysis.html">
-<span class="material-symbols-outlined">account_tree</span>
-<span class="font-body-md text-body-md">Repository Analysis</span>
-</a>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="history.html">
-<span class="material-symbols-outlined">history</span>
-<span class="font-body-md text-body-md">History</span>
-</a>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="vulnerability-details.html">
-<span class="material-symbols-outlined">security</span>
-<span class="font-body-md text-body-md">Vulnerabilities</span>
-</a>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="reports.html">
-<span class="material-symbols-outlined">description</span>
-<span class="font-body-md text-body-md">Reports</span>
-</a>
-</div>
-<div class="mt-auto px-gutter space-y-1">
-<div class="h-px bg-white/10 my-4"></div>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-primary font-bold border-r-2 border-primary bg-primary/10 shadow-[0_0_15px_rgba(0,240,255,0.2)] scale-95 transition-transform duration-200" href="settings.html">
-<span class="material-symbols-outlined">settings</span>
-<span class="font-body-md text-body-md">Settings</span>
-</a>
-<a class="flex items-center gap-3 px-3 py-2 rounded-lg text-on-surface-variant hover:bg-white/10 hover:text-primary transition-all duration-300" href="settings.html">
-<span class="material-symbols-outlined">account_circle</span>
-<span class="font-body-md text-body-md">Profile</span>
-</a>
-</div>
-</nav>
-<!-- Main Content -->
-<main class="flex-1 md:ml-[260px] h-full overflow-y-auto">
-<!-- TopAppBar -->
-<header class="flex justify-between items-center px-gutter h-16 bg-white/5 backdrop-blur-xl border-b border-white/10 sticky top-0 z-20">
-<div class="flex items-center md:hidden">
-</div>
-<div class="flex-1 md:hidden ml-4">
-<h2 class="font-headline-md text-headline-md font-bold text-on-surface">Settings</h2>
-</div>
-<div class="hidden md:flex flex-1"></div>
-<div class="flex items-center gap-4">
-</div>
-</header>
-<div class="p-margin max-w-container-max mx-auto">
-<!-- Page Header -->
-<div class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
-<div>
-<h2 class="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface mb-2 tracking-tight">Settings</h2>
-<p class="font-body-lg text-body-lg text-on-surface-variant">Where this browser sends analyses, and what the server it talks to can do.</p>
-</div>
-</div>
-<!-- Two Column Layout -->
-<div class="flex flex-col lg:flex-row gap-8">
-<!-- Left Nav Column -->
-<aside class="w-full lg:w-64 flex-shrink-0">
-<div class="glass-panel rounded-xl p-2 sticky top-24">
-<nav class="flex flex-col space-y-1">
-<a class="px-4 py-2.5 rounded-lg text-on-surface-variant hover:bg-white/5 hover:text-on-surface font-label-sm text-label-sm tracking-wider uppercase" href="#connection">Connection</a>
-<a class="px-4 py-2.5 rounded-lg text-on-surface-variant hover:bg-white/5 hover:text-on-surface font-label-sm text-label-sm tracking-wider uppercase" href="#server">This server</a>
-<a class="px-4 py-2.5 rounded-lg text-on-surface-variant hover:bg-white/5 hover:text-on-surface font-label-sm text-label-sm tracking-wider uppercase" href="#server-settings">Server settings</a>
-<a class="px-4 py-2.5 rounded-lg text-on-surface-variant hover:bg-white/5 hover:text-on-surface font-label-sm text-label-sm tracking-wider uppercase" href="#languages">Languages</a>
-</nav>
-</div>
-</aside>
+<body class="app">
+<a class="skip" href="#main">Skip to content</a>
+<aside class="rail"></aside>
+<main id="main" tabindex="-1">
+<header><div><p class="eyebrow">Security workspace</p><h1>Settings</h1><p>Manage your browser connection and inspect server capabilities.</p></div></header>
+<div class="toolbar links"><a href="#connection">Connection</a><a href="#server">This server</a><a href="#server-settings">Server settings</a><a href="#languages">Languages</a></div>
 <!-- Right Content Column -->
-<div class="flex-1 space-y-6 pb-20">
 <!-- API connection (saved in this browser) -->
-<section class="glass-panel rounded-xl overflow-hidden scroll-mt-24" id="connection">
+<section class="panel" id="connection">
 <div class="px-6 py-4 border-b border-[#222]">
 <h3 class="font-headline-md text-[18px] font-bold text-on-surface">API connection</h3>
 <p class="font-body-md text-sm text-on-surface-variant mt-1">Saved in this browser. The API key is needed only when the server sets <code>API_KEY</code>.</p>
@@ -245,7 +37,7 @@
 </form>
 </section>
 <!-- Live server status from /health -->
-<section class="glass-panel rounded-xl overflow-hidden scroll-mt-24" id="server">
+<section class="panel" id="server">
 <div class="px-6 py-4 border-b border-[#222]">
 <h3 class="font-headline-md text-[18px] font-bold text-on-surface">This server</h3>
 <p class="font-body-md text-sm text-on-surface-variant mt-1">Read live from <code>GET /health</code>.</p>
@@ -253,7 +45,7 @@
 <div class="p-6" id="cs-server-status"></div>
 </section>
 <!-- Server-side settings: read-only, documented -->
-<section class="glass-panel rounded-xl overflow-hidden scroll-mt-24" id="server-settings">
+<section class="panel" id="server-settings">
 <div class="px-6 py-4 border-b border-[#222]">
 <h3 class="font-headline-md text-[18px] font-bold text-on-surface">Server settings</h3>
 <p class="font-body-md text-sm text-on-surface-variant mt-1">Detection, limits and access control are configured on the server with environment variables, not from this page. See <em>Deploying</em> in the README.</p>
@@ -273,7 +65,7 @@
 </div>
 </section>
 <!-- Languages -->
-<section class="glass-panel rounded-xl overflow-hidden scroll-mt-24" id="languages">
+<section class="panel" id="languages">
 <div class="p-6">
 <label class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider block mb-3">Supported Languages</label>
 <div class="flex flex-wrap gap-2">
@@ -293,10 +85,6 @@
 </div>
 </div>
 </section>
-</div>
-</div>
-</div>
 </main>
-</div>
-<script type="module" src="../assets/js/settings-page.js"></script>
-</body></html>
+</body>
+</html>

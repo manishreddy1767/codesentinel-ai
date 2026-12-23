@@ -32,6 +32,18 @@ def run(capsys, *argv):
     return code, out.out, out.err
 
 
+def test_failed_analysis_never_passes_as_clean(project, capsys, monkeypatch):
+    def fail(**kwargs):
+        raise ValueError("fixture failure")
+
+    monkeypatch.setattr("app.services.analyzer.analyze_code", fail)
+    code, out, _ = run(capsys, "scan", "src/a.c", "--format", "sarif")
+    assert code == 2
+    invocation = json.loads(out)["runs"][0]["invocations"][0]
+    assert not invocation["executionSuccessful"]
+    assert "a.c" in invocation["toolExecutionNotifications"][0]["message"]["text"]
+
+
 def test_text_report_lists_findings_and_summary(project, capsys):
     code, out, _ = run(capsys, "scan", ".")
 
@@ -164,6 +176,27 @@ def test_inline_comment_suppresses_a_reviewed_line(project, capsys):
     assert code == 0
     assert data["findings"] == []
     assert data["suppressed"] == 1
+    assert data["files"][0]["security_risk"]["security_score"] == 100
+
+
+def test_suppression_requires_comment_and_secret_is_redacted(project, capsys):
+    (project / "src/a.c").write_text(
+        'void f(char *x) { char b[8]; const char *password = "private-example"; '
+        'strcpy(b, x); puts("codesentinel: ignore"); }\n'
+    )
+    _, out, _ = run(capsys, "scan", "src/a.c", "--format", "json")
+    assert "private-example" not in out
+    data = json.loads(out)
+    assert data["suppressed"] == 0
+    assert {"CWE-120", "CWE-798"} <= {f["cwe"] for f in data["findings"]}
+
+
+def test_multiline_comments_preserve_real_finding_location(project, capsys):
+    (project / "src/a.c").write_text(
+        "/* strcpy(a, b);\nstrcpy(c, d); */\nvoid f(char *x) { char b[8]; strcpy(b, x); }\n"
+    )
+    _, out, _ = run(capsys, "scan", "src/a.c", "--format", "json")
+    assert [f["line"] for f in json.loads(out)["findings"]] == [3]
 
 
 def test_suppression_is_reported_in_text_output(project, capsys):
