@@ -1,0 +1,4462 @@
+[
+  {
+    "id": 1,
+    "group": "regression",
+    "language": "c",
+    "name": "strcpy",
+    "code": "void f(char *s) {\n  char b[8];\n  strcpy(b, s);\n}",
+    "expected_cwe": "CWE-120",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-120",
+        "line": 3
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.314050555229187,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.314050555229187,
+          "threshold_margin": -0.32838189601898193,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 2,
+    "group": "regression",
+    "language": "c",
+    "name": "gets",
+    "code": "int main(void) {\n  char b[8];\n  gets(b);\n  return 0;\n}",
+    "expected_cwe": "CWE-242",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "CRITICAL",
+        "cwe": "CWE-242",
+        "line": 3
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.22541658580303192,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "main",
+          "start_line": 1,
+          "end_line": 5,
+          "score": 0.22541658580303192,
+          "threshold_margin": -0.417015865445137,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 3,
+    "group": "regression",
+    "language": "c",
+    "name": "format string",
+    "code": "void f(char *s) {\n  printf(s);\n}",
+    "expected_cwe": "CWE-134",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "FORMAT_STRING",
+        "severity": "HIGH",
+        "cwe": "CWE-134",
+        "line": 2
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.20434190332889557,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 3,
+          "score": 0.20434190332889557,
+          "threshold_margin": -0.4380905479192734,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 4,
+    "group": "regression",
+    "language": "c",
+    "name": "command injection",
+    "code": "int main(void) {\n  char *c = getenv(\"X\");\n  system(c);\n}",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.25982561707496643,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "main",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.25982561707496643,
+          "threshold_margin": -0.3826068341732025,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 5,
+    "group": "regression",
+    "language": "c",
+    "name": "hardcoded secret",
+    "code": "const char *password = \"hunter2hunter2\";",
+    "expected_cwe": "CWE-798",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 1
+      }
+    ],
+    "ml": "unscored",
+    "prediction": {
+      "available": false,
+      "scope": "function",
+      "reason": "No usable function graph",
+      "language": "c",
+      "functions": [],
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "functions_skipped": 1,
+      "unscored": [
+        {
+          "name": null,
+          "start_line": 1,
+          "end_line": 1,
+          "reason": "parse_failure"
+        }
+      ],
+      "functions_limited": 0
+    }
+  },
+  {
+    "id": 6,
+    "group": "regression",
+    "language": "c",
+    "name": "weak hash",
+    "code": "void f(void) {\n  MD5(d, n, out);\n}",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.16344544291496277,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 3,
+          "score": 0.16344544291496277,
+          "threshold_margin": -0.4789870083332062,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 7,
+    "group": "regression",
+    "language": "cpp",
+    "name": "sprintf",
+    "code": "void f(char *s) {\n  char b[8];\n  sprintf(b, s);\n}",
+    "expected_cwe": "CWE-120",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-120",
+        "line": 3
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2751297354698181,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2751297354698181,
+          "threshold_margin": -0.36730271577835083,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 8,
+    "group": "regression",
+    "language": "cpp",
+    "name": "strcat",
+    "code": "void f(char *s) {\n  char b[8];\n  strcat(b, s);\n}",
+    "expected_cwe": "CWE-120",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-120",
+        "line": 3
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.29746994376182556,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.29746994376182556,
+          "threshold_margin": -0.3449625074863434,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 9,
+    "group": "regression",
+    "language": "cpp",
+    "name": "system",
+    "code": "int main() {\n  std::string c = getenv(\"X\");\n  system(c.c_str());\n}",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2240554392337799,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "main",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2240554392337799,
+          "threshold_margin": -0.41837701201438904,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 10,
+    "group": "regression",
+    "language": "python",
+    "name": "eval",
+    "code": "x = input()\neval(x)\n",
+    "expected_cwe": "CWE-95",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 11,
+    "group": "regression",
+    "language": "python",
+    "name": "os.system",
+    "code": "import os\nu = input()\nos.system(u)\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 12,
+    "group": "regression",
+    "language": "python",
+    "name": "subprocess shell",
+    "code": "import subprocess\nu = input()\nsubprocess.call(u, shell=True)\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 13,
+    "group": "regression",
+    "language": "python",
+    "name": "sql concat",
+    "code": "u = input()\ncursor.execute(\"SELECT * FROM t WHERE id = \" + u)\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 14,
+    "group": "regression",
+    "language": "python",
+    "name": "sql f-string",
+    "code": "u = input()\nq = f\"SELECT * FROM t WHERE id = {u}\"\ncursor.execute(q)\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 15,
+    "group": "regression",
+    "language": "python",
+    "name": "sql % operator",
+    "code": "u = input()\ncursor.execute(\"SELECT * FROM t WHERE id = %s\" % u)\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 16,
+    "group": "regression",
+    "language": "python",
+    "name": "pickle",
+    "code": "import pickle\ndata = input()\npickle.loads(data)\n",
+    "expected_cwe": "CWE-502",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 17,
+    "group": "regression",
+    "language": "python",
+    "name": "yaml.load",
+    "code": "import yaml\nyaml.load(open(\"f\"))\n",
+    "expected_cwe": "CWE-502",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 18,
+    "group": "regression",
+    "language": "python",
+    "name": "hardcoded key",
+    "code": "API_KEY = \"sk_live_abcdef1234567890\"\n",
+    "expected_cwe": "CWE-798",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 19,
+    "group": "regression",
+    "language": "python",
+    "name": "md5",
+    "code": "import hashlib\nh = hashlib.md5(b\"x\")\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 20,
+    "group": "regression",
+    "language": "python",
+    "name": "hashlib.new sha1",
+    "code": "import hashlib\nh = hashlib.new(\"sha1\")\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 21,
+    "group": "regression",
+    "language": "javascript",
+    "name": "eval",
+    "code": "const q = req.query.x;\neval(q);\n",
+    "expected_cwe": "CWE-95",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 22,
+    "group": "regression",
+    "language": "javascript",
+    "name": "innerHTML",
+    "code": "const q = req.query.x;\ndocument.getElementById(\"a\").innerHTML = q;\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 23,
+    "group": "regression",
+    "language": "javascript",
+    "name": "innerHTML template",
+    "code": "el.innerHTML = `<b>${name}</b>`;\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 24,
+    "group": "regression",
+    "language": "javascript",
+    "name": "document.write",
+    "code": "document.write(location.hash);\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 25,
+    "group": "regression",
+    "language": "javascript",
+    "name": "child_process",
+    "code": "const { exec } = require(\"child_process\");\nexec(req.query.cmd);\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 26,
+    "group": "regression",
+    "language": "javascript",
+    "name": "sql concat",
+    "code": "db.query(\"SELECT * FROM t WHERE id = \" + req.query.id);\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 27,
+    "group": "regression",
+    "language": "javascript",
+    "name": "md5",
+    "code": "crypto.createHash(\"md5\").update(x);\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 28,
+    "group": "regression",
+    "language": "javascript",
+    "name": "hardcoded secret",
+    "code": "const password = \"hunter2hunter2\";\n",
+    "expected_cwe": "CWE-798",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 29,
+    "group": "regression",
+    "language": "java",
+    "name": "Runtime.exec",
+    "code": "class A {\n  void f(HttpServletRequest r) throws Exception {\n    String c = r.getParameter(\"c\");\n    Runtime.getRuntime().exec(c);\n  }\n}",
+    "expected_cwe": "CWE-78",
+    "expected_line": 4,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 4
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 4
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 30,
+    "group": "regression",
+    "language": "java",
+    "name": "sql concat",
+    "code": "class A {\n  void f(Statement s, String id) throws Exception {\n    s.executeQuery(\"SELECT * FROM t WHERE id=\" + id);\n  }\n}",
+    "expected_cwe": "CWE-89",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 31,
+    "group": "regression",
+    "language": "java",
+    "name": "deserialization",
+    "code": "class A {\n  void f(InputStream in) throws Exception {\n    ObjectInputStream o = new ObjectInputStream(in);\n    o.readObject();\n  }\n}",
+    "expected_cwe": "CWE-502",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 32,
+    "group": "regression",
+    "language": "java",
+    "name": "MessageDigest MD5",
+    "code": "class A {\n  void f() throws Exception {\n    MessageDigest.getInstance(\"MD5\");\n  }\n}",
+    "expected_cwe": "CWE-327",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 33,
+    "group": "regression",
+    "language": "java",
+    "name": "DES cipher",
+    "code": "class A {\n  void f() throws Exception {\n    Cipher.getInstance(\"DES/ECB/PKCS5Padding\");\n  }\n}",
+    "expected_cwe": "CWE-327",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 34,
+    "group": "regression",
+    "language": "java",
+    "name": "hardcoded secret",
+    "code": "class A {\n  String password = \"hunter2hunter2\";\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 35,
+    "group": "regression",
+    "language": "typescript",
+    "name": "eval",
+    "code": "const q: string = req.query.x;\neval(q);\n",
+    "expected_cwe": "CWE-95",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 36,
+    "group": "regression",
+    "language": "typescript",
+    "name": "innerHTML",
+    "code": "const q = req.query.x;\nel.innerHTML = q;\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 37,
+    "group": "regression",
+    "language": "typescript",
+    "name": "sql template",
+    "code": "const id: string = req.params.id;\ndb.query(`SELECT * FROM t WHERE id = ${id}`);\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 38,
+    "group": "regression",
+    "language": "typescript",
+    "name": "child_process",
+    "code": "import { exec } from \"child_process\";\nexec(req.query.cmd as string);\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 39,
+    "group": "regression",
+    "language": "go",
+    "name": "exec.Command taint",
+    "code": "package main\nfunc h(w http.ResponseWriter, r *http.Request) {\n\tc := r.URL.Query().Get(\"c\")\n\texec.Command(\"sh\", \"-c\", c).Run()\n}\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 4,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 4
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 4
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 40,
+    "group": "regression",
+    "language": "go",
+    "name": "sql Sprintf",
+    "code": "package main\nfunc h(db *sql.DB, id string) {\n\tdb.Query(fmt.Sprintf(\"SELECT * FROM t WHERE id = %s\", id))\n}\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 41,
+    "group": "regression",
+    "language": "go",
+    "name": "sql concat taint",
+    "code": "package main\nfunc h(db *sql.DB, r *http.Request) {\n\tid := r.FormValue(\"id\")\n\tq := \"DELETE FROM t WHERE id = \" + id\n\tdb.Exec(q)\n}\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 5,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 4
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 5
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 42,
+    "group": "regression",
+    "language": "go",
+    "name": "template.HTML",
+    "code": "package main\nfunc h(s string) template.HTML {\n\treturn template.HTML(s)\n}\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 43,
+    "group": "regression",
+    "language": "go",
+    "name": "printf variable format",
+    "code": "package main\nfunc h(s string) {\n\tfmt.Printf(s)\n}\n",
+    "expected_cwe": "CWE-134",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "FORMAT_STRING",
+        "severity": "MEDIUM",
+        "cwe": "CWE-134",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 44,
+    "group": "regression",
+    "language": "go",
+    "name": "TLS verify off",
+    "code": "package main\nvar c = &tls.Config{InsecureSkipVerify: true}\n",
+    "expected_cwe": "CWE-295",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-295",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 45,
+    "group": "regression",
+    "language": "go",
+    "name": "md5",
+    "code": "package main\nfunc h(b []byte) {\n\th := md5.New()\n\t_ = h\n}\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 46,
+    "group": "regression",
+    "language": "go",
+    "name": "hardcoded secret",
+    "code": "package main\nfunc h() {\n\tpassword := \"hunter2hunter2\"\n\t_ = password\n}\n",
+    "expected_cwe": "CWE-798",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 47,
+    "group": "regression",
+    "language": "rust",
+    "name": "command taint",
+    "code": "fn main() {\n    let c = std::env::args().nth(1).unwrap();\n    Command::new(\"sh\").arg(\"-c\").arg(c).output();\n}\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 48,
+    "group": "regression",
+    "language": "rust",
+    "name": "shell command",
+    "code": "fn f() {\n    Command::new(\"sh\");\n}\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 49,
+    "group": "regression",
+    "language": "rust",
+    "name": "sql format!",
+    "code": "fn f(conn: &Conn, id: &str) {\n    conn.execute(&format!(\"SELECT * FROM t WHERE id = {}\", id), []);\n}\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 50,
+    "group": "regression",
+    "language": "rust",
+    "name": "unsafe block",
+    "code": "fn f(p: *const u8) -> u8 {\n    unsafe { *p }\n}\n",
+    "expected_cwe": "CWE-119",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-119",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 51,
+    "group": "regression",
+    "language": "rust",
+    "name": "transmute",
+    "code": "fn f(x: u32) -> f32 {\n    unsafe { std::mem::transmute::<u32, f32>(x) }\n}\n",
+    "expected_cwe": "CWE-843",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-119",
+        "line": 2
+      },
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-843",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 52,
+    "group": "regression",
+    "language": "rust",
+    "name": "md5",
+    "code": "fn f(d: &[u8]) {\n    let h = md5::compute(d);\n}\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 53,
+    "group": "regression",
+    "language": "csharp",
+    "name": "Process.Start taint",
+    "code": "class A {\n  void F() {\n    string c = Request.Query[\"c\"];\n    Process.Start(\"cmd.exe\", \"/c \" + c);\n  }\n}",
+    "expected_cwe": "CWE-78",
+    "expected_line": 4,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 4
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 4
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 54,
+    "group": "regression",
+    "language": "csharp",
+    "name": "sql concat",
+    "code": "class A {\n  void F(SqlConnection conn, string id) {\n    var cmd = new SqlCommand(\"SELECT * FROM t WHERE id = \" + id, conn);\n  }\n}",
+    "expected_cwe": "CWE-89",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 55,
+    "group": "regression",
+    "language": "csharp",
+    "name": "sql interpolation",
+    "code": "class A {\n  void F(Db db, string id) {\n    db.Database.ExecuteSqlRaw($\"DELETE FROM t WHERE id = {id}\");\n  }\n}",
+    "expected_cwe": "CWE-89",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 56,
+    "group": "regression",
+    "language": "csharp",
+    "name": "BinaryFormatter",
+    "code": "class A {\n  object F(Stream s) {\n    var f = new BinaryFormatter();\n    return f.Deserialize(s);\n  }\n}",
+    "expected_cwe": "CWE-502",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 57,
+    "group": "regression",
+    "language": "csharp",
+    "name": "Html.Raw",
+    "code": "class A {\n  object F(string s) {\n    return Html.Raw(s);\n  }\n}",
+    "expected_cwe": "CWE-79",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 58,
+    "group": "regression",
+    "language": "csharp",
+    "name": "MD5",
+    "code": "class A {\n  void F() {\n    var h = MD5.Create();\n  }\n}",
+    "expected_cwe": "CWE-327",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 59,
+    "group": "regression",
+    "language": "csharp",
+    "name": "hardcoded secret",
+    "code": "class A {\n  string password = \"hunter2hunter2\";\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 60,
+    "group": "regression",
+    "language": "php",
+    "name": "system superglobal",
+    "code": "<?php\nsystem($_GET['cmd']);\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 61,
+    "group": "regression",
+    "language": "php",
+    "name": "shell_exec taint",
+    "code": "<?php\n$f = $_POST['f'];\n$out = shell_exec(\"cat \" . $f);\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 62,
+    "group": "regression",
+    "language": "php",
+    "name": "sql interpolation",
+    "code": "<?php\n$id = $_GET['id'];\nmysqli_query($conn, \"SELECT * FROM t WHERE id = $id\");\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 3
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 63,
+    "group": "regression",
+    "language": "php",
+    "name": "sql concat",
+    "code": "<?php\n$db->query(\"SELECT * FROM t WHERE id = \" . $id);\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 64,
+    "group": "regression",
+    "language": "php",
+    "name": "eval",
+    "code": "<?php\neval($code);\n",
+    "expected_cwe": "CWE-95",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 65,
+    "group": "regression",
+    "language": "php",
+    "name": "unserialize",
+    "code": "<?php\n$o = unserialize($_COOKIE['s']);\n",
+    "expected_cwe": "CWE-502",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 66,
+    "group": "regression",
+    "language": "php",
+    "name": "dynamic include",
+    "code": "<?php\ninclude $_GET['page'];\n",
+    "expected_cwe": "CWE-98",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-98",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 67,
+    "group": "regression",
+    "language": "php",
+    "name": "echo superglobal",
+    "code": "<?php\necho $_GET['name'];\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 2
+      },
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "HIGH",
+        "cwe": "CWE-79",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 68,
+    "group": "regression",
+    "language": "php",
+    "name": "md5 password",
+    "code": "<?php\n$h = md5($password);\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 69,
+    "group": "regression",
+    "language": "ruby",
+    "name": "system interpolation",
+    "code": "f = params[:f]\nsystem(\"cat #{f}\")\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 70,
+    "group": "regression",
+    "language": "ruby",
+    "name": "system without parens",
+    "code": "f = params[:f]\nsystem \"cat #{f}\"\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 71,
+    "group": "regression",
+    "language": "ruby",
+    "name": "backticks",
+    "code": "f = params[:f]\nout = `ls #{f}`\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 72,
+    "group": "regression",
+    "language": "ruby",
+    "name": "sql interpolation",
+    "code": "id = params[:id]\nUser.find_by_sql(\"SELECT * FROM users WHERE id = #{id}\")\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      },
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 73,
+    "group": "regression",
+    "language": "ruby",
+    "name": "eval",
+    "code": "code = params[:code]\neval(code)\n",
+    "expected_cwe": "CWE-95",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "CRITICAL",
+        "cwe": "CWE-95",
+        "line": 2
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "HIGH",
+        "cwe": "CWE-95",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 74,
+    "group": "regression",
+    "language": "ruby",
+    "name": "Marshal.load",
+    "code": "obj = Marshal.load(data)\n",
+    "expected_cwe": "CWE-502",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 75,
+    "group": "regression",
+    "language": "ruby",
+    "name": "html_safe",
+    "code": "def show\n  @name.html_safe\nend\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 76,
+    "group": "regression",
+    "language": "ruby",
+    "name": "md5",
+    "code": "h = Digest::MD5.hexdigest(s)\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 77,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "Runtime.exec taint",
+    "code": "fun handle(request: HttpServletRequest) {\n    val c = request.getParameter(\"c\")\n    Runtime.getRuntime().exec(c)\n}\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 3
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-78",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 78,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "sql template",
+    "code": "fun f(db: SQLiteDatabase, id: String) {\n    db.rawQuery(\"SELECT * FROM t WHERE id = $id\", null)\n}\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 79,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "ObjectInputStream",
+    "code": "fun f(s: InputStream) {\n    val o = ObjectInputStream(s).readObject()\n}\n",
+    "expected_cwe": "CWE-502",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 80,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "MD5",
+    "code": "fun f() {\n    MessageDigest.getInstance(\"MD5\")\n}\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 81,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "hardcoded secret",
+    "code": "val password: String = \"hunter2hunter2\"\n",
+    "expected_cwe": "CWE-798",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 82,
+    "group": "regression",
+    "language": "php",
+    "name": "echo variable",
+    "code": "<?php\n$name = load_name();\necho $name;\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 3,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 3
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 83,
+    "group": "regression",
+    "language": "php",
+    "name": "short echo tag",
+    "code": "<p><?= $comment ?></p>\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 84,
+    "group": "regression",
+    "language": "ruby",
+    "name": "ActiveRecord interpolation",
+    "code": "Folder.where(\"folders.name = '#{name}'\").first\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 85,
+    "group": "regression",
+    "language": "javascript",
+    "name": "jQuery html",
+    "code": "$('#title').html(note.Title);\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 86,
+    "group": "regression",
+    "language": "python",
+    "name": "mark_safe on a value",
+    "code": "from django.utils.safestring import mark_safe\nhtml = mark_safe(user_bio)\n",
+    "expected_cwe": "CWE-79",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "MEDIUM",
+        "cwe": "CWE-79",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 87,
+    "group": "regression",
+    "language": "swift",
+    "name": "sqlite interpolation",
+    "code": "func f(db: OpaquePointer, id: String) {\n    sqlite3_exec(db, \"DELETE FROM t WHERE id = \\(id)\", nil, nil, nil)\n}\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 88,
+    "group": "regression",
+    "language": "swift",
+    "name": "sqlite taint",
+    "code": "func f(db: OpaquePointer) {\n    let id = readLine()!\n    let q = \"SELECT * FROM t WHERE id = \" + id\n    sqlite3_exec(db, q, nil, nil, nil)\n}\n",
+    "expected_cwe": "CWE-89",
+    "expected_line": 4,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "SQL_INJECTION",
+        "severity": "HIGH",
+        "cwe": "CWE-89",
+        "line": 3
+      },
+      {
+        "type": "TAINT_FLOW",
+        "severity": "CRITICAL",
+        "cwe": "CWE-89",
+        "line": 4
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 89,
+    "group": "regression",
+    "language": "swift",
+    "name": "Process",
+    "code": "func f() {\n    let p = Process()\n}\n",
+    "expected_cwe": "CWE-78",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-78",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 90,
+    "group": "regression",
+    "language": "swift",
+    "name": "NSKeyedUnarchiver",
+    "code": "func f(d: Data) {\n    let o = NSKeyedUnarchiver.unarchiveObject(with: d)\n}\n",
+    "expected_cwe": "CWE-502",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "RULE_BASED",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 91,
+    "group": "regression",
+    "language": "swift",
+    "name": "Insecure.MD5",
+    "code": "func f(d: Data) {\n    let h = Insecure.MD5.hash(data: d)\n}\n",
+    "expected_cwe": "CWE-327",
+    "expected_line": 2,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "WEAK_CRYPTO",
+        "severity": "MEDIUM",
+        "cwe": "CWE-327",
+        "line": 2
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 92,
+    "group": "regression",
+    "language": "swift",
+    "name": "hardcoded secret",
+    "code": "let password = \"hunter2hunter2\"\n",
+    "expected_cwe": "CWE-798",
+    "expected_line": 1,
+    "static": "TP",
+    "findings": [
+      {
+        "type": "HARDCODED_SECRET",
+        "severity": "HIGH",
+        "cwe": "CWE-798",
+        "line": 1
+      }
+    ],
+    "ml": "unsupported"
+  },
+  {
+    "id": 93,
+    "group": "regression",
+    "language": "c",
+    "name": "pure arithmetic",
+    "code": "int add(int a, int b) { return a + b; }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.26435837149620056,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "add",
+          "start_line": 1,
+          "end_line": 1,
+          "score": 0.26435837149620056,
+          "threshold_margin": -0.3780740797519684,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 94,
+    "group": "regression",
+    "language": "c",
+    "name": "printf literal format",
+    "code": "void f(int n) { printf(\"%d\\n\", n); }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2689414322376251,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 1,
+          "score": 0.2689414322376251,
+          "threshold_margin": -0.3734910190105438,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 95,
+    "group": "regression",
+    "language": "c",
+    "name": "bounded copy",
+    "code": "void f(char *s) { char b[8]; strncpy(b, s, sizeof(b) - 1); }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.45181018114089966,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "f",
+          "start_line": 1,
+          "end_line": 1,
+          "score": 0.45181018114089966,
+          "threshold_margin": -0.1906222701072693,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 96,
+    "group": "regression",
+    "language": "cpp",
+    "name": "pure arithmetic",
+    "code": "int add(int a, int b) { return a + b; }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.26435837149620056,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "add",
+          "start_line": 1,
+          "end_line": 1,
+          "score": 0.26435837149620056,
+          "threshold_margin": -0.3780740797519684,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 97,
+    "group": "regression",
+    "language": "python",
+    "name": "pure function",
+    "code": "def add(a, b):\n    return a + b\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 98,
+    "group": "regression",
+    "language": "python",
+    "name": "parameterized sql %s",
+    "code": "u = input()\ncursor.execute(\"SELECT * FROM t WHERE id = %s\", (u,))\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 99,
+    "group": "regression",
+    "language": "python",
+    "name": "parameterized sql ?",
+    "code": "u = input()\ncursor.execute(\"SELECT * FROM t WHERE id = ?\", [u])\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 100,
+    "group": "regression",
+    "language": "python",
+    "name": "yaml.safe_load",
+    "code": "import yaml\nyaml.safe_load(open(\"f\"))\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 101,
+    "group": "regression",
+    "language": "python",
+    "name": "yaml.load SafeLoader",
+    "code": "import yaml\nyaml.load(open(\"f\"), Loader=yaml.SafeLoader)\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 102,
+    "group": "regression",
+    "language": "python",
+    "name": "subprocess list",
+    "code": "import subprocess\nsubprocess.run([\"ls\", \"-l\"])\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 103,
+    "group": "regression",
+    "language": "python",
+    "name": "sha256",
+    "code": "import hashlib\nh = hashlib.sha256(b\"x\")\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 104,
+    "group": "regression",
+    "language": "javascript",
+    "name": "pure function",
+    "code": "function add(a, b) { return a + b; }\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 105,
+    "group": "regression",
+    "language": "javascript",
+    "name": "textContent",
+    "code": "el.textContent = req.query.x;\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 106,
+    "group": "regression",
+    "language": "javascript",
+    "name": "constant innerHTML",
+    "code": "el.innerHTML = \"<b>loading</b>\";\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 107,
+    "group": "regression",
+    "language": "javascript",
+    "name": "innerHTML comparison",
+    "code": "if (el.innerHTML === \"\") { show(); }\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 108,
+    "group": "regression",
+    "language": "javascript",
+    "name": "sha256",
+    "code": "crypto.createHash(\"sha256\").update(x);\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 109,
+    "group": "regression",
+    "language": "java",
+    "name": "pure method",
+    "code": "class A { int add(int a, int b) { return a + b; } }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 110,
+    "group": "regression",
+    "language": "java",
+    "name": "prepared statement",
+    "code": "class A { void f(Connection c, String id) throws Exception {\n  PreparedStatement p = c.prepareStatement(\"SELECT * FROM t WHERE id=?\");\n  p.setString(1, id);\n  p.executeQuery();\n} }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 111,
+    "group": "regression",
+    "language": "java",
+    "name": "SHA-256",
+    "code": "class A { void f() throws Exception { MessageDigest.getInstance(\"SHA-256\"); } }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 112,
+    "group": "regression",
+    "language": "python",
+    "name": "dict.update with +",
+    "code": "entry.update(count=n + 1)\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 113,
+    "group": "regression",
+    "language": "python",
+    "name": "method named eval",
+    "code": "model.eval()\ncursor.exec(query)\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 114,
+    "group": "regression",
+    "language": "python",
+    "name": "variable named *_from",
+    "code": "total = start_from + offset\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 115,
+    "group": "regression",
+    "language": "javascript",
+    "name": "Selected in a template",
+    "code": "label.textContent = `Selected ${name}` + suffix;\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 116,
+    "group": "regression",
+    "language": "go",
+    "name": "English 'from' in a string",
+    "code": "package main\nfunc h(s string) {\n\tlog.Printf(\"resumable from epoch \" + s)\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 117,
+    "group": "regression",
+    "language": "php",
+    "name": "echo esc_html",
+    "code": "<?php\necho esc_html($title);\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 118,
+    "group": "regression",
+    "language": "php",
+    "name": "short echo htmlspecialchars",
+    "code": "<p><?= htmlspecialchars($comment, ENT_QUOTES) ?></p>\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 119,
+    "group": "regression",
+    "language": "php",
+    "name": "echo $this member",
+    "code": "<?php\necho $this->title;\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 120,
+    "group": "regression",
+    "language": "php",
+    "name": "intval in a query",
+    "code": "<?php\n$db->query(\"SELECT * FROM t WHERE id = \" . intval($id));\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 121,
+    "group": "regression",
+    "language": "php",
+    "name": "int cast in a query",
+    "code": "<?php\n$db->query(\"SELECT * FROM t WHERE id = \" . (int)$_GET[\"id\"]);\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 122,
+    "group": "regression",
+    "language": "php",
+    "name": "escapeshellarg",
+    "code": "<?php\nsystem('ls ' . escapeshellarg($dir));\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 123,
+    "group": "regression",
+    "language": "ruby",
+    "name": "ActiveRecord hash condition",
+    "code": "Folder.where(name: name).first\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 124,
+    "group": "regression",
+    "language": "ruby",
+    "name": "ActiveRecord placeholder",
+    "code": "Folder.where(\"folders.name = ?\", name).first\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 125,
+    "group": "regression",
+    "language": "javascript",
+    "name": "jQuery text",
+    "code": "$('#title').text(note.Title);\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 126,
+    "group": "regression",
+    "language": "javascript",
+    "name": "jQuery html literal",
+    "code": "$('#title').html('<b>Loading</b>');\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 127,
+    "group": "regression",
+    "language": "javascript",
+    "name": "jQuery html escaped",
+    "code": "$('#title').html(escapeHtml(note.Title));\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 128,
+    "group": "regression",
+    "language": "python",
+    "name": "mark_safe on a literal",
+    "code": "from django.utils.safestring import mark_safe\nhtml = mark_safe(\"<b>ok</b>\")\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 129,
+    "group": "regression",
+    "language": "python",
+    "name": "shlex.quote",
+    "code": "import os, shlex\nu = input()\nos.system('ls ' + shlex.quote(u))\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 130,
+    "group": "regression",
+    "language": "typescript",
+    "name": "pure function",
+    "code": "function add(a: number, b: number): number { return a + b; }\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 131,
+    "group": "regression",
+    "language": "typescript",
+    "name": "type assertion",
+    "code": "const n = <number>value;\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 132,
+    "group": "regression",
+    "language": "typescript",
+    "name": "textContent",
+    "code": "el.textContent = req.query.x as string;\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 133,
+    "group": "regression",
+    "language": "go",
+    "name": "pure function",
+    "code": "package main\nfunc add(a, b int) int { return a + b }\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 134,
+    "group": "regression",
+    "language": "go",
+    "name": "parameterized sql",
+    "code": "package main\nfunc h(db *sql.DB, id string) {\n\tdb.Query(\"SELECT * FROM t WHERE id = ?\", id)\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 135,
+    "group": "regression",
+    "language": "go",
+    "name": "printf constant format",
+    "code": "package main\nfunc h(s string) {\n\tfmt.Printf(\"%s\", s)\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 136,
+    "group": "regression",
+    "language": "go",
+    "name": "sha256",
+    "code": "package main\nfunc h() {\n\th := sha256.New()\n\t_ = h\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 137,
+    "group": "regression",
+    "language": "rust",
+    "name": "pure function",
+    "code": "fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 138,
+    "group": "regression",
+    "language": "rust",
+    "name": "fixed command",
+    "code": "fn f() {\n    Command::new(\"ls\").arg(\"-l\").output();\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 139,
+    "group": "regression",
+    "language": "rust",
+    "name": "bound sql",
+    "code": "fn f(conn: &Conn, id: &str) {\n    conn.execute(\"SELECT * FROM t WHERE id = ?1\", [id]);\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 140,
+    "group": "regression",
+    "language": "csharp",
+    "name": "pure method",
+    "code": "class A { int Add(int a, int b) { return a + b; } }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 141,
+    "group": "regression",
+    "language": "csharp",
+    "name": "parameterized sql",
+    "code": "class A { void F(SqlConnection c, string id) {\n  var cmd = new SqlCommand(\"SELECT * FROM t WHERE id = @id\", c);\n  cmd.Parameters.AddWithValue(\"@id\", id);\n} }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 142,
+    "group": "regression",
+    "language": "csharp",
+    "name": "SHA256",
+    "code": "class A { void F() { var h = SHA256.Create(); } }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 143,
+    "group": "regression",
+    "language": "php",
+    "name": "pure function",
+    "code": "<?php\nfunction add($a, $b) { return $a + $b; }\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 144,
+    "group": "regression",
+    "language": "php",
+    "name": "prepared statement",
+    "code": "<?php\n$id = $_GET['id'];\n$st = $pdo->prepare(\"SELECT * FROM t WHERE id = ?\");\n$st->execute([$id]);\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 145,
+    "group": "regression",
+    "language": "php",
+    "name": "escaped output",
+    "code": "<?php\necho htmlspecialchars($name, ENT_QUOTES);\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 146,
+    "group": "regression",
+    "language": "ruby",
+    "name": "pure method",
+    "code": "def add(a, b)\n  a + b\nend\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 147,
+    "group": "regression",
+    "language": "ruby",
+    "name": "parameterized where",
+    "code": "id = params[:id]\nUser.where(id: id)\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 148,
+    "group": "regression",
+    "language": "ruby",
+    "name": "system argument list",
+    "code": "system(\"ls\", \"-l\")\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 149,
+    "group": "regression",
+    "language": "ruby",
+    "name": "safe yaml",
+    "code": "data = YAML.safe_load(text)\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 150,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "pure function",
+    "code": "fun add(a: Int, b: Int): Int = a + b\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 151,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "bound sql",
+    "code": "fun f(db: SQLiteDatabase, id: String) {\n    db.rawQuery(\"SELECT * FROM t WHERE id = ?\", arrayOf(id))\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 152,
+    "group": "regression",
+    "language": "kotlin",
+    "name": "SHA-256",
+    "code": "fun f() {\n    MessageDigest.getInstance(\"SHA-256\")\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 153,
+    "group": "regression",
+    "language": "swift",
+    "name": "pure function",
+    "code": "func add(a: Int, b: Int) -> Int {\n    return a + b\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 154,
+    "group": "regression",
+    "language": "swift",
+    "name": "bound sqlite",
+    "code": "func f(db: OpaquePointer) {\n    sqlite3_prepare_v2(db, \"SELECT * FROM t WHERE id = ?\", -1, &stmt, nil)\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 155,
+    "group": "regression",
+    "language": "swift",
+    "name": "SHA256",
+    "code": "func f(d: Data) {\n    let h = SHA256.hash(data: d)\n}\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 156,
+    "group": "paired",
+    "language": "c",
+    "name": "fixed credential",
+    "code": "void login(const char *secret) {\n  authenticate(\"demo-only-8492\");\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2523840367794037,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "login",
+          "start_line": 1,
+          "end_line": 3,
+          "score": 0.2523840367794037,
+          "threshold_margin": -0.39004841446876526,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 157,
+    "group": "paired",
+    "language": "c",
+    "name": "caller credential",
+    "code": "void login(const char *secret) {\n  authenticate(secret);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.29665425419807434,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "login",
+          "start_line": 1,
+          "end_line": 3,
+          "score": 0.29665425419807434,
+          "threshold_margin": -0.3457781970500946,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 158,
+    "group": "paired",
+    "language": "cpp",
+    "name": "fixed credential",
+    "code": "void login(const char *secret) {\n  authenticate(\"demo-only-8492\");\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2523840367794037,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "login",
+          "start_line": 1,
+          "end_line": 3,
+          "score": 0.2523840367794037,
+          "threshold_margin": -0.39004841446876526,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 159,
+    "group": "paired",
+    "language": "cpp",
+    "name": "caller credential",
+    "code": "void login(const char *secret) {\n  authenticate(secret);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.29665425419807434,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "login",
+          "start_line": 1,
+          "end_line": 3,
+          "score": 0.29665425419807434,
+          "threshold_margin": -0.3457781970500946,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 160,
+    "group": "paired",
+    "language": "python",
+    "name": "fixed credential",
+    "code": "def login(secret):\n    authenticate(\"demo-only-8492\")\n",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 161,
+    "group": "paired",
+    "language": "python",
+    "name": "caller credential",
+    "code": "def login(secret):\n    authenticate(secret)\n",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 162,
+    "group": "paired",
+    "language": "javascript",
+    "name": "fixed credential",
+    "code": "function login(secret) {\n  authenticate(\"demo-only-8492\");\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 163,
+    "group": "paired",
+    "language": "javascript",
+    "name": "caller credential",
+    "code": "function login(secret) {\n  authenticate(secret);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 164,
+    "group": "paired",
+    "language": "typescript",
+    "name": "fixed credential",
+    "code": "function login(secret: string) {\n  authenticate(\"demo-only-8492\");\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 165,
+    "group": "paired",
+    "language": "typescript",
+    "name": "caller credential",
+    "code": "function login(secret: string) {\n  authenticate(secret);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 166,
+    "group": "paired",
+    "language": "java",
+    "name": "fixed credential",
+    "code": "class Client { void login(String secret) {\n  authenticate(\"demo-only-8492\");\n} }",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 167,
+    "group": "paired",
+    "language": "java",
+    "name": "caller credential",
+    "code": "class Client { void login(String secret) {\n  authenticate(secret);\n} }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 168,
+    "group": "paired",
+    "language": "go",
+    "name": "fixed credential",
+    "code": "package client\nfunc login(secret string) {\n  authenticate(\"demo-only-8492\")\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 169,
+    "group": "paired",
+    "language": "go",
+    "name": "caller credential",
+    "code": "package client\nfunc login(secret string) {\n  authenticate(secret)\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 170,
+    "group": "paired",
+    "language": "rust",
+    "name": "fixed credential",
+    "code": "fn login(secret: &str) {\n  authenticate(\"demo-only-8492\");\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 171,
+    "group": "paired",
+    "language": "rust",
+    "name": "caller credential",
+    "code": "fn login(secret: &str) {\n  authenticate(secret);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 172,
+    "group": "paired",
+    "language": "csharp",
+    "name": "fixed credential",
+    "code": "class Client { void Login(string secret) {\n  Authenticate(\"demo-only-8492\");\n} }",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 173,
+    "group": "paired",
+    "language": "csharp",
+    "name": "caller credential",
+    "code": "class Client { void Login(string secret) {\n  Authenticate(secret);\n} }",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 174,
+    "group": "paired",
+    "language": "ruby",
+    "name": "fixed credential",
+    "code": "def login(secret)\n  authenticate(\"demo-only-8492\")\nend",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 175,
+    "group": "paired",
+    "language": "ruby",
+    "name": "caller credential",
+    "code": "def login(secret)\n  authenticate(secret)\nend",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 176,
+    "group": "paired",
+    "language": "php",
+    "name": "fixed credential",
+    "code": "<?php function login($secret) {\n  authenticate(\"demo-only-8492\");\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 177,
+    "group": "paired",
+    "language": "php",
+    "name": "caller credential",
+    "code": "<?php function login($secret) {\n  authenticate($secret);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 178,
+    "group": "paired",
+    "language": "swift",
+    "name": "fixed credential",
+    "code": "func login(_ secret: String) {\n  authenticate(\"demo-only-8492\")\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 179,
+    "group": "paired",
+    "language": "swift",
+    "name": "caller credential",
+    "code": "func login(_ secret: String) {\n  authenticate(secret)\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 180,
+    "group": "paired",
+    "language": "kotlin",
+    "name": "fixed credential",
+    "code": "fun login(secret: String) {\n  authenticate(\"demo-only-8492\")\n}",
+    "expected_cwe": "CWE-798",
+    "expected_line": 2,
+    "static": "FN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 181,
+    "group": "paired",
+    "language": "kotlin",
+    "name": "caller credential",
+    "code": "fun login(secret: String) {\n  authenticate(secret)\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "unsupported"
+  },
+  {
+    "id": 182,
+    "group": "paired",
+    "language": "c",
+    "name": "array read",
+    "code": "int get(unsigned i) {\n  int a[4] = {0};\n  return a[i];\n}",
+    "expected_cwe": "CWE-125",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.19314736127853394,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "get",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.19314736127853394,
+          "threshold_margin": -0.449285089969635,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 183,
+    "group": "paired",
+    "language": "c",
+    "name": "array read",
+    "code": "int get(unsigned i) {\n  int a[4] = {0};\n  return i < 4 ? a[i] : -1;\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2568320035934448,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "get",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2568320035934448,
+          "threshold_margin": -0.3856004476547241,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 184,
+    "group": "paired",
+    "language": "c",
+    "name": "array write",
+    "code": "void put(unsigned i) {\n  int a[4] = {0};\n  a[i] = 1;\n}",
+    "expected_cwe": "CWE-787",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.1766715943813324,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "put",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.1766715943813324,
+          "threshold_margin": -0.46576085686683655,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 185,
+    "group": "paired",
+    "language": "c",
+    "name": "array write",
+    "code": "void put(unsigned i) {\n  int a[4] = {0};\n  if (i < 4) a[i] = 1;\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2583259642124176,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "put",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2583259642124176,
+          "threshold_margin": -0.38410648703575134,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 186,
+    "group": "paired",
+    "language": "c",
+    "name": "pointer lifetime",
+    "code": "int read_value(int *p) {\n  if (!p) return 0;\n  free(p); int value = *p;\n  return value;\n}",
+    "expected_cwe": "CWE-416",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.3407045006752014,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "read_value",
+          "start_line": 1,
+          "end_line": 5,
+          "score": 0.3407045006752014,
+          "threshold_margin": -0.30172795057296753,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 187,
+    "group": "paired",
+    "language": "c",
+    "name": "pointer lifetime",
+    "code": "int read_value(int *p) {\n  if (!p) return 0;\n  int value = *p; free(p);\n  return value;\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.34687307476997375,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "read_value",
+          "start_line": 1,
+          "end_line": 5,
+          "score": 0.34687307476997375,
+          "threshold_margin": -0.2955593764781952,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 188,
+    "group": "paired",
+    "language": "c",
+    "name": "message format",
+    "code": "void log_message(const char *text) {\n  (void)text;\n  fprintf(stderr, text);\n}",
+    "expected_cwe": "CWE-134",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2568320035934448,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "log_message",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2568320035934448,
+          "threshold_margin": -0.3856004476547241,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 189,
+    "group": "paired",
+    "language": "c",
+    "name": "message format",
+    "code": "void log_message(const char *text) {\n  (void)text;\n  fprintf(stderr, \"%s\", text);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "c",
+      "threshold": 0.642432451248169,
+      "max_score": 0.25091278553009033,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "log_message",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.25091278553009033,
+          "threshold_margin": -0.3915196657180786,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 190,
+    "group": "paired",
+    "language": "cpp",
+    "name": "array read",
+    "code": "int get(unsigned i) {\n  int a[4] = {0};\n  return a[i];\n}",
+    "expected_cwe": "CWE-125",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.19314736127853394,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "get",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.19314736127853394,
+          "threshold_margin": -0.449285089969635,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 191,
+    "group": "paired",
+    "language": "cpp",
+    "name": "array read",
+    "code": "int get(unsigned i) {\n  int a[4] = {0};\n  return i < 4 ? a[i] : -1;\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2568320035934448,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "get",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2568320035934448,
+          "threshold_margin": -0.3856004476547241,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 192,
+    "group": "paired",
+    "language": "cpp",
+    "name": "array write",
+    "code": "void put(unsigned i) {\n  int a[4] = {0};\n  a[i] = 1;\n}",
+    "expected_cwe": "CWE-787",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.1766715943813324,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "put",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.1766715943813324,
+          "threshold_margin": -0.46576085686683655,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 193,
+    "group": "paired",
+    "language": "cpp",
+    "name": "array write",
+    "code": "void put(unsigned i) {\n  int a[4] = {0};\n  if (i < 4) a[i] = 1;\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2583259642124176,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "put",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2583259642124176,
+          "threshold_margin": -0.38410648703575134,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 194,
+    "group": "paired",
+    "language": "cpp",
+    "name": "pointer lifetime",
+    "code": "int read_value(int *p) {\n  if (!p) return 0;\n  free(p); int value = *p;\n  return value;\n}",
+    "expected_cwe": "CWE-416",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.3407045006752014,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "read_value",
+          "start_line": 1,
+          "end_line": 5,
+          "score": 0.3407045006752014,
+          "threshold_margin": -0.30172795057296753,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 195,
+    "group": "paired",
+    "language": "cpp",
+    "name": "pointer lifetime",
+    "code": "int read_value(int *p) {\n  if (!p) return 0;\n  int value = *p; free(p);\n  return value;\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.34687307476997375,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "read_value",
+          "start_line": 1,
+          "end_line": 5,
+          "score": 0.34687307476997375,
+          "threshold_margin": -0.2955593764781952,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 196,
+    "group": "paired",
+    "language": "cpp",
+    "name": "message format",
+    "code": "void log_message(const char *text) {\n  (void)text;\n  fprintf(stderr, text);\n}",
+    "expected_cwe": "CWE-134",
+    "expected_line": 3,
+    "static": "FN",
+    "findings": [],
+    "ml": "FN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.2568320035934448,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "log_message",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.2568320035934448,
+          "threshold_margin": -0.3856004476547241,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  },
+  {
+    "id": 197,
+    "group": "paired",
+    "language": "cpp",
+    "name": "message format",
+    "code": "void log_message(const char *text) {\n  (void)text;\n  fprintf(stderr, \"%s\", text);\n}",
+    "expected_cwe": null,
+    "expected_line": null,
+    "static": "TN",
+    "findings": [],
+    "ml": "TN",
+    "prediction": {
+      "available": true,
+      "scope": "function",
+      "unscored": [],
+      "functions_limited": 0,
+      "reason": null,
+      "language": "cpp",
+      "threshold": 0.642432451248169,
+      "max_score": 0.25091278553009033,
+      "flagged": false,
+      "flagged_count": 0,
+      "functions": [
+        {
+          "name": "log_message",
+          "start_line": 1,
+          "end_line": 4,
+          "score": 0.25091278553009033,
+          "threshold_margin": -0.3915196657180786,
+          "flagged": false,
+          "truncated": false
+        }
+      ],
+      "functions_skipped": 0,
+      "functions_truncated": 0,
+      "model": {
+        "name": "Hybrid R-GCN V2",
+        "model": "microsoft/graphcodebert-base",
+        "epoch": 2,
+        "supported_languages": [
+          "c",
+          "cpp"
+        ],
+        "checkpoint_sha256": "080ec628089a2c636a23f824aeacae13de408c4d820ea4a7014c451a01015ba0",
+        "policy_objective": "recall_at_fpr_5pct",
+        "calibrated": false,
+        "device": "cuda"
+      },
+      "note": "Scores rank whole functions for review. Line ranges identify functions, not vulnerable lines. The signed margin is score minus threshold, not statistical confidence. Near-threshold decisions can change with precision. Truncation can omit relevant code. Project and function size can affect accuracy. Static risk is unchanged."
+    }
+  }
+]
