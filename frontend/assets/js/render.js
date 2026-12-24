@@ -305,6 +305,11 @@ export function renderMLPanel(result) {
 /** Full result view, or an explicit "no findings" state. */
 export function renderResult(container, result) {
   clear(container);
+  const partial = result.files?.filter(file => file.capabilities?.parse_warning);
+  const warning = partial?.length
+    ? `Syntax errors in ${partial.length} file(s). Findings and the static score may be incomplete.`
+    : result.capabilities?.parse_warning;
+  if (warning) container.appendChild(el("p", "text-error mb-3", warning));
   if (!result.files?.length || result.files.some(file => !file.error)) {
     container.appendChild(renderSummary(result));
   }
@@ -485,7 +490,9 @@ export function renderFileTable(container, files) {
   const body = el("tbody");
   files.forEach((file) => {
     const row = el("tr", "border-t border-white/5");
-    row.appendChild(el("td", "px-3 py-2 font-code-md text-on-surface", file.path));
+    const path = el("td", "px-3 py-2 font-code-md text-on-surface", file.path);
+    if (file.capabilities?.parse_warning) path.appendChild(el("p", "text-error", "Partial parse"));
+    row.appendChild(path);
     row.appendChild(el("td", "px-3 py-2 text-on-surface-variant", file.language));
     if (file.error) {
       const failed = el("td", "px-3 py-2 text-error", `analysis failed: ${file.error}`);

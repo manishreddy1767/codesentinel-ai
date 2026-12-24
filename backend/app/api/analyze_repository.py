@@ -178,6 +178,9 @@ def _scan_archive(raw, filename):
             except UnicodeDecodeError:
                 skip("not_utf8")
                 continue
+            if "\x00" in code:
+                skip("binary")
+                continue
 
             path = PurePosixPath(info.filename.replace("\\", "/")).as_posix()
             language = EXTENSION_TO_LANGUAGE[PurePosixPath(path).suffix.lower()]

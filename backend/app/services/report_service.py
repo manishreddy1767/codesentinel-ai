@@ -111,6 +111,12 @@ def render_markdown(analysis: dict[str, Any]) -> str:
             if not analyzed:
                 return "\n".join(lines + ["", "No files were successfully analyzed. No score is available."])
 
+    for entry in files if is_repo else [analysis]:
+        warning = (entry.get("capabilities") or {}).get("parse_warning")
+        if warning:
+            target = _cell(entry["path"]) + " — " if is_repo else ""
+            lines += ["", f"**Partial analysis** {target}{warning}"]
+
     lines += ["", "## Severity breakdown", "", "| Severity | Count |", "|---|---|"]
     for severity in SEVERITY_ORDER:
         lines.append(f"| {severity} | {counts.get(severity, 0)} |")

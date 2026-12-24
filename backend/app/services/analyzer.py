@@ -62,6 +62,8 @@ def analyze_code(code: str, language: str | None = None):
 
     if not code or not code.strip():
         raise ValueError("Code cannot be empty.")
+    if "\x00" in code:
+        raise ValueError("Source contains NUL bytes. Submit UTF-8 text.")
 
     # Detect language automatically if needed
     language = normalize_language(language)
@@ -82,7 +84,14 @@ def analyze_code(code: str, language: str | None = None):
     )
 
     # Build Code Property Graph
-    cpg = build_cpg(tree.root_node, language=language)
+    try:
+        cpg = build_cpg(tree.root_node, language=language)
+    except RecursionError as error:
+        raise ValueError("Source nesting exceeds the analyzer's supported depth.") from error
+
+    capabilities = analysis_capabilities(language)
+    if tree.root_node.has_error:
+        capabilities["parse_warning"] = "Syntax errors detected. Findings and the static score may be incomplete."
     code = _mask_nodes(code, comments(cpg))
 
     # Rule-based vulnerability detection
@@ -139,7 +148,7 @@ def analyze_code(code: str, language: str | None = None):
 
     return {
         "language": language,
-        "capabilities": analysis_capabilities(language),
+        "capabilities": capabilities,
         "cpg": cpg,
         "vulnerabilities": vulnerabilities,
         "vulnerability_summary": vulnerability_summary,

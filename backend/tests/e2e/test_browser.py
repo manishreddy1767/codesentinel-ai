@@ -226,6 +226,7 @@ def test_repository_upload_shows_files(server, page, tmp_path):
     with zipfile.ZipFile(buffer, "w") as z:
         z.writestr("src/a.c", VULN_C)
         z.writestr("web/b.js", "document.write(location.hash);\n")
+        z.writestr("src/incomplete.py", "def broken(:\n    return (")
         z.writestr("node_modules/x.js", "eval(x)\n")
     archive.write_bytes(buffer.getvalue())
 
@@ -236,6 +237,8 @@ def test_repository_upload_shows_files(server, page, tmp_path):
     results = page.locator("#cs-results")
     sync_api.expect(results).to_contain_text("src/a.c", timeout=30000)
     sync_api.expect(results).to_contain_text("web/b.js")
+    sync_api.expect(results).to_contain_text("Syntax errors in 1 file")
+    sync_api.expect(results.locator("tr").filter(has_text="src/incomplete.py")).to_contain_text("Partial parse")
     sync_api.expect(results).not_to_contain_text("node_modules")
     sync_api.expect(results).to_contain_text("Model scores: not available")
     _no_script_errors(page)

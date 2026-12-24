@@ -66,4 +66,5 @@ select = ["E", "F", "W", "B", "I", "UP"]
 "backend/tests/**/*.py" = ["E402", "E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "backend"]
+# Research scripts import local modules from artifacts even when CI omits that directory.
+known-first-party = ["app", "artifacts", "backend"]
