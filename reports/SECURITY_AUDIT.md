@@ -8,7 +8,7 @@ Use named accounts for every network, proxy or container deployment. Direct loop
 
 ## Complete post-hardening regression run
 
-**23 December 2026 · 1,609 passed, 1 skipped, 0 failures, 1,608 warnings in 136.01 seconds.** This is the latest local result. The initial run passed 1,607 tests. A separate configuration probe exposed the null-setting regression described below. The complete rerun included two new tests and the fix.
+**23 December 2026 · 1,609 passed, 1 skipped, 0 failures, 1,608 warnings in 136.01 seconds.** This was the full security rerun. See the [26 December deployment regression](DEPLOYMENT_VERIFICATION.md) for the subsequent full suite and separate browser run. The initial run passed 1,607 tests. A separate configuration probe exposed the null-setting regression described below. The complete rerun included two new tests and the fix.
 
 The final run used repository-root pytest discovery with `--import-mode=importlib`, the research namespace loaded, Chromium E2E and Hybrid E2E enabled, and offline model loading. No test paths were excluded. Warning summaries were enabled and JUnit records were checked. Only `test_ml_service.py::test_real_checkpoint_scores_code` was skipped. The separate legacy CodeBERT file `data/checkpoints/best_codebert.pt` was absent. No production training was launched.
 
@@ -103,7 +103,7 @@ The two test groups total 213 passes. Tests using process-local predictor or par
 
 `test_account_security.py` exercised two named users, legacy isolation, malformed credential configurations, rotation, duplicate credentials, concurrent counts, foreign reads, both export formats and deletion across snippet, file and ZIP submissions. It also checked the registered POST routes and rejection of model selection fields. Static review included the optional CLI ML path. The web application's existing landing page and styles were unchanged. There is no separate password login route in this checkout.
 
-Docker was unavailable locally. Compose, the updated CI container smoke step, live reverse proxies, platform portability and sustained-load behavior remain unverified. Existing server processes require a restart to load this code. Provision account digests before enabling network access.
+Docker was unavailable locally. The [default image smoke job](https://github.com/manishreddy1767/codesentinel-ai/actions/runs/51505172860/job/159173185124) subsequently passed on 24 December. Compose, containerized ML, GPU passthrough, volume recovery, live reverse proxies and sustained load remain unverified. Provision named accounts before enabling network access.
 
 ## Earlier dependency audit test evidence
 
@@ -119,7 +119,7 @@ $env:TRANSFORMERS_OFFLINE = "1"
 .venv\Scripts\python.exe -B -c "import pytest, reports.size_bias_v2, sys; sys.exit(pytest.main(sys.argv[1:]))" --import-mode=importlib -q --tb=short -rs --disable-warnings
 ```
 
-**Final full run** — 1,599 passed, 1 skipped, 0 failures, 1,608 warnings in 185.31 seconds. The warning list was suppressed and has not been individually reviewed. The skipped test was `backend/tests/test_ml_service.py::test_real_checkpoint_scores_code`. It needs the separate legacy CodeBERT checkpoint at `data/checkpoints/best_codebert.pt`, absent locally. The production Hybrid tests ran.
+**Earlier full run** — 1,599 passed, 1 skipped, 0 failures, 1,608 warnings in 185.31 seconds. The warning list was suppressed and has not been individually reviewed. The skipped test was `backend/tests/test_ml_service.py::test_real_checkpoint_scores_code`. It needs the separate legacy CodeBERT checkpoint at `data/checkpoints/best_codebert.pt`, absent locally. The production Hybrid tests ran.
 
 | Final JUnit subset | Passed | Evidence |
 |---|---:|---|

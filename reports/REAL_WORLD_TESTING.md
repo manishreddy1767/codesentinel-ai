@@ -4,7 +4,9 @@
 
 **CUDA reduced warm scan latency, but cold startup varied substantially.** For a 16-function C snippet, median end-to-end latency was 2.38 s on CPU and 0.95 s on CUDA. For the smallest C input, the first request took 12–18 s on CPU and 22–65 s on CUDA. Readiness alone did not imply the model was resident.
 
-**Detection remains the larger limitation.** The static analyzer missed all 21 new vulnerable paired examples. The model flagged none of the 32 scorable C/C++ fixtures. A clean scan is not evidence that code is safe. This report separates new, controlled measurements from previously published real-code evidence.
+**Detection remains the larger limitation.** The static analyzer missed all 21 new vulnerable paired examples. **Synthetic ML recall was 0% (0/18)**. All 14 scored benign fixtures were also below threshold, so precision was undefined. One additional vulnerable C/C++ snippet was unscored. A clean scan is not evidence that code is safe. This report separates new, controlled measurements from previously published real-code evidence.
+
+For production readiness, see [deployment verification](DEPLOYMENT_VERIFICATION.md). The [archived PrimeVul evaluation](../README.md#held-out-results) uses a different population. These fixtures do not estimate prevalence or field recall.
 
 ## Latency and memory
 

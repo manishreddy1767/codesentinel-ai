@@ -1,6 +1,6 @@
 # CodeSentinel AI v1.0 model freeze
 
-Frozen 21 December 2026. The [manifest](manifest.json) assigns roles and pins the checkpoint, model configuration and graph vocabulary for each model. Use the release copies for inference. The original artifacts, training histories and resume states remain in place. No ensemble or automatic fallback policy was selected.
+Frozen 21 December 2026. The [manifest](manifest.json) assigns roles and pins the checkpoint, model configuration and graph vocabulary for each model. Use the release copies for inference. The original artifacts, training histories and resume states remain in place. GATv2 is not an automatic replacement for the primary. CPU fallback uses the same Hybrid checkpoint.
 
 | Role | Model | Best epoch | Validation recall at 5% FPR | Validation PR-AUC |
 |---|---|---:|---:|---:|
@@ -21,6 +21,6 @@ The manifest activates a guard for the project training launchers, resume comman
 - Hybrid detected 259 of 474 scored validation positives. Counting 243 excluded positives as misses gives 259 of 717, or 36.12% full-source recall. An unavailable graph is an unscored case.
 - Size and project bias persist. At the pooled budget, Hybrid flagged 262 of 265 negatives above 1,024 original nodes. QEMU recall was 32.88% and ImageMagick6 FPR reached 28.54%.
 - The models depend on compatible graph extraction, node vocabulary, 34 directed relations and 773 input features. Hybrid additionally depends on the GraphCodeBERT tokenizer and chunk configuration. The release copies do not bundle all dependencies.
-- Model selection and threshold estimates used validation data. No test evaluation was performed. See the [training report](../../reports/hybrid_v2_results/README.md).
+- Model selection and threshold estimates used validation data. The [training report](../../reports/hybrid_v2_results/README.md) used no test data. A later [archived evaluation](../../README.md#held-out-results) reported 33.50% scored recall and 19.36% full-source recall on held-out PrimeVul. The separate [synthetic fixture run](../../reports/REAL_WORLD_TESTING.md) measured 0% ML recall (0/18).
 
-Both launcher and monitoring logs recorded release of their Windows sleep requests. The post-run process check found only VS Code Python language servers. Windows required administrator privileges for the global power-request inventory.
+See the [production inventory](../../reports/STORAGE_AUDIT.md#minimum-production-handoff) for required assets and [deployment checks](../../reports/DEPLOYMENT_VERIFICATION.md) for CPU/CUDA evidence. Containerized ML remains unverified.

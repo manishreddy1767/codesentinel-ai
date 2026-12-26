@@ -14,6 +14,8 @@ CodeSentinel combines two kinds of evidence. A static finding points to a constr
 | Interfaces | Browser dashboard, FastAPI, local CLI, pre-commit hook and GitHub Action |
 | Evaluation | Validation selected the operating point. The archived held-out result covers 17,094 of 22,690 functions. [Interpret the denominators](#held-out-results) before comparing scores. |
 
+> **Review every alert and coverage gap.** On the [synthetic C/C++ fixtures](#what-the-fixtures-caught), Hybrid R-GCN V2 had **0% recall** (0 of 18 scored positives). The archived PrimeVul evaluation found 133 of 687 source positives (19.36%). These populations differ. A clean result cannot certify safety.
+
 ## Contents
 
 - [Quick start](#quick-start)
@@ -23,6 +25,7 @@ CodeSentinel combines two kinds of evidence. A static finding points to a constr
 - [Command line and automation](#command-line-and-automation)
 - [HTTP API](#http-api)
 - [Accounts and deployment](#accounts-and-deployment)
+- [Deployment verification](#deployment-verification)
 - [Model provisioning](#model-provisioning)
 - [Learning architecture](#learning-architecture)
 - [Datasets and coverage](#datasets-and-coverage)
@@ -30,6 +33,7 @@ CodeSentinel combines two kinds of evidence. A static finding points to a constr
 - [Production validation](#production-validation)
 - [Held-out results](#held-out-results)
 - [Benchmarks and detection checks](#benchmarks-and-detection-checks)
+- [Storage and archival](#storage-and-archival)
 - [Testing and continuous integration](#testing-and-continuous-integration)
 - [Repository guide](#repository-guide)
 - [Troubleshooting and FAQ](#troubleshooting-and-faq)
@@ -224,7 +228,7 @@ The [route implementations](backend/app/api) and running `/openapi.json` define 
 | `GET /analysis/{analysis_id}/report` | Export with `format=markdown` (default) or `format=json` |
 | `DELETE /analysis/{analysis_id}` | Delete an owned record. Success returns HTTP 204. |
 
-**Example requests** for Bash with the account token already supplied in `CS_KEY`. Omit the header for unkeyed direct loopback. Replace the archive and ID with your own.
+**Example requests** for Bash with the account token already supplied in `CS_KEY`. Omit the header for unkeyed direct loopback. Use your own `app.zip`. Run the examples in the same shell and set `ID` to the `analysis_id` from a successful response before exporting a report.
 
 ```bash
 base=http://127.0.0.1:8000
@@ -235,6 +239,7 @@ curl -fsS -H "X-API-Key: $CS_KEY" -H 'Content-Type: application/json' \
 curl -fsS -H "X-API-Key: $CS_KEY" -F file=@backend/app/main.py "$base/analyze/file"
 curl -fsS -H "X-API-Key: $CS_KEY" -F file=@app.zip "$base/analyze/repository"
 curl -fsS -H "X-API-Key: $CS_KEY" "$base/analyses?limit=10&offset=0"
+: "${ID:?Set ID to a saved analysis_id first}"
 curl -fsS -H "X-API-Key: $CS_KEY" "$base/analysis/$ID/report?format=json" -o result.json
 ```
 
@@ -300,6 +305,23 @@ Use HTTPS at the boundary. Restrict accepted origins and request sizes, set upst
 - Treat source excerpts, history, cached browser results, SARIF and exported reports as confidential. Redaction cannot guarantee that every secret is removed. Key storage remains exposed to scripts running in the same origin.
 - **Residual dependency risk.** The [security audit](reports/SECURITY_AUDIT.md) records high-severity Transformers advisory GHSA-p9cj-vqc4-6qf6 (CVE-2026-145808). The supported offline scanner does not expose the affected Transformers serving endpoints. Do not run the separate serving interface. Version 5.25.0 failed the frozen pipeline fingerprint check on CPU and CUDA. The retained 5.24.1 pin needs a compatible, reverified upgrade. The dependency itself remains unpatched.
 
+## Deployment verification
+
+[Deployment checks on 26 December 2026](reports/DEPLOYMENT_VERIFICATION.md) used isolated accounts and temporary SQLite storage on Windows. The [V1.0 changelog](CHANGELOG.md) summarizes changes since the original release.
+
+| Scenario | Verified outcome |
+| --- | --- |
+| Native CPU and CUDA | Frozen epoch 2 produced real C/C++ scores. Both device checks passed again after cache cleanup. |
+| Access and restart | Anonymous history access returned 401. A second account received 404 on read, export and delete. The owner retrieved the stored record after process replacement. |
+| Missing weights | A missing checkpoint preserved static findings. Health listed the missing file and the scan reported ML unavailable. |
+| CPU fallback | With CUDA hidden, automatic device selection scored on CPU. A synthetic out-of-memory test covered retry logic. No physical GPU exhaustion was induced. |
+| Worker recovery | With a deliberately shortened three-second deadline, the API returned 504, saved no partial history and stored the next scan. |
+| Default Docker image | The [CI smoke job](https://github.com/manishreddy1767/codesentinel-ai/actions/runs/51505172860/job/159173185124) built and started the non-root image, checked parsers and UI, rejected an unauthenticated request and stored an authenticated PHP scan. |
+
+**Docker ML deployment is unverified.** Docker and Podman were unavailable locally. Compose startup, read-only model mounts, CPU image inference, GPU passthrough and history persistence across container recreation still need live checks. Verify storage and parser health, then submit an eligible function and inspect the device and checkpoint identity. HTTP 200 alone does not establish scoring readiness.
+
+The [security audit](reports/SECURITY_AUDIT.md) leaves the [Transformers serving advisory](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6) open. Keep the separate serving interface disabled. Reverse proxy behavior, sustained load and disaster recovery also remain unverified.
+
 ## Model provisioning
 
 A public source checkout is sufficient for static scans. The [release directory](releases/v1.0) contains metadata and verification code. **Git does not distribute the trained weights, the paired vocabulary or the cached encoder.** Obtain the matching offline bundle from a trusted release custodian. There is no supported model upload API.
@@ -314,8 +336,10 @@ A public source checkout is sufficient for static scans. The [release directory]
 | `artifacts/releases/v1.0/primary/best_codebert.pt` | Production Hybrid R-GCN V2, 501,188,410 bytes |
 | `artifacts/releases/v1.0/primary/node_types.json` | Training vocabulary, 3,703 bytes |
 | [Production manifest](releases/v1.0/production.json) and [hybrid policy](releases/v1.0/hybrid_policy.json) | Architecture, preprocessing, relations, digests, validation source and exact decision rule |
-| Offline Hugging Face cache | Required separately for semantic features and tokenization. Size depends on retained snapshots. |
+| Offline Hugging Face cache | Required for semantic features and tokenization. The six visible files in the audited snapshot total 500,202,410 bytes. Preserve refs and blobs too. |
 | `artifacts/releases/v1.0/secondary/` | GATv2 checkpoint (838,971 bytes) and sibling vocabulary. Required for full release verification, optional for serving the primary |
+
+The [minimum production inventory](reports/STORAGE_AUDIT.md#minimum-production-handoff) totals **1,001,398,232 bytes** for the checkpoint, vocabulary, two production JSON files and six encoder files. Budget separately for application code, Python packages, cache metadata, writable account storage and backups. Preserve the entire database parent directory. The secondary release is needed only for complete release verification and research.
 
 | ML setting | Default and behavior |
 | --- | --- |
@@ -588,9 +612,11 @@ The archived hashes match the local primary checkpoint, [production manifest](re
 
 The [real-world testing report](reports/REAL_WORLD_TESTING.md) records 74 authenticated loopback requests on Windows 11, Python 3.14.0, Core i5-13420H, 16,024 MiB physical RAM and RTX 4050 Laptop GPU with 6,141 MiB VRAM and driver 610.91. All 64 C/C++ requests used the expected device and frozen checkpoint. Ten Python requests were static only.
 
+For a 16-function C snippet, the warm median fell from 2,375 ms on CPU to 947 ms on CUDA. For a single short function, the first CUDA request took 21.52–65.01 seconds across two fresh processes. Plan for cold starts separately from steady-state latency.
+
 ### Warm scans
 
-End-to-end HTTP latency in milliseconds, median (minimum–maximum) over five requests per device and case. The ratio divides CPU median by CUDA median. Arithmetic inputs measure cost, not detection. The Python row measures static analysis in each server environment.
+End-to-end HTTP latency in milliseconds, median (minimum–maximum) over five requests per device and case. The ratio uses the unrounded CPU and CUDA medians. Arithmetic inputs measure cost, not detection. The Python row measures static analysis in each server environment.
 
 | Input | Bytes | Lines | Scored / present | CPU ms | CUDA ms | Ratio |
 |---|---:|---:|---:|---:|---:|---:|
@@ -615,7 +641,7 @@ The first authenticated ML request after readiness scanned a 93-byte C function.
 
 Across warm and cold trials the process tree peaked at **1,958 MiB CPU** and **2,024 MiB CUDA** RAM. Device-wide VRAM peaked at **1,608 MiB**. Sampling approximately every 50 ms can miss brief peaks or double-count shared memory. Do not infer safe worker density, remote latency or repository throughput from these single-client runs.
 
-**Storage planning.** The V2 training and validation store measured 25.970 GiB in total, including 2.473 GiB graphs, 23.448 GiB features and 0.050 GiB manifests (rounded independently). Allow additional space for raw data, previous versions, model snapshots, optimizer states and temporary files. Serving needs the primary assets and runtime cache, with separate capacity for SQLite history. The full research store is unnecessary for scanning.
+**Research storage.** At migration, the [V2 training and validation store](reports/primevul_v2/README.md) measured 25.970 GiB in total, including 2.473 GiB graphs, 23.448 GiB features and 0.050 GiB manifests (rounded independently). Allow additional space for raw data, previous versions, model snapshots, optimizer states and temporary files. Serving needs the primary assets and runtime cache, with separate capacity for SQLite history. The full research store is unnecessary for scanning.
 
 ### What the fixtures caught
 
@@ -626,9 +652,15 @@ Across warm and cold trials the process tree peaked at **1,958 MiB CPU** and **2
 | Static, combined | 92 | 0 | 84 | 21 | 81.4% |
 | Hybrid R-GCN V2, scored C/C++ only | 0 | 0 | 14 | 18 | 0% |
 
-The [197-case ledger](reports/multilingual_validation/CASES.md) distinguishes curated regressions from new paired cases. The expected CWE and line appeared on 92 of 113 vulnerable snippets. One Rust snippet had an additional unmatched CWE. All 21 new positives were missed, comprising one hardcoded credential argument per language and four examples each in C and C++ covering unchecked reads, unchecked writes, use after free and uncontrolled format strings. One vulnerable global declaration lacked a scorable function. The other 32 eligible snippets scored below threshold. With no model alerts, precision is undefined.
+The [197-case ledger](reports/multilingual_validation/CASES.md) distinguishes curated regressions from new paired cases. The expected CWE and line appeared on 92 of 113 vulnerable snippets. One Rust snippet had an additional unmatched CWE. All 21 new positives were missed, comprising one hardcoded credential argument per language and four examples each in C and C++ covering unchecked reads, unchecked writes, use after free and uncontrolled format strings. One vulnerable global declaration lacked a scorable function. All 32 scorable C/C++ snippets fell below threshold, including 18 vulnerable and 14 benign examples. With no model alerts, precision is undefined.
 
 The [historical CrossVul evaluation](reports/CROSSVUL_EVALUATION.md) measured file-level rules plus taint on 9,923 before/after pairs across 11 languages, yielding 49.9% precision and 23.9% recall. It excludes Kotlin and Swift. A file-level alert need not identify the patched location. This evaluation, the controlled fixture set and the PrimeVul function-level metrics answer different questions.
+
+## Storage and archival
+
+The [storage audit](reports/STORAGE_AUDIT.md) measured **82,567,693,191 logical bytes** in 40,018 workspace files before cleanup. This is a research checkout, far larger than the inference payload. Only 127 disposable pytest, Ruff and bytecode files were removed (787,670 bytes). The follow-up inventory measured 82,566,923,697 bytes including the initial audit file, before later documentation edits.
+
+**External archival is deferred.** The [archive plan](reports/STORAGE_AUDIT.md#external-archive-candidates-and-restore-order) identifies 17 directories totaling 78,285,444,930 bytes. They remain local. No independent backup or restore drill has been verified. Preserve datasets, training and release checkpoints, cached embeddings, graph shards, evidence and ignored migration helpers together. The candidate total is not confirmed reclaimable space.
 
 ## Testing and continuous integration
 
@@ -641,6 +673,9 @@ These are **recorded local runs**. Counts overlap and should not be added.
 | [V2 graph migration](reports/primevul_v2/README.md) | 894 regression checks passed with CUDA. The CPU-only pass skipped 23 CUDA checks. |
 | [Post-hardening audit](reports/SECURITY_AUDIT.md), 23 December 2026 | 1,609 passed, 1 skipped, 1,608 warnings in 136.01 s. The legacy CodeBERT checkpoint was missing. Review the warning breakdown before upgrading dependencies. |
 | [Scanner checks](reports/REAL_WORLD_TESTING.md), 24 December 2026 | 240 targeted passes, 47 warnings in 89.22 s with offline Hybrid checks. Coverage included CPU, automatic CUDA, simulated fallback, routing, accounts, limits and recovery. |
+| [Full deployment regression](reports/DEPLOYMENT_VERIFICATION.md), 26 December | 1,601 passed, 2 skipped, 1,608 warnings in 161.24 s. The browser module lacked Playwright and the legacy CodeBERT checkpoint was absent. |
+| Browser follow-up | 15 passed in 14.55 s after matching Playwright and Chromium versions. The legacy integration remains unverified. |
+| [Post-cleanup inference](reports/STORAGE_AUDIT.md), 26 December | 2 passed, 47 warnings in 56.34 s. Forced CPU and automatic CUDA both used the frozen model. |
 
 For a development checkout, activate the environment, install a compatible PyTorch package first and use the following commands.
 
@@ -700,7 +735,8 @@ These are proposed priorities. None is a release guarantee.
 2. Reduce graph exclusions while preserving original spans. Report recovery rates by class, project and language.
 3. Investigate graph-size shortcuts and project-level false-positive drift on new development cohorts. Preserve the frozen v1.0 policy for comparison.
 4. Validate language-specific ML on independent projects before expanding beyond C/C++. Resolve sparse positive coverage first.
-5. Qualify a patched Transformers version against preprocessing fingerprints, then repeat CPU, CUDA and resource-isolation checks.
+5. Verify containerized inference, account-volume recovery and a separate external backup restore before moving historical assets.
+6. Qualify a patched Transformers version against preprocessing fingerprints, then repeat CPU, CUDA and resource-isolation checks.
 
 ## References and contributions
 

@@ -1,66 +1,32 @@
 # Changelog
 
-## Unreleased
+## V1.0.0
 
-- CrossVul evaluation scores findings against the lines each fix changed
-  (diff computed locally): the detectors locate the vulnerable line in 3.4%
-  of 9,923 pairs, with line precision 7.3x chance. Baseline for Phase 2.
-- Sanitizer awareness: findings on lines that already escape, cast or quote
-  the value for the same weakness are dropped (rules and taint).
-- New rules from real fixes: PHP echo of a variable, Ruby ActiveRecord
-  interpolated conditions, jQuery .html(value), Django mark_safe(value).
-- CrossVul split into dev / held-out test by commit. Held-out: vulnerable
-  line located in 114 pairs (was 69), with the right CWE in 75 (was 32).
-- Taint: framework sources (Laravel, CodeIgniter, Flask, Django, Tornado,
-  Spring, browser location/document) and XSS sinks for PHP, JavaScript,
-  Python, Java, Go and Ruby. Held-out: taint locates the vulnerable line in
-  20 pairs (was 12).
-- Multi-language training data: function-level dataset from CrossVul for PHP,
-  JavaScript, Python, Java, Ruby and Go, split by fix commit, leakage-cleaned
-  (dataset card in reports/). Model training in progress.
+Release documentation updated 26 December 2026. The original application release was recorded on 30 November. The model freeze followed on 21 December. This entry describes the verified V1.0 configuration and its limitations.
 
-## v1.0.0 — 30 Nov 2026
+### Scanner and interfaces
 
-First release. Details and measurements: `reports/FINAL_EVALUATION.md`,
-`reports/CROSSVUL_EVALUATION.md`, `reports/COMPLETION_AUDIT.md`.
+- Added static analysis for 13 languages with Tree-sitter parsing, syntax, control-flow and data-flow graphs, rule and taint findings, sanitizer checks and line-level suppression.
+- Added browser and API workflows for snippets, files and ZIP repositories, account history, Markdown and JSON reports. The CLI also supports directories, SARIF, severity gates, GitHub Actions and pre-commit.
+- Added explicit binary skips, partial-parse warnings and controlled handling of deep nesting. See [scanner testing](reports/REAL_WORLD_TESTING.md).
 
-### Analysis
-- 13 languages: C, C++, Java, JavaScript, TypeScript, Python, Go, Rust, C#,
-  PHP, Ruby, Kotlin, Swift — tree-sitter parsing, control-flow and data-flow
-  graphs, code property graph.
-- Rule and taint detectors for every language: command and SQL injection,
-  code eval, unsafe deserialization, XSS, file inclusion, buffer overflow,
-  format strings, weak crypto, hardcoded secrets, TLS verification off,
-  unsafe Rust.
-- CodeBERT model trained on PrimeVul (C/C++): per-function scores, advisory
-  only. Test split scored once: F1 0.2332, PR-AUC 0.1632.
+### Models and research
 
-### Ways to run it
-- Web UI and REST API (analyze snippet / file / ZIP repository, history,
-  reports in Markdown or JSON).
-- `codesentinel scan` command line: text, JSON, SARIF 2.1.0, Markdown;
-  `--fail-on`, `--exclude`, `codesentinel: ignore` suppression.
-- GitHub Action with Code Scanning upload; pre-commit hook.
-- Docker: one non-root container serving the API and UI.
+- Froze [Hybrid R-GCN V2 epoch 2](releases/v1.0/README.md) as the primary C/C++ classifier. GATv2 is secondary. The original CodeBERT experiment remains a [historical baseline](reports/FINAL_EVALUATION.md). Other languages use static analysis.
+- Added hierarchical GraphCodeBERT, typed graph features, GATv2, R-GCN and hybrid fusion. The [validation policy](releases/v1.0/hybrid_policy.json) flags sigmoid scores at or above 0.642432451248169. Function scores remain separate from localized static findings.
+- Documented [PrimeVul graph recovery](reports/primevul_v2/README.md) and [CrossVul v2 isolation](reports/CROSSVUL_V2.md). The multilingual vocabulary is separate from the production vocabulary.
 
-### Security of the service
-- Debug off by default; unexpected errors return a generic message with an
-  error id.
-- Optional API key, per-client rate limit, CORS without credentials.
-- Uploads are parsed, never executed; ZIP handling guards against zip bombs,
-  path traversal and symlinks. Source code is never stored.
+### Security and deployment
 
-### Quality
-- 847 tests plus 10 browser tests, run in CI on Ubuntu and Windows with a
-  Docker smoke test and ruff lint.
+- Added named accounts with separate SQLite histories and ownership checks. Legacy single-user access is limited to direct loopback. Stored results and exports can contain source excerpts.
+- Bounded scan concurrency and added worker termination on timeout. Verified restart persistence, cross-account denial, recovery after a forced timeout, missing-checkpoint behavior and native CPU/CUDA inference. See [deployment verification](reports/DEPLOYMENT_VERIFICATION.md).
+- Verified the default Docker build and static scan in CI. **Docker ML remains unverified**, including mounted artifacts, CPU inference, GPU passthrough and persistent volume recovery.
+- **Open advisory.** Transformers 5.24.1 retains [GHSA-p9cj-vqc4-6qf6](https://github.com/advisories/GHSA-p9cj-vqc4-6qf6). Keep the standalone serving interface disabled. The attempted 5.25.0 upgrade failed frozen fingerprint checks. See the [security audit](reports/SECURITY_AUDIT.md).
 
-### Known limitations
-- On real CVE fixes (CrossVul) the rule and taint detectors do not tell a
-  vulnerable file from its fixed version (precision at chance). They flag
-  risky APIs; they do not yet recognise sanitized or fixed code.
-- The model covers C/C++ only and misses most short vulnerable functions.
-- Kotlin and Swift have no real-data measurement.
-- GATv2 and GraphCodeBERT, part of the original proposal, are not
-  implemented.
+### Evidence and limitations
 
-What comes next: `reports/COMPLETION_GUIDE.md`, phases 2 and 3.
+- **Synthetic ML recall was 0%** on 18 vulnerable scored fixtures. All 14 benign scored fixtures were also below threshold. Static checks detected 92 of 113 positives, missing all 21 new paired positives. See [individual cases](reports/multilingual_validation/CASES.md).
+- Validation full-source recall was 259/717 (36.12%). The [archived held-out evaluation](README.md#held-out-results) measured 133/687 (19.36%). The model scored 17,094 of 22,690 held-out functions. Missing graphs count as misses for source recall.
+- The [end-to-end benchmark](reports/REAL_WORLD_TESTING.md) measured 2,375 ms CPU and 947 ms CUDA warm median latency for 16 C functions. Cold starts varied considerably.
+- The 26 December full regression run recorded 1,601 passes, two skips and 1,608 warnings. All 15 browser checks passed separately after environment repair. The legacy CodeBERT integration still lacks its checkpoint.
+- The [storage audit](reports/STORAGE_AUDIT.md) inventories the 1,001,398,232-byte primary model payload and its dependencies. Removed 127 disposable cache files. **External archival is deferred** until an independent backup and restoration drill succeed. No historical datasets or model checkpoints were removed.
